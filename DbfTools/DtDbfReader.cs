@@ -8,7 +8,7 @@ namespace DbfTools
 {
     public partial class DbfReader
     {
-        public static DataTable ReadDBF(string dbfFile)
+        public static DataTable ReadDbf(string dbfFile)
         {
             var dt = new DataTable();
 
@@ -23,7 +23,7 @@ namespace DbfTools
             {
                 // Read the header into a buffer
                 br = new BinaryReader(File.OpenRead(dbfFile));
-                var buffer = br.ReadBytes(Marshal.SizeOf(typeof(DBFHeader)));
+                byte[] buffer = br.ReadBytes(Marshal.SizeOf(typeof(DBFHeader)));
 
                 // Marshall the header into a DBFHeader structure
                 GCHandle handle = GCHandle.Alloc(buffer, GCHandleType.Pinned);
@@ -63,9 +63,6 @@ namespace DbfTools
                             break;
 
                         case 'T':
-
-                            // You can uncomment this to see the time component in the grid
-                            //col = new DataColumn(field.fieldName, typeof(string));
                             col = new DataColumn(field.fieldName, typeof(DateTime));
                             break;
 
@@ -187,7 +184,6 @@ namespace DbfTools
             }
             catch (Exception)
             {
-                // Console.WriteLine(ex.Message);
                 throw;
             }
             finally
@@ -202,50 +198,11 @@ namespace DbfTools
             return dt;
         }
 
-        /// <summary>
-        /// Simple function to test is a string can be parsed. There may be a better way, but this works
-        /// If you port this to .NET 2.0, use the new TryParse methods instead of this
-        ///   *Thanks to wu.qingman on code project for fixing a bug in this for me
-        /// </summary>
-        /// <param name="number">string to test for parsing</param>
-        /// <returns>true if string can be parsed</returns>
-        public static bool isNumber(string numberString)
+        public static bool isNumber(string input)
         {
-            char[] numbers = numberString.ToCharArray();
-            int number_count = 0;
-            int point_count = 0;
-            int space_count = 0;
-            int negative_count = 0;
-
-            foreach (char number in numbers)
-            {
-                if ((number >= 48 && number <= 57))
-                {
-                    number_count += 1;
-                }
-                else if (number == 46)
-                {
-                    point_count += 1;
-                }
-                else if (number == 32 || number == 45)
-                {
-                    space_count += 1;
-                }
-                else
-                {
-                    return false;
-                }
-            }
-
-            return (number_count > 0 && point_count < 2);
+            return decimal.TryParse(input, out _);
         }
 
-        /// <summary>
-        /// Convert a Julian Date to a .NET DateTime structure
-        /// Implemented from pseudo code at http://en.wikipedia.org/wiki/Julian_day
-        /// </summary>
-        /// <param name="lJDN">Julian Date to convert (days since 01/01/4713 BC)</param>
-        /// <returns>DateTime</returns>
         private static DateTime julianToDateTime(long lJDN)
         {
             double p = Convert.ToDouble(lJDN);

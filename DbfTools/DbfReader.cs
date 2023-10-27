@@ -11,14 +11,7 @@ namespace DbfTools
     {
         public static List<T> ReadDbf<T>(string dbfFile) where T : new()
         {
-            long start = DateTime.Now.Ticks;
             var records = new List<T>();
-            BinaryReader recReader;
-            string number;
-            long lDate;
-            long lTime;
-            DataRow row;
-            int fieldIndex;
 
             // If there isn't even a file, just return an empty DataTable
             if ((false == File.Exists(dbfFile)))
@@ -31,7 +24,7 @@ namespace DbfTools
             try
             {
                 br = new BinaryReader(File.OpenRead(dbfFile));
-                byte[] buffer = br.ReadBytes(Marshal.SizeOf(typeof(DBFHeader)));
+                var buffer = br.ReadBytes(Marshal.SizeOf(typeof(DBFHeader)));
 
                 // Marshall the header into a DBFHeader structure
                 GCHandle handle = GCHandle.Alloc(buffer, GCHandleType.Pinned);
@@ -61,7 +54,7 @@ namespace DbfTools
                     // First we'll read the entire record into a buffer and then read each field from the buffer
                     // This helps account for any extra space at the end of each record and probably performs better
                     buffer = br.ReadBytes(header.recordLen);
-                    recReader = new BinaryReader(new MemoryStream(buffer));
+                    var recReader = new BinaryReader(new MemoryStream(buffer));
 
                     // All dbf field records begin with a deleted flag field. Deleted - 0x2A (asterisk) else 0x20 (space)
                     if (recReader.ReadChar() == '*')
@@ -84,7 +77,7 @@ namespace DbfTools
                         switch (field.fieldType)
                         {
                             case 'N': // Number
-                                number = Encoding.ASCII.GetString(recReader.ReadBytes(field.fieldLen));
+                                var number = Encoding.ASCII.GetString(recReader.ReadBytes(field.fieldLen));
                                 if (IsNumber(number))
                                 {
                                     // Determine the type and parse accordingly
@@ -190,7 +183,6 @@ namespace DbfTools
                         }
                     }
                     records.Add(record);
-
                 }
             }
             finally
