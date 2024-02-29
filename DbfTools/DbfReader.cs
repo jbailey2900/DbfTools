@@ -37,7 +37,8 @@ namespace DbfTools
                 {
                     buffer = br.ReadBytes(Marshal.SizeOf(typeof(FieldDescriptor)));
                     handle = GCHandle.Alloc(buffer, GCHandleType.Pinned);
-                    fields.Add((FieldDescriptor)Marshal.PtrToStructure(handle.AddrOfPinnedObject(), typeof(FieldDescriptor)));
+                    fields.Add((FieldDescriptor)Marshal.PtrToStructure(handle.AddrOfPinnedObject(),
+                        typeof(FieldDescriptor)));
                     handle.Free();
                 }
 
@@ -66,11 +67,13 @@ namespace DbfTools
                     //int fieldIndex = 0;
                     foreach (FieldDescriptor field in fields)
                     {
-                        PropertyInfo property = typeof(T).GetProperty(field.fieldName, BindingFlags.IgnoreCase | BindingFlags.Public | BindingFlags.Instance);
+                        PropertyInfo property = typeof(T).GetProperty(field.fieldName,
+                            BindingFlags.IgnoreCase | BindingFlags.Public | BindingFlags.Instance);
                         if (property == null)
                         {
                             continue;
                         }
+
                         // Use reflection to get the property type
                         var propertyType = property.PropertyType;
                         object value = null;
@@ -118,7 +121,8 @@ namespace DbfTools
                                 break;
 
                             case 'C': // String
-                                string stringValue = Encoding.ASCII.GetString(recReader.ReadBytes(field.fieldLen)).Trim();
+                                string stringValue = Encoding.ASCII.GetString(recReader.ReadBytes(field.fieldLen))
+                                    .Trim();
                                 if (property != null && property.PropertyType == typeof(string))
                                 {
                                     property.SetValue(record, stringValue, null);
@@ -133,7 +137,8 @@ namespace DbfTools
 
                                 if (property != null && property.PropertyType == typeof(DateTime))
                                 {
-                                    if (int.TryParse(year, out int iYear) && int.TryParse(month, out int iMonth) && int.TryParse(day, out int iDay))
+                                    if (int.TryParse(year, out int iYear) && int.TryParse(month, out int iMonth) &&
+                                        int.TryParse(day, out int iDay))
                                     {
                                         try
                                         {
@@ -156,11 +161,13 @@ namespace DbfTools
                             case 'F': // Floating-point number
                                 string floatStr = Encoding.ASCII.GetString(recReader.ReadBytes(field.fieldLen));
 
-                                if (property != null && (property.PropertyType == typeof(float) || property.PropertyType == typeof(double)))
+                                if (property != null && (property.PropertyType == typeof(float) ||
+                                                         property.PropertyType == typeof(double)))
                                 {
                                     if (double.TryParse(floatStr, out double floatValue))
                                     {
-                                        property.SetValue(record, Convert.ChangeType(floatValue, property.PropertyType), null);
+                                        property.SetValue(record, Convert.ChangeType(floatValue, property.PropertyType),
+                                            null);
                                     }
                                     else
                                     {
@@ -182,8 +189,13 @@ namespace DbfTools
                                 break;
                         }
                     }
+
                     records.Add(record);
                 }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Broken: {ex.Message}");
             }
             finally
             {

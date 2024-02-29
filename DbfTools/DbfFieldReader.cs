@@ -36,7 +36,8 @@ namespace DbfTools
                 {
                     buffer = br.ReadBytes(Marshal.SizeOf(typeof(FieldDescriptor)));
                     handle = GCHandle.Alloc(buffer, GCHandleType.Pinned);
-                    fields.Add((FieldDescriptor)Marshal.PtrToStructure(handle.AddrOfPinnedObject(), typeof(FieldDescriptor)));
+                    fields.Add((FieldDescriptor)Marshal.PtrToStructure(handle.AddrOfPinnedObject(),
+                        typeof(FieldDescriptor)));
                     handle.Free();
                 }
 
@@ -90,7 +91,6 @@ namespace DbfTools
                 }
             }
             finally
-
             {
                 if (br != null)
                     br.Close();

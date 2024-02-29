@@ -193,7 +193,7 @@ namespace DbfTools
                     br.Close();
                 }
             }
-            
+
             dt.TableName = Path.GetFileNameWithoutExtension(dbfFile);
             return dt;
         }
