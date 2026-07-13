@@ -6,12 +6,12 @@ current_phase: 01
 current_phase_name: characterization-test-harness
 status: executing
 stopped_at: Completed 01-02-PLAN.md
-last_updated: "2026-07-13T18:17:01.021Z"
+last_updated: "2026-07-13T18:23:13.330Z"
 progress:
   total_phases: 7
   completed_phases: 0
   total_plans: 8
-  completed_plans: 5
+  completed_plans: 6
   percent: 0
 ---
 
@@ -38,10 +38,10 @@ different repo.
 ## Current Position
 
 **Phase:** 01 (characterization-test-harness) — EXECUTING
-**Plan:** 6 of 8
+**Plan:** 7 of 8
 **Status:** Ready to execute
 
-**Progress:** [██████░░░░] 63%
+**Progress:** [████████░░] 75%
 
 ---
 
@@ -59,6 +59,7 @@ different repo.
 | Phase 01 P03 | 12min | 2 tasks | 2 files |
 | Phase 01 P04 | 6min | 2 tasks | 2 files |
 | Phase 01 P05 | 12min | 2 tasks | 2 files |
+| Phase 01 P06 | 1min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -88,6 +89,8 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 - [Phase 01]: DbfFieldReaderTests uses two integer 'N' fields so the decimal-field exclusion assertion cannot be satisfied by coincidence.
 - [Phase 01]: EdgeCaseTests boundary-numeric fixture places the overflow-triggering record between two normal records to pin the resulting PARTIAL list, not just a trivial empty-result.
 - [Phase 01]: Invalid-date fixture built via DbfFileBuilder.Build() + FlipByte over hand-computed byte offsets, since RequireDateTime only accepts a real DateTime and an invalid calendar date cannot be constructed in C#.
+- [Phase ?]: Used the DataTable path (DbfReader.ReadDbf(path)) rather than ReadDbf<T>(path) for the integration test, since no POCO matches an arbitrary real Aloha table's schema; cross-checked column count against DbfFieldReader's independent descriptor count.
+- [Phase ?]: .gitignore refuses *.dbf/*.dbt/*.cdx/*.fpt/*.idx by default with a single negation for the committed synthetic fixture DbfToolsTests/sample.dbf, per TEST-11/D-09.
 
 ### Hard Gates (do not violate)
 
@@ -132,7 +135,7 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 **Stopped at:** Completed 01-02-PLAN.md
 **Resume file:** None
 
-**Last session:** 2026-07-13T18:16:22.216Z
+**Last session:** 2026-07-13T18:22:10.890Z
 research (SUMMARY/ARCHITECTURE/PITFALLS), ROADMAP.md (7 phases), STATE.md.
 
 **Next action:** `/gsd-plan-phase 1`

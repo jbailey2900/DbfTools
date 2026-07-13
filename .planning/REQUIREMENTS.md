@@ -26,8 +26,8 @@ they are the regression oracle that makes every later change safe.
 - [x] **TEST-07**: Edge cases are covered: empty table (zero records), boundary numeric values, empty/padded string fields, invalid date values
 - [x] **TEST-08**: The hardcoded `d:\sample.dbf` path is removed; the committed `DbfToolsTests/sample.dbf` fixture is resolved relative to the test assembly
 - [x] **TEST-09**: MSTest is upgraded from 2.2.10 to the current 4.x line, with coverlet updated to match
-- [ ] **TEST-10**: Optional integration tests run against real local Aloha DBF tables via a configurable path, and are excluded in CI by CATEGORY FILTER (not `Assert.Inconclusive`, which currently fails builds rather than skipping)
-- [ ] **TEST-11**: No real POS data is ever committed to the repository
+- [x] **TEST-10**: Optional integration tests run against real local Aloha DBF tables via a configurable path, and are excluded in CI by CATEGORY FILTER (not `Assert.Inconclusive`, which currently fails builds rather than skipping)
+- [x] **TEST-11**: No real POS data is ever committed to the repository
 
 ### API Hardening (API)
 
@@ -162,8 +162,8 @@ Populated during roadmap creation (2026-07-13). Phase names are in `.planning/RO
 | TEST-07 | Phase 1 | Complete |
 | TEST-08 | Phase 1 | Complete |
 | TEST-09 | Phase 1 | Complete |
-| TEST-10 | Phase 1 | Pending |
-| TEST-11 | Phase 1 | Pending |
+| TEST-10 | Phase 1 | Complete |
+| TEST-11 | Phase 1 | Complete |
 | API-01 | Phase 2 | Pending |
 | API-02 | Phase 2 | Pending |
 | API-03 | Phase 2 | Pending |
