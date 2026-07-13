@@ -1,4 +1,3 @@
-using System.Collections;
 using DbfTools;
 using DbfTools.Structs;
 using DbfToolsTests.Fixtures;
@@ -7,9 +6,10 @@ namespace DbfToolsTests
 {
     /// <summary>
     /// Pins DbfFieldReader.ReadDbf()'s return value AND its Min/MaxValues statistics by exact,
-    /// hand-computed value (TEST-06). DbfFieldReader.ReadDbf() returns the untyped ArrayList of
-    /// FieldDescriptor -- NOT records -- and Phase 2's API-01 swap to List&lt;FieldDescriptor&gt; is only
-    /// provably safe if that exact return shape is pinned here first.
+    /// hand-computed value (TEST-06). Phase 2's API-01 swap has landed: DbfFieldReader.ReadDbf() now
+    /// returns List&lt;FieldDescriptor&gt; instead of the prior untyped legacy collection type -- NOT
+    /// records -- and this file is the by-value proof that the swap did not change any descriptor's
+    /// parsed value.
     ///
     /// The fixture below is heterogeneous and non-sentinel (D-04): two 'N' fields with count == 0
     /// (QTY1, QTY2 -- tracked in Min/MaxValues, with a wide spread of distinct values including one
@@ -61,7 +61,7 @@ namespace DbfToolsTests
         {
             var reader = new DbfFieldReader();
 
-            ArrayList fields = reader.ReadDbf(_dbfPath!);
+            List<FieldDescriptor> fields = reader.ReadDbf(_dbfPath!);
 
             Assert.AreEqual(5, fields.Count);
 
@@ -72,11 +72,8 @@ namespace DbfToolsTests
             AssertFieldDescriptor(fields[4], "ADATE", 'D', 8, 0);
         }
 
-        private static void AssertFieldDescriptor(object? entry, string expectedName, char expectedType, byte expectedLen, byte expectedCount)
+        private static void AssertFieldDescriptor(FieldDescriptor descriptor, string expectedName, char expectedType, byte expectedLen, byte expectedCount)
         {
-            Assert.IsNotNull(entry);
-            var descriptor = (FieldDescriptor)entry!;
-
             Assert.AreEqual(expectedName, descriptor.fieldName);
             Assert.AreEqual(expectedType, descriptor.fieldType);
             Assert.AreEqual(expectedLen, descriptor.fieldLen);
