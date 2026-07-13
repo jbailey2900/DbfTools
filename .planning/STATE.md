@@ -4,15 +4,15 @@ milestone: v1.0.0
 milestone_name: "**Goal**: v1.0.0 exists on GitHub Packages and is PROVEN restorable and runnable from a clean net48 consumer — the milestone's definition of done. The irreversible tag is only cut after a full dry run has exercised the entire pipeline."
 current_phase: 02
 current_phase_name: api-hardening
-status: executing
+status: verifying
 stopped_at: Completed 02-04-PLAN.md
-last_updated: "2026-07-13T21:26:31.009Z"
+last_updated: "2026-07-13T21:36:02.732Z"
 progress:
   total_phases: 7
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 13
-  completed_plans: 12
-  percent: 14
+  completed_plans: 13
+  percent: 29
 ---
 
 # Project State: DbfTools
@@ -39,9 +39,9 @@ different repo.
 
 **Phase:** 02 (api-hardening) — EXECUTING
 **Plan:** 5 of 5
-**Status:** Ready to execute
+**Status:** Phase complete — ready for verification
 
-**Progress:** [█████████░] 92%
+**Progress:** [██████████] 100%
 
 ---
 
@@ -66,6 +66,7 @@ different repo.
 | Phase 02 P02 | 12min | 2 tasks | 8 files |
 | Phase 02 P03 | 7min | 2 tasks | 6 files |
 | Phase 02 P04 | 9min | 3 tasks | 9 files |
+| Phase 02 P05 | 6min | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -109,6 +110,8 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 - [Phase ?]: DBFHeader renamed to DbfHeader (D-13); layout, field order, types, and Pack=1 attribute byte-for-byte unchanged.
 - [Phase ?]: Resolved overflow design decision implemented literally: an integer-parse OverflowException propagates unwrapped from ReadDbf<T>, NOT wrapped in DbfFormatException, since the defect is in the caller's model class (too-narrow property type), not the file's bytes.
 - [Phase ?]: DbfFieldReader.cs's silent default: read-and-discard arm deliberately left unmodified (D-09) -- this schema/statistics reader has no notion of a declared property, unlike DbfReader.cs's throwing generic-reader arm.
+- [Phase ?]: Used FieldDescriptor.address as the DbfFormatException.Offset value when a defect is detected before any record bytes have been read (DataTable column-building loop), since no stream position is available yet at that point.
+- [Phase ?]: Column-building switch in DtDbfReader retyped to a switch EXPRESSION with a throwing default arm rather than a statement with a nullable pre-declared local -- closes the nullable warning and the T-02-14 crash it was pointing at with the same change.
 
 ### Hard Gates (do not violate)
 
@@ -173,7 +176,7 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 **Stopped at:** Completed 02-04-PLAN.md
 **Resume file:** None
 
-**Last session:** 2026-07-13T21:26:31.002Z
+**Last session:** 2026-07-13T21:34:58.061Z
 
 **Next action:** `/gsd-discuss-phase 2`
 

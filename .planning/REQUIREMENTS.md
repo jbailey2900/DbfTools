@@ -39,8 +39,8 @@ Breaking changes are permitted — this ships as v1.0.0.
 - [x] **API-04**: All binary reads are bounds-checked — a bad offset or truncated file throws rather than reading adjacent memory or returning garbage
 - [x] **API-05**: `CommandLineParser` PackageReference and `Options.cs` are removed from the library (CLI parsing does not belong in a library and must not ship in the package)
 - [x] **API-06**: `<Nullable>enable</Nullable>` compiles, with `LangVersion` raised accordingly (netstandard2.0 defaults to C# 7.3, which rejects it)
-- [ ] **API-07**: Public API surface is audited — anything not intended for consumers is made `internal` (this is the one free window for that; after v1.0.0 it's a breaking change)
-- [ ] **API-08**: Public types and members carry XML doc comments, and the package ships the generated XML docs
+- [x] **API-07**: Public API surface is audited — anything not intended for consumers is made `internal` (this is the one free window for that; after v1.0.0 it's a breaking change)
+- [x] **API-08**: Public types and members carry XML doc comments, and the package ships the generated XML docs
 
 ### net48 Compatibility (COMPAT)
 
@@ -170,8 +170,8 @@ Populated during roadmap creation (2026-07-13). Phase names are in `.planning/RO
 | API-04 | Phase 2 | Complete |
 | API-05 | Phase 2 | Complete |
 | API-06 | Phase 2 | Complete |
-| API-07 | Phase 2 | Pending |
-| API-08 | Phase 2 | Pending |
+| API-07 | Phase 2 | Complete |
+| API-08 | Phase 2 | Complete |
 | COMPAT-01 | Phase 3 | Pending |
 | COMPAT-02 | Phase 3 | Pending |
 | COMPAT-03 | Phase 3 | Pending |

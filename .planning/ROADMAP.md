@@ -37,7 +37,7 @@ passes converged on the same sequence independently:
 ## Phases
 
 - [x] **Phase 1: Characterization Test Harness** - Build the regression oracle: synthetic byte-level DBF fixtures asserting every field value (completed 2026-07-13)
-- [ ] **Phase 2: API Hardening** - Fix the parser contract: List<T>, propagating exceptions, bounds checks, dependency removal
+- [x] **Phase 2: API Hardening** - Fix the parser contract: List<T>, propagating exceptions, bounds checks, dependency removal (completed 2026-07-13)
 - [ ] **Phase 3: netstandard2.0 Retarget + net48 Runtime Proof (HARD GATE)** - Prove a net48 process loads and executes the library, in CI
 - [ ] **Phase 4: Consolidation & De-Obfuscation** - Delete DbfToolsNet and both .nrproj files — gated on Phase 3 green
 - [ ] **Phase 5: Repo Restructure & Console Tool Modernization** - One packable project, centralized build config, tools on consistent TFMs
@@ -94,7 +94,7 @@ Plans:
   4. The library builds with `<Nullable>enable</Nullable>` and zero nullable warnings; `CommandLineParser` and `Options.cs` no longer appear anywhere in the library project.
   5. Every public type and member carries XML doc comments (documenting what throws and what does not); anything not intended for consumers is `internal`.
 
-**Plans**: 4/5 plans executed
+**Plans**: 5/5 plans complete
 
 Plans:
 **Wave 1**
@@ -115,7 +115,7 @@ Plans:
 
 **Wave 5** *(blocked on Wave 4)*
 
-- [ ] 02-05-PLAN.md — Zero nullable warnings, `internal` surface + XML docs (API-06, API-07, API-08) [wave 5]
+- [x] 02-05-PLAN.md — Zero nullable warnings, `internal` surface + XML docs (API-06, API-07, API-08) [wave 5]
 
 ### Phase 3: netstandard2.0 Retarget + net48 Runtime Proof (HARD GATE)
 
@@ -198,7 +198,7 @@ Plans:
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Characterization Test Harness | 8/8 | Complete    | 2026-07-13 |
-| 2. API Hardening | 4/5 | In Progress|  |
+| 2. API Hardening | 5/5 | Complete   | 2026-07-13 |
 | 3. netstandard2.0 Retarget + net48 Runtime Proof | 0/? | Not started | - |
 | 4. Consolidation & De-Obfuscation | 0/? | Not started | - |
 | 5. Repo Restructure & Console Tool Modernization | 0/? | Not started | - |
