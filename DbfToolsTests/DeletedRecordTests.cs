@@ -23,6 +23,48 @@ namespace DbfToolsTests
     {
         private static string? _dbfPath;
 
+        /// <summary>File-local fixture POCO for the high-bit delete-flag byte scenario (WR-01).</summary>
+        internal class HighBitFlagRow
+        {
+            public string Code { get; set; } = string.Empty;
+        }
+
+        /// <summary>
+        /// WR-01: the delete flag was read with BinaryReader.ReadChar() on a UTF-8-defaulted reader.
+        /// ReadChar feeds bytes to the UTF-8 decoder UNTIL A CHAR IS PRODUCED, so a flag byte in the
+        /// 0xC2-0xF4 lead-byte range consumes 2 to 4 bytes rather than 1 -- silently shifting every
+        /// field in that record, or throwing a decoder exception outright. The flag is a fixed 1-byte
+        /// field by spec, and the library is documented as ASCII-only; there is no reason for the flag
+        /// check to be encoding-sensitive at all.
+        /// </summary>
+        [TestMethod]
+        public void DeleteFlagByteInUtf8LeadByteRange_ConsumesExactlyOneByte_DoesNotShiftFields()
+        {
+            byte[] bytes = new DbfFileBuilder()
+                .WithField("CODE", 'C', 4)
+                .WithRecord(false, "ABCD")
+                .Build();
+
+            // headerLen = 32 (header) + 32 (one descriptor) + 1 (terminator) = 65, so record 0's
+            // delete-flag byte is at offset 65 and CODE occupies 66-69. Patch the flag to 0xC3 -- not
+            // 0x2A, so the record is still LIVE, but a UTF-8 lead byte, so ReadChar would over-consume.
+            bytes = DbfFileBuilder.FlipByte(bytes, 65, 0xC3);
+            string path = DbfFileBuilder.WriteToTempFile(bytes);
+
+            try
+            {
+                List<HighBitFlagRow> records = DbfReader.ReadDbf<HighBitFlagRow>(path);
+
+                Assert.AreEqual(1, records.Count, "The record is live (its flag byte is not 0x2A) and must not be skipped.");
+                Assert.AreEqual("ABCD", records[0].Code,
+                    "CODE did not read its own bytes -- the delete-flag read consumed more than one byte.");
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+
         /// <summary>File-local fixture POCO. Property names match DBF column names case-insensitively.</summary>
         internal class DeletedRecordRow
         {
