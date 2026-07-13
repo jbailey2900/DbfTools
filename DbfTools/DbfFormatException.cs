@@ -28,7 +28,9 @@ namespace DbfTools
         InvalidHeaderLength,
 
         /// <summary>
-        /// The header's declared record length is zero or negative.
+        /// The header's declared record length is unusable: either it is zero or negative, or it is
+        /// smaller than the total bytes the file's own field descriptors declare for a single record
+        /// (a record buffer that cannot hold the fields it is supposed to contain).
         /// </summary>
         InvalidRecordLength,
 

@@ -132,10 +132,57 @@ namespace DbfTools
                 }
             }
 
+            ValidateDescriptorsFitRecord(header, fields, descriptorBlockStart);
+
             // Skip past the end of the header.
             br.BaseStream.Seek(header.headerLen, SeekOrigin.Begin);
 
             return new DbfPrologue(header, fields);
+        }
+
+        /// <summary>
+        /// Cross-checks the field descriptors against the header's declared record length: the bytes
+        /// the readers will actually consume per record must fit inside the record buffer.
+        /// </summary>
+        /// <remarks>
+        /// This is the check that makes every per-field read inside a record buffer provably in-bounds,
+        /// WITHOUT per-field bounds checks (D-07 stays honored). Without it, a descriptor claiming more
+        /// bytes than <c>recordLen</c> holds drives the fixed-size reads (<c>ReadByte</c> for 'L',
+        /// <c>ReadInt32</c> for 'T') off the end of the buffer, throwing a raw
+        /// <see cref="EndOfStreamException"/> -- which derives from <see cref="IOException"/> and so
+        /// voids the guarantee <see cref="DbfFormatException"/>'s own remarks make, that a format
+        /// defect never surfaces as an <see cref="IOException"/> (CR-02).
+        /// </remarks>
+        private static void ValidateDescriptorsFitRecord(DbfHeader header, List<FieldDescriptor> fields, long descriptorBlockStart)
+        {
+            long declaredFieldBytes = 1; // the leading delete flag
+
+            foreach (FieldDescriptor field in fields)
+            {
+                // 'D', 'T' and 'L' are read at FIXED widths by the parsers, NOT at field.fieldLen
+                // (IN-06) -- so this sum must model what the readers actually consume, or it would
+                // not prevent the very overrun it exists to prevent. Take the LARGER of the fixed
+                // width and the declared fieldLen: DbfReader's unmapped-column path discards
+                // fieldLen bytes regardless of type, so the larger of the two is the true upper
+                // bound on consumption across all three readers. For a well-formed file the two are
+                // equal and this is a no-op.
+                int declaredLen = field.fieldLen;
+                long consumed = field.fieldType switch
+                {
+                    'D' => Math.Max(8, declaredLen),
+                    'T' => Math.Max(8, declaredLen),
+                    'L' => Math.Max(1, declaredLen),
+                    _ => declaredLen
+                };
+
+                declaredFieldBytes += consumed;
+            }
+
+            if (declaredFieldBytes > header.recordLen)
+            {
+                throw new DbfFormatException(DbfFormatReason.InvalidRecordLength, descriptorBlockStart,
+                    $"Field descriptors declare {declaredFieldBytes} bytes per record but the header declares a record length of {header.recordLen}.");
+            }
         }
     }
 }
