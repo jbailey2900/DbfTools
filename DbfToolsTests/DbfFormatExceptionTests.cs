@@ -390,6 +390,46 @@ namespace DbfToolsTests
         }
 
         [TestMethod]
+        public void DuplicateColumnNames_DataTableReader_ThrowsDbfFormatException_NotDuplicateNameException()
+        {
+            // WR-08: real DBF files in the wild do contain duplicate column names. dt.Columns.Add()
+            // threw a raw DuplicateNameException -- undocumented and not a DbfFormatException, so a
+            // caller who followed the XML docs would not be catching it.
+            string path = Track(new DbfFileBuilder()
+                .WithField("CODE", 'C', 4)
+                .WithField("CODE", 'C', 4)
+                .WithRecord(false, "ABCD", "WXYZ")
+                .BuildToTempFile());
+
+            DbfFormatException ex = Assert.ThrowsExactly<DbfFormatException>(
+                () => DbfReader.ReadDataTable(path));
+
+            Assert.AreEqual(DbfFormatReason.DuplicateFieldName, ex.Reason);
+        }
+
+        [TestMethod]
+        public void NumericValueTooWideForLongColumn_DataTableReader_DoesNotThrowOverflowException()
+        {
+            // WR-08: an 'N' field of fieldLen 20 is legal and can hold a value beyond long.MaxValue.
+            // It passes the decimal.TryParse gate, and the unguarded `(long)parsed` cast on a
+            // zero-scale column then threw a raw, unwrapped OverflowException.
+            //
+            // 99999999999999999999 (20 nines) parses as a decimal but does not fit a long.
+            string path = Track(new DbfFileBuilder()
+                .WithField("HUGE", 'N', 20, 0)
+                .WithRecord(false, "99999999999999999999")
+                .BuildToTempFile());
+
+            DataTable table = DbfReader.ReadDataTable(path);
+
+            Assert.AreEqual(1, table.Rows.Count);
+
+            // The file is not malformed, so this must not throw. The value does not fit the `long`
+            // column type the reader chose, so it lands as DBNull -- this path's no-value convention.
+            Assert.AreEqual(DBNull.Value, table.Rows[0]["HUGE"]);
+        }
+
+        [TestMethod]
         public void DbfFormatException_CannotBeConstructedWithoutAnExplicitReason()
         {
             // WR-06: DbfFormatException used to carry three extra constructors (parameterless,

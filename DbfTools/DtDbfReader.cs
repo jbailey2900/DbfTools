@@ -56,6 +56,23 @@ namespace DbfTools
             // local null or holding the previous column's already-table-owned instance (T-02-14).
             foreach (FieldDescriptor field in fields)
             {
+                // Validate the column NAME before handing it to DataTable (WR-08). A DBF with a blank
+                // column name, or with two columns of the same name -- both of which occur in real DBF
+                // files in the wild -- made dt.Columns.Add() throw a raw DuplicateNameException /
+                // ArgumentException: undocumented, unwrapped, and not a DbfFormatException, so a caller
+                // who followed the XML docs would not be catching it.
+                if (string.IsNullOrWhiteSpace(field.fieldName))
+                {
+                    throw new DbfFormatException(DbfFormatReason.DuplicateFieldName, field.address,
+                        "A field descriptor declares a blank column name.");
+                }
+
+                if (dt.Columns.Contains(field.fieldName))
+                {
+                    throw new DbfFormatException(DbfFormatReason.DuplicateFieldName, field.address,
+                        $"Field '{field.fieldName}' is declared more than once; a DataTable cannot represent duplicate column names.");
+                }
+
                 DataColumn col = field.fieldType switch
                 {
                     'N' => field.count > 0
@@ -120,7 +137,31 @@ namespace DbfTools
                                 // must accept the same value set or it throws a raw unwrapped
                                 // conversion exception on any record carrying that mismatch (D-11).
                                 decimal parsed = decimal.Parse(number, CultureInfo.InvariantCulture);
-                                row[fieldIndex] = field.count > 0 ? parsed : (long)parsed;
+
+                                if (field.count > 0)
+                                {
+                                    row[fieldIndex] = parsed;
+                                }
+                                else if (parsed >= long.MinValue && parsed <= long.MaxValue)
+                                {
+                                    row[fieldIndex] = (long)parsed;
+                                }
+                                else
+                                {
+                                    // The value is a legal 'N' field (an 'N' of fieldLen 20 is legal and
+                                    // holds values beyond long.MaxValue) that passed the decimal gate,
+                                    // but does not fit the `long` column type this reader chose for a
+                                    // zero-scale column. The unguarded cast threw a raw, unwrapped
+                                    // OverflowException here (WR-08).
+                                    //
+                                    // The file is NOT malformed, so throwing DbfFormatException would be
+                                    // a false diagnosis; DBNull is this path's established no-value
+                                    // convention (see the 'D' and 'T' arms). NOTE the tradeoff: the
+                                    // value is dropped rather than reported. Widening the column would
+                                    // require typing it from sampled record data, which D-10 removed on
+                                    // purpose.
+                                    row[fieldIndex] = DBNull.Value;
+                                }
                             }
                             else
                                 row[fieldIndex] = 0;
