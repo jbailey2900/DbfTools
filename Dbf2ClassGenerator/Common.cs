@@ -16,7 +16,19 @@ namespace Dbf2ClassGenerator
             foreach (FieldDescriptor field in fieldDescriptors)
             {
                 string? cSharpType = MapDbTypeToCSharpType(field.fieldType, field.count, field.fieldName, dbfReader);
-                var propertyName = field.fieldName;
+                string? propertyName = ToSafeIdentifier(field.fieldName);
+
+                if (propertyName == null)
+                {
+                    // The column name cannot be expressed as a C# identifier (WR-09). We deliberately
+                    // do NOT rewrite it into something legal: DbfReader maps columns to properties BY
+                    // NAME via reflection, so a property named anything other than the column's actual
+                    // name would never be populated -- we would be trading a compile error for silent
+                    // data loss. Skipping the column is the honest outcome, and it matches how an
+                    // undecodable column type is handled just below.
+                    sb.AppendLine($"    // Column '{Sanitize(field.fieldName)}' cannot be expressed as a C# identifier and is not mapped.");
+                    continue;
+                }
 
                 if (cSharpType == null)
                 {
@@ -34,6 +46,101 @@ namespace Dbf2ClassGenerator
             }
 
             sb.AppendLine("}");
+            return sb.ToString();
+        }
+
+        /// <summary>
+        /// C# keywords that are legal DBF column names. Escaping these with a leading '@' keeps the
+        /// source compilable while leaving the identifier's actual NAME unchanged -- which is what
+        /// preserves DbfReader's reflection-by-name mapping.
+        /// </summary>
+        private static readonly HashSet<string> CSharpKeywords = new(StringComparer.Ordinal)
+        {
+            "abstract", "as", "base", "bool", "break", "byte", "case", "catch", "char", "checked",
+            "class", "const", "continue", "decimal", "default", "delegate", "do", "double", "else",
+            "enum", "event", "explicit", "extern", "false", "finally", "fixed", "float", "for",
+            "foreach", "goto", "if", "implicit", "in", "int", "interface", "internal", "is", "lock",
+            "long", "namespace", "new", "null", "object", "operator", "out", "override", "params",
+            "private", "protected", "public", "readonly", "ref", "return", "sbyte", "sealed", "short",
+            "sizeof", "stackalloc", "static", "string", "struct", "switch", "this", "throw", "true",
+            "try", "typeof", "uint", "ulong", "unchecked", "unsafe", "ushort", "using", "virtual",
+            "void", "volatile", "while"
+        };
+
+        /// <summary>
+        /// Returns <paramref name="raw"/> as a C# identifier safe to emit into generated source, or
+        /// <c>null</c> when it cannot be one.
+        /// </summary>
+        /// <remarks>
+        /// SECURITY (WR-09): <paramref name="raw"/> is 11 raw bytes straight out of an UNTRUSTED file.
+        /// Nothing previously validated that it was a legal C# identifier before interpolating it into
+        /// source the developer is about to compile and run. A column name containing '}' and ';' --
+        /// both of which fit inside 11 bytes -- closes the class body early and lands the remaining
+        /// bytes at namespace scope. Untrusted input flowing into generated code is a code-injection
+        /// shape even when the blast radius is one developer's machine.
+        ///
+        /// NOTE the deliberate non-fix: an illegal name is REJECTED, not rewritten. DbfReader maps
+        /// columns to properties BY NAME via reflection, so renaming "2ND_QTR" to "_2ND_QTR" would
+        /// produce a property the reader never populates -- trading a loud compile error for silent
+        /// data loss. A KEYWORD is the one case that can be escaped safely, because '@class' is an
+        /// identifier whose name is still "class", so reflection still finds it.
+        /// </remarks>
+        private static string? ToSafeIdentifier(string raw)
+        {
+            // The fieldName is a fixed-width, NUL-padded field; trim the padding before validating.
+            string name = (raw ?? string.Empty).Trim().Trim('\0');
+
+            if (name.Length == 0)
+            {
+                return null;
+            }
+
+            foreach (char c in name)
+            {
+                // Deliberately stricter than the C# spec (which permits Unicode letters and
+                // connector/formatting characters): DBF column names are ASCII by this library's own
+                // documented encoding assumption, so anything outside [A-Za-z0-9_] is not a name we
+                // should be emitting into source.
+                bool isAsciiLetterOrDigit =
+                    (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9');
+
+                if (!isAsciiLetterOrDigit && c != '_')
+                {
+                    return null;
+                }
+            }
+
+            if (char.IsDigit(name[0]))
+            {
+                // A leading digit cannot be escaped away without RENAMING the column, which would break
+                // the reflection mapping. Reject.
+                return null;
+            }
+
+            return CSharpKeywords.Contains(name) ? "@" + name : name;
+        }
+
+        /// <summary>
+        /// Renders an untrusted column name safe to place inside a generated single-line '//' comment.
+        /// </summary>
+        /// <remarks>
+        /// Allow-list, not deny-list: everything outside [A-Za-z0-9_ .-] becomes '?'. That covers the
+        /// obvious comment-escapes (CR and LF, which would end the '//' comment and drop the remaining
+        /// bytes into executable source) and also strips braces and semicolons, which have no business
+        /// in a comment and whose absence keeps the generated file's braces trivially balanced.
+        /// </remarks>
+        private static string Sanitize(string raw)
+        {
+            var sb = new StringBuilder();
+            foreach (char c in (raw ?? string.Empty).Trim().Trim('\0'))
+            {
+                bool allowed =
+                    (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ||
+                    c == '_' || c == ' ' || c == '.' || c == '-';
+
+                sb.Append(allowed ? c : '?');
+            }
+
             return sb.ToString();
         }
 

@@ -111,6 +111,107 @@ namespace DbfToolsTests
             }
         }
 
+        /// <summary>
+        /// WR-09: field names were interpolated straight into generated C# source with no validation.
+        /// A field name is 11 raw bytes out of an UNTRUSTED file -- and '}' and ';' both fit inside 11
+        /// bytes, which is enough to close the generated class body early and land the remaining bytes
+        /// at namespace scope, in a file the developer is about to compile and run.
+        /// </summary>
+        [TestMethod]
+        public void ColumnNameContainingBraceAndSemicolon_CannotInjectCodeIntoGeneratedSource()
+        {
+            // DbfFileBuilder rejects names it cannot ASCII-encode but does not police C# legality, so
+            // this hostile name goes in directly.
+            string path = new DbfFileBuilder()
+                .WithField("X;} class Z", 'C', 4)
+                .WithField("SAFE", 'C', 4)
+                .WithRecord(false, "ABCD", "WXYZ")
+                .BuildToTempFile();
+
+            try
+            {
+                string generated = GenerateFor(path, "InjectionTable");
+
+                // The hostile name must never reach source as an identifier.
+                Assert.IsFalse(
+                    generated.Contains("public string X;} class Z"),
+                    "The hostile column name was emitted as a property name -- generated source is injectable.");
+
+                // The generated source's braces must still balance -- an injected '}' would close the
+                // class body early and leave the remainder at namespace scope.
+                Assert.AreEqual(
+                    generated.Count(c => c == '{'),
+                    generated.Count(c => c == '}'),
+                    "Generated source has unbalanced braces -- a column name closed the class body early.");
+
+                // The hostile bytes are defanged even inside the explanatory comment: ';' and '}' are
+                // replaced, so nothing in the emitted file can terminate a construct early.
+                Assert.IsFalse(generated.Contains(";}"),
+                    "The hostile column name's ';}' sequence survived into the generated source.");
+
+                // The well-formed column beside it is unaffected.
+                StringAssert.Contains(generated, "public string SAFE { get; set; }");
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+
+        [TestMethod]
+        public void ColumnNameStartingWithADigit_IsSkipped_NotSilentlyRenamed()
+        {
+            // "2ND_QTR" is a legal DBF column name and an illegal C# identifier. It must NOT be
+            // rewritten to "_2ND_QTR": DbfReader maps columns to properties BY NAME via reflection, so
+            // a renamed property would never be populated -- trading a loud compile error for silent
+            // data loss.
+            string path = new DbfFileBuilder()
+                .WithField("2ND_QTR", 'N', 6, 0)
+                .WithField("SAFE", 'C', 4)
+                .WithRecord(false, 42, "WXYZ")
+                .BuildToTempFile();
+
+            try
+            {
+                string generated = GenerateFor(path, "DigitTable");
+
+                Assert.IsFalse(generated.Contains("public int 2ND_QTR"),
+                    "An identifier cannot begin with a digit -- this source would not compile.");
+                Assert.IsFalse(generated.Contains("_2ND_QTR"),
+                    "The column was silently RENAMED. DbfReader maps by name, so the renamed property " +
+                    "would never receive a value -- a compile error traded for silent data loss.");
+
+                StringAssert.Contains(generated, "public string SAFE { get; set; }");
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+
+        [TestMethod]
+        public void ColumnNameThatIsACSharpKeyword_IsEscaped_PreservingTheReflectionMapping()
+        {
+            // A keyword is the ONE illegal-identifier case that can be fixed without renaming:
+            // '@class' is an identifier whose NAME is still "class", so DbfReader's
+            // GetProperty("CLASS") still finds it.
+            string path = new DbfFileBuilder()
+                .WithField("class", 'C', 4)
+                .WithRecord(false, "ABCD")
+                .BuildToTempFile();
+
+            try
+            {
+                string generated = GenerateFor(path, "KeywordTable");
+
+                StringAssert.Contains(generated, "public string @class { get; set; }");
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+
         [TestMethod]
         public void EverySupportedColumnType_RoundTripsToItsExpectedCSharpType()
         {
