@@ -8,7 +8,7 @@ namespace DbfTools
 {
     public partial class DbfReader
     {
-        public static DataTable ReadDbf(string dbfFile)
+        public static DataTable ReadDataTable(string dbfFile)
         {
             var dt = new DataTable();
 
@@ -40,22 +40,19 @@ namespace DbfTools
                     handle.Free();
                 }
 
-                // Read in the first row of records, we need this to help determine column types below
-                ((FileStream)br.BaseStream).Seek(header.headerLen + 1, SeekOrigin.Begin);
-                buffer = br.ReadBytes(header.recordLen);
-                var recReader = new BinaryReader(new MemoryStream(buffer));
-
-                // Create the columns in our new DataTable
+                // Create the columns in our new DataTable. Column types are decided ONLY from the
+                // format's own declared scale byte (field.count) -- never from sampled record text.
+                // This loop must touch zero record bytes: that property is what makes plan 04's
+                // short-read bounds check safe for a zero-record file (RESEARCH.md Pitfall 5).
                 DataColumn col = null;
-                string number;
                 foreach (FieldDescriptor field in fields)
                 {
-                    number = Encoding.ASCII.GetString(recReader.ReadBytes(field.fieldLen));
                     switch (field.fieldType)
                     {
                         case 'N':
-                            if (field.count > 0) col = new DataColumn(field.fieldName, typeof(decimal));
-                            if (field.count == 0 && number.IndexOf(".") == -1) col = new DataColumn(field.fieldName, typeof(long));
+                            col = field.count > 0
+                                ? new DataColumn(field.fieldName, typeof(decimal))
+                                : new DataColumn(field.fieldName, typeof(long));
                             break;
 
                         case 'C':
@@ -90,7 +87,7 @@ namespace DbfTools
                     // First we'll read the entire record into a buffer and then read each field from the buffer
                     // This helps account for any extra space at the end of each record and probably performs better
                     buffer = br.ReadBytes(header.recordLen);
-                    recReader = new BinaryReader(new MemoryStream(buffer));
+                    var recReader = new BinaryReader(new MemoryStream(buffer));
 
                     // All dbf field records begin with a deleted flag field. Deleted - 0x2A (asterisk) else 0x20 (space)
                     if (recReader.ReadChar() == '*')
@@ -103,15 +100,21 @@ namespace DbfTools
                     var row = dt.NewRow();
                     foreach (FieldDescriptor field in fields)
                     {
+                        string number;
                         switch (field.fieldType)
                         {
                             case 'N':  // Number
                                 // If you port this to .NET 2.0, use the Decimal.TryParse method
                                 number = Encoding.ASCII.GetString(recReader.ReadBytes(field.fieldLen));
-                                if (isNumber(number))
+                                if (IsNumber(number))
                                 {
-                                    if (field.count > 0) row[fieldIndex] = decimal.Parse(number);
-                                    else row[fieldIndex] = long.Parse(number);
+                                    // Parse as decimal first regardless of scale, then convert to the
+                                    // declared type: the gate (IsNumber, backed by decimal.TryParse)
+                                    // accepts a decimal point even for a zero-scale column, so the parse
+                                    // must accept the same value set or it throws a raw unwrapped
+                                    // conversion exception on any record carrying that mismatch (D-11).
+                                    decimal parsed = decimal.Parse(number);
+                                    row[fieldIndex] = field.count > 0 ? parsed : (long)parsed;
                                 }
                                 else
                                     row[fieldIndex] = 0;
@@ -129,7 +132,7 @@ namespace DbfTools
                                 row[fieldIndex] = System.DBNull.Value;
                                 try
                                 {
-                                    if (isNumber(year) && isNumber(month) && isNumber(day))
+                                    if (IsNumber(year) && IsNumber(month) && IsNumber(day))
                                     {
                                         if ((Int32.Parse(year) > 1900))
                                         {
@@ -165,7 +168,7 @@ namespace DbfTools
 
                             case 'F':
                                 number = Encoding.ASCII.GetString(recReader.ReadBytes(field.fieldLen));
-                                if (isNumber(number))
+                                if (IsNumber(number))
                                 {
                                     row[fieldIndex] = double.Parse(number);
                                 }
@@ -196,11 +199,6 @@ namespace DbfTools
 
             dt.TableName = Path.GetFileNameWithoutExtension(dbfFile);
             return dt;
-        }
-
-        public static bool isNumber(string input)
-        {
-            return decimal.TryParse(input, out _);
         }
 
         private static DateTime julianToDateTime(long lJDN)
