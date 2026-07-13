@@ -31,7 +31,7 @@ namespace DbfToolsTests
             // Pitfall 2: Marshal.PtrToStructure reads exactly Marshal.SizeOf bytes with no length
             // check, so an off-by-one silently marshals trailing fields from zeroed padding rather
             // than throwing. This is a cheap early-failure signal, distinct from full byte equality.
-            Assert.AreEqual(32, Marshal.SizeOf(typeof(DBFHeader)));
+            Assert.AreEqual(32, Marshal.SizeOf(typeof(DbfHeader)));
             Assert.AreEqual(32, Marshal.SizeOf(typeof(FieldDescriptor)));
 
             byte[] actual = new DbfFileBuilder()
