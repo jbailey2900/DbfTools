@@ -71,6 +71,9 @@ namespace DbfTools
                             BindingFlags.IgnoreCase | BindingFlags.Public | BindingFlags.Instance);
                         if (property == null)
                         {
+                            // No matching property on T -- read and discard this column's bytes so the
+                            // record cursor stays aligned for every field that follows (Defect B fix).
+                            recReader.ReadBytes(field.fieldLen);
                             continue;
                         }
 
@@ -184,6 +187,22 @@ namespace DbfTools
                                 {
                                     bool boolValue = (boolByte == 'Y');
                                     property.SetValue(record, boolValue, null);
+                                }
+
+                                break;
+
+                            case 'T': // Timestamp, 8 bytes - two integers, first for date, second for time
+                                // Date is the number of days since 01/01/4713 BC (Julian Days)
+                                // Time is hours * 3600000L + minutes * 60000L + Seconds * 1000L (Milliseconds since midnight)
+                                // Read unconditionally, regardless of property type, so the cursor always
+                                // advances the full 8 bytes (mirrors DtDbfReader.cs:145-152).
+                                long lDate = recReader.ReadInt32();
+                                var lTime = recReader.ReadInt32() * 10000L;
+                                var tsValue = julianToDateTime(lDate).AddTicks(lTime);
+
+                                if (property != null && property.PropertyType == typeof(DateTime))
+                                {
+                                    property.SetValue(record, tsValue, null);
                                 }
 
                                 break;
