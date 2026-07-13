@@ -5,13 +5,13 @@ milestone_name: "**Goal**: v1.0.0 exists on GitHub Packages and is PROVEN restor
 current_phase: 01
 current_phase_name: characterization-test-harness
 status: executing
-stopped_at: Completed 01-02-PLAN.md
-last_updated: "2026-07-13T18:23:13.330Z"
+stopped_at: Completed 01-07-PLAN.md
+last_updated: "2026-07-13T18:36:43.458Z"
 progress:
   total_phases: 7
   completed_phases: 0
   total_plans: 8
-  completed_plans: 6
+  completed_plans: 7
   percent: 0
 ---
 
@@ -38,10 +38,10 @@ different repo.
 ## Current Position
 
 **Phase:** 01 (characterization-test-harness) — EXECUTING
-**Plan:** 7 of 8
+**Plan:** 8 of 8
 **Status:** Ready to execute
 
-**Progress:** [████████░░] 75%
+**Progress:** [█████████░] 88%
 
 ---
 
@@ -60,6 +60,7 @@ different repo.
 | Phase 01 P04 | 6min | 2 tasks | 2 files |
 | Phase 01 P05 | 12min | 2 tasks | 2 files |
 | Phase 01 P06 | 1min | 2 tasks | 2 files |
+| Phase 01 P07 | 6min | 3 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -91,6 +92,8 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 - [Phase 01]: Invalid-date fixture built via DbfFileBuilder.Build() + FlipByte over hand-computed byte offsets, since RequireDateTime only accepts a real DateTime and an invalid calendar date cannot be constructed in C#.
 - [Phase ?]: Used the DataTable path (DbfReader.ReadDbf(path)) rather than ReadDbf<T>(path) for the integration test, since no POCO matches an arbitrary real Aloha table's schema; cross-checked column count against DbfFieldReader's independent descriptor count.
 - [Phase ?]: .gitignore refuses *.dbf/*.dbt/*.cdx/*.fpt/*.idx by default with a single negation for the committed synthetic fixture DbfToolsTests/sample.dbf, per TEST-11/D-09.
+- [Phase 01]: Empirically confirmed (not assumed) that DtDbfReader's non-exhaustive 'N' type inference re-adding an already-table-owned DataColumn throws System.ArgumentException, resolving RESEARCH.md's unverified prediction between DuplicateNameException and ArgumentException.
+- [Phase 01]: Pin 4's Memo ('M') field is built via DbfFileBuilder's normal 'C' encoder for deterministic bytes, then only the FieldDescriptor's type byte is patched to 'M' post-Build() -- the builder itself never encodes unsupported types, per D-03.
 
 ### Hard Gates (do not violate)
 
@@ -132,10 +135,10 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 
 ## Session Continuity
 
-**Stopped at:** Completed 01-02-PLAN.md
+**Stopped at:** Completed 01-07-PLAN.md
 **Resume file:** None
 
-**Last session:** 2026-07-13T18:22:10.890Z
+**Last session:** 2026-07-13T18:36:43.450Z
 research (SUMMARY/ARCHITECTURE/PITFALLS), ROADMAP.md (7 phases), STATE.md.
 
 **Next action:** `/gsd-plan-phase 1`
