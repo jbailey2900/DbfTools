@@ -58,7 +58,14 @@ namespace DbfTools
         /// negative value is representable on disk; left unchecked it makes the record loop run zero
         /// times, returning an empty result that is indistinguishable from a legitimately empty table.
         /// </summary>
-        InvalidRecordCount
+        InvalidRecordCount,
+
+        /// <summary>
+        /// A field descriptor declares a column name that is blank, or that another column in the same
+        /// file already uses. Real DBF files in the wild do contain duplicate column names; a
+        /// <see cref="System.Data.DataTable"/> cannot represent them.
+        /// </summary>
+        DuplicateFieldName
     }
 
     /// <summary>
