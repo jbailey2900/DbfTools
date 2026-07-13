@@ -18,8 +18,8 @@ The parser is byte-level and currently has zero meaningful coverage. These come 
 they are the regression oracle that makes every later change safe.
 
 - [x] **TEST-01**: A `DbfFileBuilder` test helper constructs valid DBF files byte-by-byte in memory, with caller-specified header, field descriptors, and records
-- [ ] **TEST-02**: Tests assert actual per-field VALUES (not just non-null / count > 0) for every DBF field type the parser supports: N, C, D, F, L, T
-- [ ] **TEST-03**: Fixtures use heterogeneous, non-sentinel data across multiple records, so a wrong byte offset or record stride actually fails a test
+- [x] **TEST-02**: Tests assert actual per-field VALUES (not just non-null / count > 0) for every DBF field type the parser supports: N, C, D, F, L, T
+- [x] **TEST-03**: Fixtures use heterogeneous, non-sentinel data across multiple records, so a wrong byte offset or record stride actually fails a test
 - [ ] **TEST-04**: Deleted records (leading `*` / 0x2A) are covered and proven to be skipped
 - [ ] **TEST-05**: The `ReadDbf()` → `DataTable` path is covered, including inferred column types
 - [ ] **TEST-06**: `DbfFieldReader` min/max statistics are covered with known expected values
@@ -154,8 +154,8 @@ Populated during roadmap creation (2026-07-13). Phase names are in `.planning/RO
 | Requirement | Phase | Status |
 |-------------|-------|--------|
 | TEST-01 | Phase 1 | Complete |
-| TEST-02 | Phase 1 | Pending |
-| TEST-03 | Phase 1 | Pending |
+| TEST-02 | Phase 1 | Complete |
+| TEST-03 | Phase 1 | Complete |
 | TEST-04 | Phase 1 | Pending |
 | TEST-05 | Phase 1 | Pending |
 | TEST-06 | Phase 1 | Pending |
