@@ -32,11 +32,21 @@ namespace DbfToolsTests
             public string Omega { get; set; } = string.Empty;
         }
 
+        /// <summary>File-local fixture POCO for Pin 4 (mapped property, unsupported 'M' type byte).</summary>
+        internal class Pin4_UnsupportedTypeRecord
+        {
+            public string Before { get; set; } = string.Empty;
+            public string Memofield { get; set; } = string.Empty;
+            public string After { get; set; } = string.Empty;
+        }
+
         private static readonly DateTime DefectATimestampValue = new DateTime(2023, 5, 10, 14, 30, 0);
 
         private static string? _defectAPath;
         private static string? _defectBEqualLenPath;
         private static string? _defectBDiffLenPath;
+        private static string? _pin3Path;
+        private static string? _pin4Path;
 
         [ClassInitialize]
         public static void ClassInitialize(TestContext _)
@@ -76,12 +86,38 @@ namespace DbfToolsTests
                 .WithField("OMEGA", 'C', 6)
                 .WithRecord(false, "AAAAAA", "OOO", "WWWWWW")
                 .BuildToTempFile();
+
+            // ----- Pin 3: DtDbfReader.cs's 'N' column-type inference (lines 56-58) samples only the
+            // first record's raw bytes. FIRST is a normal 'C' field so `col` is a real, already-added
+            // DataColumn by the time BADNUM is processed. BADNUM has count==0 but its first record's
+            // raw text contains a '.' ("1.23" via a raw string value, bypassing the numeric formatter),
+            // so NEITHER inference `if` fires -- `col` still holds FIRST's DataColumn, and
+            // dt.Columns.Add(col) (line 81) attempts to add that already-table-owned instance again.
+            _pin3Path = new DbfFileBuilder()
+                .WithField("FIRST", 'C', 4)
+                .WithField("BADNUM", 'N', 5, 0)
+                .WithRecord(false, "ABCD", "1.23")
+                .BuildToTempFile();
+
+            // ----- Pin 4: MEMOFIELD is built as a normal 'C' field (so its 10 bytes are deterministic
+            // ASCII), then its FIELD DESCRIPTOR's type byte is patched from 'C' (0x43) to 'M' (0x4D)
+            // after Build() -- the same post-Build byte-patch technique EdgeCaseTests uses for its
+            // invalid-date fixture. Byte offset: header (32) + BEFORE's descriptor (32) + 11 (offset of
+            // the type byte within a 32-byte FieldDescriptor) = 75.
+            byte[] pin4Bytes = new DbfFileBuilder()
+                .WithField("BEFORE", 'C', 4)
+                .WithField("MEMOFIELD", 'C', 10)
+                .WithField("AFTER", 'C', 4)
+                .WithRecord(false, "PRE1", "1234567890", "POST")
+                .Build();
+            pin4Bytes = DbfFileBuilder.FlipByte(pin4Bytes, 75, (byte)'M');
+            _pin4Path = DbfFileBuilder.WriteToTempFile(pin4Bytes);
         }
 
         [ClassCleanup]
         public static void ClassCleanup()
         {
-            foreach (string? path in new[] { _defectAPath, _defectBEqualLenPath, _defectBDiffLenPath })
+            foreach (string? path in new[] { _defectAPath, _defectBEqualLenPath, _defectBDiffLenPath, _pin3Path, _pin4Path })
             {
                 if (path != null && File.Exists(path))
                 {
@@ -174,6 +210,56 @@ namespace DbfToolsTests
             // fieldLen exactly, proving the defect is driven by the skipped field's declared length
             // and not by something incidental.
             Assert.AreEqual("OOOWWW", records[0].Omega);
+        }
+
+        // ================================================================================
+        // Pin 3 (harness discovery): DtDbfReader's non-exhaustive 'N' type inference is a latent
+        // CRASH, not a style issue. Deferred to Phase 2 (API-03 DbfFormatException, API-04 bounds
+        // checks) -- accepted here per the threat model, NOT fixed in this phase.
+        // ================================================================================
+
+        [TestMethod]
+        [TestCategory("KnownDefects")]
+        public void Pin3_DtDbfReader_NonExhaustiveNInference_ThrowsWhenFirstRecordContainsUnexpectedDot()
+        {
+            // DtDbfReader.cs:56-58: BADNUM has count==0, but its first record's sampled raw text
+            // contains a '.', so neither inference `if` fires. `col` is left holding FIRST's already
+            // table-owned DataColumn, and dt.Columns.Add(col) (line 81) attempts to add that same
+            // instance a second time. RESEARCH.md flagged the exact exception type as UNVERIFIED
+            // (DuplicateNameException predicted, ArgumentException plausible) -- empirically confirmed
+            // here to be ArgumentException ("Column 'FIRST' already belongs to this table.").
+            Assert.ThrowsExactly<ArgumentException>(() => DbfReader.ReadDbf(_pin3Path!));
+        }
+
+        // ================================================================================
+        // Pin 4 (harness discovery): a MAPPED property whose column carries an unsupported type byte
+        // still consumes zero bytes -- the residue Defect B's fix does NOT cover, because
+        // `property != null` here (the POCO DOES declare the property), so the
+        // `if (property == null) continue;` branch is never reached. Deferred to Phase 2 (API-04);
+        // adding actual Memo support is Out of Scope for this milestone.
+        // ================================================================================
+
+        [TestMethod]
+        [TestCategory("KnownDefects")]
+        public void Pin4_MappedPropertyWithUnsupportedTypeByte_ConsumesZeroBytes_MisalignsSubsequentField()
+        {
+            List<Pin4_UnsupportedTypeRecord> records = DbfReader.ReadDbf<Pin4_UnsupportedTypeRecord>(_pin4Path!);
+
+            Assert.AreEqual(1, records.Count);
+            Assert.AreEqual("PRE1", records[0].Before);
+
+            // No switch arm matches 'M', and since Memofield IS a declared property, Defect B's
+            // `continue` is never reached either -- the field is simply skipped with zero bytes read,
+            // leaving Memofield at its never-assigned POCO default.
+            Assert.AreEqual(string.Empty, records[0].Memofield);
+
+            // AFTER reads MEMOFIELD's first 4 actual bytes ("1234") instead of its own written value
+            // "POST". Note (D-10): this is exactly why plan 02 removed Sample.ASD rather than leaving
+            // it declared -- an UNDECLARED column becomes unmapped, where plan 08's Defect B fix DOES
+            // correctly read-and-discard its bytes. A DECLARED-but-unsupported-type column like this
+            // one is not covered by that fix; the general remedy (a `default` arm that reads-and-
+            // discards field.fieldLen bytes for any unhandled type) is deferred to Phase 2 (API-04).
+            Assert.AreEqual("1234", records[0].After);
         }
     }
 }
