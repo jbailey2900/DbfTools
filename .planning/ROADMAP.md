@@ -55,7 +55,17 @@ passes converged on the same sequence independently:
   3. A fixture containing a record flagged deleted (`*` / 0x2A) reads back with that record absent, and the `ReadDbf()` → `DataTable` path returns the expected column types and cell values for the same fixture.
   4. `dotnet test` passes on a machine that has no `d:\sample.dbf`, resolving the committed `DbfToolsTests/sample.dbf` relative to the test assembly.
   5. The real-Aloha integration tests are excluded from a CI-style run by category filter (not `Assert.Inconclusive`), the run is green, and `git status` on a clean clone shows no POS data tracked.
-**Plans**: TBD
+**Plans**: 8 plans
+
+Plans:
+- [ ] 01-01-PLAN.md — Test infra + builder bootstrap: MSTest 4.3.2 upgrade, `DbfFileBuilder`, hand-authored golden `byte[]` oracle (TEST-01, TEST-09) [wave 1]
+- [ ] 01-02-PLAN.md — Assembly-relative `sample.dbf`, remove the untestable Memo property from `Sample` (TEST-08) [wave 2]
+- [ ] 01-03-PLAN.md — Per-field-type value assertions (N,C,D,F,L) + byte-flip offset-sensitivity proof (TEST-02, TEST-03) [wave 2]
+- [ ] 01-04-PLAN.md — Deleted-record skipping + the `DataTable` path's column types and cell values (TEST-04, TEST-05) [wave 2]
+- [ ] 01-05-PLAN.md — `DbfFieldReader` min/max statistics + edge cases (TEST-06, TEST-07) [wave 2]
+- [ ] 01-06-PLAN.md — Env-gated, category-filtered real-Aloha integration tests + PII guard (TEST-10, TEST-11) [wave 2]
+- [ ] 01-07-PLAN.md — Pin current buggy behavior in a `KnownDefects` category — BEFORE any fix (D-01, D-02, D-05) [wave 2]
+- [ ] 01-08-PLAN.md — Fix Defect A ('T' case) + Defect B (unmapped-column cursor), then re-assert all six field types (D-05) [wave 3]
 
 ### Phase 2: API Hardening
 **Goal**: The library's public contract is honest — callers can distinguish a parse failure from an empty table, bad offsets throw instead of reading garbage, and no CLI-parsing dependency ships in the package. Breaking changes are free here; this is the one window before v1.0.0.
@@ -134,7 +144,7 @@ passes converged on the same sequence independently:
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Characterization Test Harness | 0/? | Not started | - |
+| 1. Characterization Test Harness | 0/8 | Planned | - |
 | 2. API Hardening | 0/? | Not started | - |
 | 3. netstandard2.0 Retarget + net48 Runtime Proof | 0/? | Not started | - |
 | 4. Consolidation & De-Obfuscation | 0/? | Not started | - |
