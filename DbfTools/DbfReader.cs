@@ -1,5 +1,4 @@
-﻿using System.Collections;
-using System.Data;
+﻿using System.Data;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -32,7 +31,7 @@ namespace DbfTools
                 handle.Free();
 
                 // Read in all the field descriptors. Per the spec, 13 (0D) marks the end of the field descriptors
-                var fields = new ArrayList();
+                var fields = new List<FieldDescriptor>();
                 while ((13 != br.PeekChar()))
                 {
                     buffer = br.ReadBytes(Marshal.SizeOf(typeof(FieldDescriptor)));
