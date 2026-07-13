@@ -24,7 +24,7 @@ they are the regression oracle that makes every later change safe.
 - [ ] **TEST-05**: The `ReadDbf()` → `DataTable` path is covered, including inferred column types
 - [ ] **TEST-06**: `DbfFieldReader` min/max statistics are covered with known expected values
 - [ ] **TEST-07**: Edge cases are covered: empty table (zero records), boundary numeric values, empty/padded string fields, invalid date values
-- [ ] **TEST-08**: The hardcoded `d:\sample.dbf` path is removed; the committed `DbfToolsTests/sample.dbf` fixture is resolved relative to the test assembly
+- [x] **TEST-08**: The hardcoded `d:\sample.dbf` path is removed; the committed `DbfToolsTests/sample.dbf` fixture is resolved relative to the test assembly
 - [x] **TEST-09**: MSTest is upgraded from 2.2.10 to the current 4.x line, with coverlet updated to match
 - [ ] **TEST-10**: Optional integration tests run against real local Aloha DBF tables via a configurable path, and are excluded in CI by CATEGORY FILTER (not `Assert.Inconclusive`, which currently fails builds rather than skipping)
 - [ ] **TEST-11**: No real POS data is ever committed to the repository
@@ -160,7 +160,7 @@ Populated during roadmap creation (2026-07-13). Phase names are in `.planning/RO
 | TEST-05 | Phase 1 | Pending |
 | TEST-06 | Phase 1 | Pending |
 | TEST-07 | Phase 1 | Pending |
-| TEST-08 | Phase 1 | Pending |
+| TEST-08 | Phase 1 | Complete |
 | TEST-09 | Phase 1 | Complete |
 | TEST-10 | Phase 1 | Pending |
 | TEST-11 | Phase 1 | Pending |
