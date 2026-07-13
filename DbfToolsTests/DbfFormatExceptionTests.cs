@@ -157,6 +157,29 @@ namespace DbfToolsTests
         }
 
         [TestMethod]
+        public void UnsupportedTypeInDataTablePath_ThrowsDbfFormatException()
+        {
+            // Same fixture construction as the generic-reader sibling test above: build a normal
+            // character column, then flip the field descriptor's type byte to an unhandled value.
+            byte[] bytes = new DbfFileBuilder()
+                .WithField("BEFORE", 'C', 4)
+                .WithField("WEIRD", 'C', 4)
+                .WithField("AFTER", 'C', 4)
+                .WithRecord(false, "PRE1", "WXYZ", "PST1")
+                .Build();
+
+            // Offset: header (32) + BEFORE's descriptor (32) + 11 (type byte offset within a
+            // 32-byte FieldDescriptor) = 75.
+            bytes = DbfFileBuilder.FlipByte(bytes, 75, (byte)'M');
+            string path = Track(DbfFileBuilder.WriteToTempFile(bytes));
+
+            DbfFormatException ex = Assert.ThrowsExactly<DbfFormatException>(
+                () => DbfReader.ReadDataTable(path));
+
+            Assert.AreEqual(DbfFormatReason.UnsupportedFieldType, ex.Reason);
+        }
+
+        [TestMethod]
         public void ZeroRecords_ValidFile_ReturnsEmptyResultWithoutThrowing_DistinctFromTruncatedCase()
         {
             // A structurally valid file declaring zero records must NOT throw -- distinct from the

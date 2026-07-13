@@ -124,7 +124,7 @@ namespace DbfTools
                 T record = new T();
                 foreach (FieldDescriptor field in fields)
                 {
-                    PropertyInfo property = typeof(T).GetProperty(field.fieldName,
+                    PropertyInfo? property = typeof(T).GetProperty(field.fieldName,
                         BindingFlags.IgnoreCase | BindingFlags.Public | BindingFlags.Instance);
                     if (property == null)
                     {

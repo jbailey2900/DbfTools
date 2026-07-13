@@ -99,37 +99,25 @@ namespace DbfTools
             // format's own declared scale byte (field.count) -- never from sampled record text.
             // This loop must touch zero record bytes: that property is what makes plan 04's
             // short-read bounds check safe for a zero-record file (RESEARCH.md Pitfall 5).
-            DataColumn col = null;
+            //
+            // The switch is expressed so `col` is definitely assigned on every path that reaches
+            // dt.Columns.Add: a declared-but-undecodable type byte throws instead of leaving the
+            // local null or holding the previous column's already-table-owned instance (T-02-14).
             foreach (FieldDescriptor field in fields)
             {
-                switch (field.fieldType)
+                DataColumn col = field.fieldType switch
                 {
-                    case 'N':
-                        col = field.count > 0
-                            ? new DataColumn(field.fieldName, typeof(decimal))
-                            : new DataColumn(field.fieldName, typeof(long));
-                        break;
-
-                    case 'C':
-                        col = new DataColumn(field.fieldName, typeof(string));
-                        break;
-
-                    case 'T':
-                        col = new DataColumn(field.fieldName, typeof(DateTime));
-                        break;
-
-                    case 'D':
-                        col = new DataColumn(field.fieldName, typeof(DateTime));
-                        break;
-
-                    case 'L':
-                        col = new DataColumn(field.fieldName, typeof(bool));
-                        break;
-
-                    case 'F':
-                        col = new DataColumn(field.fieldName, typeof(Double));
-                        break;
-                }
+                    'N' => field.count > 0
+                        ? new DataColumn(field.fieldName, typeof(decimal))
+                        : new DataColumn(field.fieldName, typeof(long)),
+                    'C' => new DataColumn(field.fieldName, typeof(string)),
+                    'T' => new DataColumn(field.fieldName, typeof(DateTime)),
+                    'D' => new DataColumn(field.fieldName, typeof(DateTime)),
+                    'L' => new DataColumn(field.fieldName, typeof(bool)),
+                    'F' => new DataColumn(field.fieldName, typeof(Double)),
+                    _ => throw new DbfFormatException(DbfFormatReason.UnsupportedFieldType, field.address,
+                        $"Field '{field.fieldName}' has unsupported field type byte '{field.fieldType}'.")
+                };
                 dt.Columns.Add(col);
             }
 
@@ -241,6 +229,15 @@ namespace DbfTools
                                 row[fieldIndex] = 0.0F;
                             }
                             break;
+
+                        default:
+                            // Unreachable in practice -- the column-building loop above throws on
+                            // this same undecodable type byte before any record is ever read. Left
+                            // as an honest throwing arm rather than a silent fall-through, matching
+                            // the column-building switch's contract (T-02-14).
+                            throw new DbfFormatException(DbfFormatReason.UnsupportedFieldType,
+                                field.address,
+                                $"Field '{field.fieldName}' has unsupported field type byte '{field.fieldType}'.");
                     }
                     fieldIndex++;
                 }
