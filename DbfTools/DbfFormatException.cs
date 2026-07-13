@@ -51,7 +51,14 @@ namespace DbfTools
         /// <see cref="TruncatedRecordData"/>, which concerns the record block: this defect is in the
         /// header's field descriptor array and no record was involved.
         /// </summary>
-        TruncatedFieldDescriptor
+        TruncatedFieldDescriptor,
+
+        /// <summary>
+        /// The header's declared record count is negative. The field is a signed 32-bit integer, so a
+        /// negative value is representable on disk; left unchecked it makes the record loop run zero
+        /// times, returning an empty result that is indistinguishable from a legitimately empty table.
+        /// </summary>
+        InvalidRecordCount
     }
 
     /// <summary>

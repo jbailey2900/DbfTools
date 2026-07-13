@@ -88,6 +88,18 @@ namespace DbfTools
                     $"Header declares a header length of {header.headerLen}, which must be at least 32 bytes.");
             }
 
+            // The THIRD signed header field, validated on the same grounds as the two above (WR-04).
+            // numRecords is a signed Int32, so a negative value is representable on disk. Unchecked, it
+            // makes `for (counter = 0; counter <= numRecords - 1; ...)` run ZERO times -- returning an
+            // empty list / zero-row table with no error at all, indistinguishable from a legitimately
+            // empty table. A silent wrong answer on a corrupt file is precisely what this parser's
+            // hardening exists to eliminate.
+            if (header.numRecords < 0)
+            {
+                throw new DbfFormatException(DbfFormatReason.InvalidRecordCount, 0,
+                    $"Header declares a record count of {header.numRecords}, which must not be negative.");
+            }
+
             // Read in all the field descriptors. Per the spec, 13 (0x0D) marks the end of the field
             // descriptors. Scan raw bytes on the underlying stream (not a decoded character peek) so
             // an end-of-stream condition is detected explicitly rather than looping forever (D-06b).
