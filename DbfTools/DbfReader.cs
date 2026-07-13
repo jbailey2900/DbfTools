@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Reflection;
 using System.Text;
 using DbfTools.Structs;
@@ -100,15 +101,15 @@ namespace DbfTools
                                 // Determine the type and parse accordingly
                                 if (propertyType == typeof(decimal))
                                 {
-                                    property.SetValue(record, decimal.Parse(number));
+                                    property.SetValue(record, decimal.Parse(number, CultureInfo.InvariantCulture));
                                 }
                                 else if (propertyType == typeof(int))
                                 {
-                                    property.SetValue(record, int.Parse(number));
+                                    property.SetValue(record, int.Parse(number, CultureInfo.InvariantCulture));
                                 }
                                 else if (propertyType == typeof(long))
                                 {
-                                    property.SetValue(record, long.Parse(number));
+                                    property.SetValue(record, long.Parse(number, CultureInfo.InvariantCulture));
                                 }
                                 else
                                 {
@@ -151,8 +152,9 @@ namespace DbfTools
 
                             if (property != null && property.PropertyType == typeof(DateTime))
                             {
-                                if (int.TryParse(year, out int iYear) && int.TryParse(month, out int iMonth) &&
-                                    int.TryParse(day, out int iDay))
+                                if (int.TryParse(year, NumberStyles.Integer, CultureInfo.InvariantCulture, out int iYear) &&
+                                    int.TryParse(month, NumberStyles.Integer, CultureInfo.InvariantCulture, out int iMonth) &&
+                                    int.TryParse(day, NumberStyles.Integer, CultureInfo.InvariantCulture, out int iDay))
                                 {
                                     try
                                     {
@@ -178,7 +180,7 @@ namespace DbfTools
                             if (property != null && (property.PropertyType == typeof(float) ||
                                                      property.PropertyType == typeof(double)))
                             {
-                                if (double.TryParse(floatStr, out double floatValue))
+                                if (double.TryParse(floatStr, NumberStyles.Float, CultureInfo.InvariantCulture, out double floatValue))
                                 {
                                     property.SetValue(record, Convert.ChangeType(floatValue, property.PropertyType),
                                         null);
@@ -245,9 +247,20 @@ namespace DbfTools
             return records;
         }
 
+        /// <summary>
+        /// The numeric gate for 'N' and 'F' columns, shared by both readers in this partial class.
+        /// </summary>
+        /// <remarks>
+        /// InvariantCulture is REQUIRED, not a preference (CR-03). A DBF numeric field is ASCII with a
+        /// '.' decimal separator -- that is fixed by the FILE FORMAT, not by the culture of the machine
+        /// doing the reading. Under a culture whose decimal separator is ',' (de-DE, fr-FR, most of the
+        /// EU), NumberStyles.Number treats '.' as a GROUP separator, so "1234.56" parses to 123456 --
+        /// silently multiplying the value by 100 with no exception. The gate must use the same culture
+        /// as the parses it guards, or it lets exactly the values through that will then mis-parse.
+        /// </remarks>
         private static bool IsNumber(string input)
         {
-            return decimal.TryParse(input, out _);
+            return decimal.TryParse(input, NumberStyles.Number, CultureInfo.InvariantCulture, out _);
         }
     }
 }
