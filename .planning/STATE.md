@@ -6,12 +6,12 @@ current_phase: 01
 current_phase_name: characterization-test-harness
 status: executing
 stopped_at: Completed 01-02-PLAN.md
-last_updated: "2026-07-13T18:06:45.507Z"
+last_updated: "2026-07-13T18:17:01.021Z"
 progress:
   total_phases: 7
   completed_phases: 0
   total_plans: 8
-  completed_plans: 4
+  completed_plans: 5
   percent: 0
 ---
 
@@ -38,10 +38,10 @@ different repo.
 ## Current Position
 
 **Phase:** 01 (characterization-test-harness) — EXECUTING
-**Plan:** 5 of 8
+**Plan:** 6 of 8
 **Status:** Ready to execute
 
-**Progress:** [█████░░░░░] 50%
+**Progress:** [██████░░░░] 63%
 
 ---
 
@@ -58,6 +58,7 @@ different repo.
 | Phase 01 P02 | 8min | 2 tasks | 2 files |
 | Phase 01 P03 | 12min | 2 tasks | 2 files |
 | Phase 01 P04 | 6min | 2 tasks | 2 files |
+| Phase 01 P05 | 12min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -84,6 +85,9 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 - [Phase ?]: OffsetSensitivityTests content-offset mutation targets the field-length descriptor byte (not record data) because fixed-width content only self-corrupts its own field; the descriptor is what shifts an adjacent field's read boundary.
 - [Phase ?]: DeletedRecordTests extreme QTY values (999000/1) far outside the live 150-275 range make a failed delete-flag skip visible in DbfFieldReader Min/MaxValues, not just record count.
 - [Phase ?]: DataTableReaderTests pins the DataTable path's T (timestamp) value by exact value -- the only reader where T works correctly before plan 08's DbfReader.cs fix.
+- [Phase 01]: DbfFieldReaderTests uses two integer 'N' fields so the decimal-field exclusion assertion cannot be satisfied by coincidence.
+- [Phase 01]: EdgeCaseTests boundary-numeric fixture places the overflow-triggering record between two normal records to pin the resulting PARTIAL list, not just a trivial empty-result.
+- [Phase 01]: Invalid-date fixture built via DbfFileBuilder.Build() + FlipByte over hand-computed byte offsets, since RequireDateTime only accepts a real DateTime and an invalid calendar date cannot be constructed in C#.
 
 ### Hard Gates (do not violate)
 
@@ -128,7 +132,7 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 **Stopped at:** Completed 01-02-PLAN.md
 **Resume file:** None
 
-**Last session:** 2026-07-13T18:05:39.802Z
+**Last session:** 2026-07-13T18:16:22.216Z
 research (SUMMARY/ARCHITECTURE/PITFALLS), ROADMAP.md (7 phases), STATE.md.
 
 **Next action:** `/gsd-plan-phase 1`
