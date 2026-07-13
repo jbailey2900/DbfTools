@@ -94,7 +94,28 @@ Plans:
   4. The library builds with `<Nullable>enable</Nullable>` and zero nullable warnings; `CommandLineParser` and `Options.cs` no longer appear anywhere in the library project.
   5. Every public type and member carries XML doc comments (documenting what throws and what does not); anything not intended for consumers is `internal`.
 
-**Plans**: TBD
+**Plans**: 5 plans
+
+Plans:
+**Wave 1**
+
+- [ ] 02-01-PLAN.md — `DbfFormatException` + `DbfFormatReason` + `[InternalsVisibleTo]`; shed `CommandLineParser`/`Options.cs` from the library and give `DbfToCsv` its own (API-03, API-05, API-06) [wave 1]
+
+**Wave 2** *(blocked on Wave 1)*
+
+- [ ] 02-02-PLAN.md — Delete `DtDbfReader`'s first-record type-inference sniff (D-10) + the row-fill parse bug (D-11); rename `ReadDbf` → `ReadDataTable`; rewrite Pin 3. **Must precede the bounds checks** (API-02, API-04) [wave 2]
+
+**Wave 3** *(blocked on Wave 2)*
+
+- [ ] 02-03-PLAN.md — `ArrayList` → `List<FieldDescriptor>` + the one class-generator signature ripple (API-01) [wave 3]
+
+**Wave 4** *(blocked on Wave 3)*
+
+- [ ] 02-04-PLAN.md — Bounds checks, exception propagation, no partial results, Pin 4 throw; rewrite 4 test files + new `DbfFormatExceptionTests` (API-02, API-03, API-04) [wave 4]
+
+**Wave 5** *(blocked on Wave 4)*
+
+- [ ] 02-05-PLAN.md — Zero nullable warnings, `internal` surface + XML docs (API-06, API-07, API-08) [wave 5]
 
 ### Phase 3: netstandard2.0 Retarget + net48 Runtime Proof (HARD GATE)
 
@@ -177,7 +198,7 @@ Plans:
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Characterization Test Harness | 8/8 | Complete    | 2026-07-13 |
-| 2. API Hardening | 0/? | Not started | - |
+| 2. API Hardening | 0/5 | Planned | - |
 | 3. netstandard2.0 Retarget + net48 Runtime Proof | 0/? | Not started | - |
 | 4. Consolidation & De-Obfuscation | 0/? | Not started | - |
 | 5. Repo Restructure & Console Tool Modernization | 0/? | Not started | - |
