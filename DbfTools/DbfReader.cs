@@ -205,15 +205,24 @@ namespace DbfTools
                         case 'T': // Timestamp, 8 bytes - two integers, first for date, second for time
                             // Date is the number of days since 01/01/4713 BC (Julian Days)
                             // Time is hours * 3600000L + minutes * 60000L + Seconds * 1000L (Milliseconds since midnight)
-                            // Read unconditionally, regardless of property type, so the cursor always
-                            // advances the full 8 bytes (mirrors DtDbfReader.cs:145-152).
+                            // The 8 bytes are read unconditionally, regardless of property type, so the
+                            // cursor always advances the full fixed width (IN-06) -- but the CONVERSION
+                            // is done lazily, only when it will actually be used. Converting eagerly
+                            // crashed on an unset (all-zero) timestamp even when the caller's model
+                            // mapped the column to a string (CR-01).
                             long lDate = recReader.ReadInt32();
                             var lTime = recReader.ReadInt32() * 10000L;
-                            var tsValue = julianToDateTime(lDate).AddTicks(lTime);
 
-                            if (property != null && property.PropertyType == typeof(DateTime))
+                            if (propertyType == typeof(DateTime))
                             {
-                                property.SetValue(record, tsValue, null);
+                                DateTime? tsValue = julianTimestampToDateTime(lDate, lTime);
+                                if (tsValue.HasValue)
+                                {
+                                    property.SetValue(record, tsValue.Value, null);
+                                }
+
+                                // else: leave the property at default(DateTime), mirroring the 'D'
+                                // arm's existing invalid-date behavior.
                             }
 
                             break;
