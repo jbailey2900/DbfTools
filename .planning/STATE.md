@@ -5,8 +5,8 @@ milestone_name: "**Goal**: v1.0.0 exists on GitHub Packages and is PROVEN restor
 current_phase: 2
 current_phase_name: API Hardening
 status: planning
-stopped_at: Completed 01-08-PLAN.md
-last_updated: "2026-07-13T19:13:57.025Z"
+stopped_at: Phase 2 context gathered
+last_updated: "2026-07-13T19:47:10.483Z"
 progress:
   total_phases: 7
   completed_phases: 1
@@ -139,12 +139,14 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 - ⚠️ **[Phase 7 / DOCS-02]** Defect B's fix is a **consumer-visible behavior change**. Crossbow
   silently read misaligned garbage for any Aloha column its model does not declare; it now reads
   every declared column correctly. This MUST appear in the migration notes.
+
 - ⚠️ **[Phase 2 / API-03, API-04]** Five known defects are pinned as *passing* tests in
   `KnownDefectsTests`: swallowed `OverflowException` (truncates the returned list), swallowed
   `ArgumentOutOfRangeException` on invalid dates, `DtDbfReader`'s non-exhaustive `'N'` inference
   (throws `ArgumentException`, kills the whole read), the unsupported-type-byte zero-byte read,
   and the `C`-field Trim divergence between the two reader paths. A green suite therefore includes
   tests asserting on *buggy* behavior by design — check the category before trusting it.
+
 - ✓ **Resolved in Phase 1:** the reflection-by-name silent-desync risk now has a regression net.
   It is what caught Defects A and B.
 
@@ -152,10 +154,10 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 
 ## Session Continuity
 
-**Stopped at:** Phase 1 complete (8/8 plans, UAT 30/30, security threats_open: 0) — ready to plan Phase 2
-**Resume file:** None
+**Stopped at:** Phase 2 context gathered
+**Resume file:** .planning/phases/02-api-hardening/02-CONTEXT.md
 
-**Last session:** 2026-07-13
+**Last session:** 2026-07-13T19:47:10.471Z
 
 **Next action:** `/gsd-discuss-phase 2`
 
