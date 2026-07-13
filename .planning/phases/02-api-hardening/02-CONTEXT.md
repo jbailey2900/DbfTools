@@ -33,8 +33,7 @@ fuzzing, resource-limit guards (out of scope for the milestone).
 
 ### Exception contract (API-02, API-03)
 
-- **D-01 — `DbfFormatException : InvalidDataException`, with a structured `Reason` enum and a byte
-  `Offset`.** The `JsonException.LineNumber`/`BytePositionInLine` pattern, not a bare message string.
+- **D-01 — `DbfFormatException : InvalidDataException`, with a structured `Reason` enum and a byte `Offset`.** The `JsonException.LineNumber`/`BytePositionInLine` pattern, not a bare message string.
 
   - **Why structured, not message-only:** Phase 1's `DbfFileBuilder.FlipByte` corrupts fixtures at
     *precise byte offsets*, and roadmap criterion #2 names "truncated **or** offset-corrupt" as
@@ -55,8 +54,7 @@ fuzzing, resource-limit guards (out of scope for the milestone).
     binary-format reader does this, Crossbow will only ever `catch (DbfFormatException)` and log, and
     it invites taxonomy creep as each new corruption case demands a subtype decision.
 
-- **D-02 — A missing file throws the NATIVE `FileNotFoundException`. Delete the `File.Exists`
-  pre-check.** This settles the roadmap's unruled third case. Criterion #2 rules on only two:
+- **D-02 — A missing file throws the NATIVE `FileNotFoundException`. Delete the `File.Exists` pre-check.** This settles the roadmap's unruled third case. Criterion #2 rules on only two:
   malformed → throw `DbfFormatException`; valid-but-empty → empty list, no throw. Missing file is
   neither — the parser never looked at a byte, so a *format* exception would be lying about what
   failed. Let `File.OpenRead` throw. This is what the BCL does throughout (`ZipArchive`,

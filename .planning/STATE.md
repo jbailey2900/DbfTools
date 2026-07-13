@@ -4,9 +4,9 @@ milestone: v1.0.0
 milestone_name: "**Goal**: v1.0.0 exists on GitHub Packages and is PROVEN restorable and runnable from a clean net48 consumer — the milestone's definition of done. The irreversible tag is only cut after a full dry run has exercised the entire pipeline."
 current_phase: 2
 current_phase_name: API Hardening
-status: planning
+status: executing
 stopped_at: Phase 2 context gathered
-last_updated: "2026-07-13T19:47:10.483Z"
+last_updated: "2026-07-13T20:31:40.425Z"
 progress:
   total_phases: 7
   completed_phases: 1
@@ -39,7 +39,7 @@ different repo.
 
 **Phase:** 2 — API Hardening
 **Plan:** Not started
-**Status:** Ready to plan
+**Status:** Ready to execute
 
 **Progress:** [██░░░░░░░░] 1/7 phases (14%) — Phase 1 complete, 8/8 plans
 
