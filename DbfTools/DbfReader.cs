@@ -1,6 +1,4 @@
-using System.Data;
 using System.Reflection;
-using System.Runtime.InteropServices;
 using System.Text;
 using DbfTools.Structs;
 
@@ -49,93 +47,18 @@ namespace DbfTools
             // failed. No pre-check -- File.OpenRead does this natively.
             using var br = new BinaryReader(File.OpenRead(dbfFile));
 
-            // Read the header into a buffer, and bounds-check its length BEFORE pinning/marshalling --
-            // a short file returns fewer bytes than requested with no error, and marshalling would
-            // then read past the end of the buffer (D-06a).
-            int headerSize = Marshal.SizeOf<DbfHeader>();
-            var buffer = br.ReadBytes(headerSize);
-            if (buffer.Length < headerSize)
-            {
-                throw new DbfFormatException(DbfFormatReason.FileTooShortForHeader, 0,
-                    $"Expected {headerSize} bytes for the DBF header but only {buffer.Length} were available.");
-            }
-
-            // Marshal the header into a DbfHeader structure, using the generic overload (D-18) and
-            // guaranteeing the pin handle is released even if the marshal throws (Pitfall 6).
-            DbfHeader header;
-            GCHandle handle = GCHandle.Alloc(buffer, GCHandleType.Pinned);
-            try
-            {
-                header = Marshal.PtrToStructure<DbfHeader>(handle.AddrOfPinnedObject());
-            }
-            finally
-            {
-                handle.Free();
-            }
-
-            // Both fields are signed 16-bit, so negative values are representable and would otherwise
-            // reach the seek offset / allocation size unchecked (D-06c). Validate BEFORE the descriptor
-            // loop and BEFORE the seek past the header.
-            if (header.recordLen <= 0)
-            {
-                throw new DbfFormatException(DbfFormatReason.InvalidRecordLength, 0,
-                    $"Header declares a record length of {header.recordLen}, which must be greater than zero.");
-            }
-
-            if (header.headerLen < 32)
-            {
-                throw new DbfFormatException(DbfFormatReason.InvalidHeaderLength, 0,
-                    $"Header declares a header length of {header.headerLen}, which must be at least 32 bytes.");
-            }
-
-            // Read in all the field descriptors. Per the spec, 13 (0x0D) marks the end of the field
-            // descriptors. Scan raw bytes on the underlying stream (not a decoded character peek) so
-            // an end-of-stream condition is detected explicitly rather than looping forever (D-06b).
-            int descriptorSize = Marshal.SizeOf<FieldDescriptor>();
-            var fields = new List<FieldDescriptor>();
-            long descriptorBlockStart = br.BaseStream.Position;
-
-            while (true)
-            {
-                int nextByte = br.BaseStream.ReadByte();
-                if (nextByte == -1)
-                {
-                    throw new DbfFormatException(DbfFormatReason.MissingFieldDescriptorTerminator, descriptorBlockStart,
-                        "Reached end of file while scanning for the 0x0D field descriptor terminator.");
-                }
-
-                if (nextByte == 0x0D)
-                {
-                    break;
-                }
-
-                br.BaseStream.Seek(-1, SeekOrigin.Current);
-                buffer = br.ReadBytes(descriptorSize);
-                if (buffer.Length < descriptorSize)
-                {
-                    throw new DbfFormatException(DbfFormatReason.TruncatedRecordData, br.BaseStream.Position,
-                        $"Expected {descriptorSize} bytes for a field descriptor but only {buffer.Length} were available.");
-                }
-
-                handle = GCHandle.Alloc(buffer, GCHandleType.Pinned);
-                try
-                {
-                    fields.Add(Marshal.PtrToStructure<FieldDescriptor>(handle.AddrOfPinnedObject()));
-                }
-                finally
-                {
-                    handle.Free();
-                }
-            }
-
-            // Skip past the end of the header.
-            ((FileStream)br.BaseStream).Seek(header.headerLen, SeekOrigin.Begin);
+            // Header + field descriptors + structural validation + seek to the first record, read by
+            // the ONE shared implementation all three readers call (see DbfPrologue.cs). Do not
+            // re-inline this: a validation rule added here must not be able to skip the other readers.
+            DbfPrologue prologue = DbfPrologueReader.Read(br);
+            DbfHeader header = prologue.Header;
+            List<FieldDescriptor> fields = prologue.Fields;
 
             for (int counter = 0; counter <= header.numRecords - 1; counter++)
             {
                 // First we'll read the entire record into a buffer and then read each field from the buffer
                 // This helps account for any extra space at the end of each record and probably performs better
-                buffer = br.ReadBytes(header.recordLen);
+                byte[] buffer = br.ReadBytes(header.recordLen);
                 if (buffer.Length < header.recordLen)
                 {
                     // Catches a truncated file (D-06e). Scoped INSIDE the numRecords-gated loop only:
