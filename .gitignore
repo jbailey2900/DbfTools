@@ -361,3 +361,20 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+
+# ---------------------------------------------------------------------------
+# No PII in git (TEST-11): real Aloha POS tables must NEVER be committed here.
+# Git history is effectively permanent - a single accidental `git add` of a
+# real customer table is not undoable. The local path to real tables belongs
+# in the DBFTOOLS_ALOHA_PATH environment variable (D-09), never in a file.
+# These rules refuse DBF data files and their companion files by default,
+# with a single explicit exception for the committed synthetic fixture.
+# ---------------------------------------------------------------------------
+*.dbf
+*.DBF
+*.dbt
+*.DBT
+*.cdx
+*.fpt
+*.idx
+!DbfToolsTests/sample.dbf
