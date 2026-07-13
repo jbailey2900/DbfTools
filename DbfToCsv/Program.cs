@@ -2,6 +2,7 @@
 using System.Globalization;
 using CommandLine;
 using CsvHelper;
+using DbfToCsv;
 
 return Parser.Default.ParseArguments<Options>(args)
     .MapResult(Run, _ => 1);
