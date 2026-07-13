@@ -42,7 +42,14 @@ namespace DbfTools
         /// A column mapped to a declared property on the target type has a field type byte that the
         /// parser does not know how to convert (for example, Memo fields).
         /// </summary>
-        UnsupportedFieldType
+        UnsupportedFieldType,
+
+        /// <summary>
+        /// The file ended part-way through a 32-byte field descriptor. Distinct from
+        /// <see cref="TruncatedRecordData"/>, which concerns the record block: this defect is in the
+        /// header's field descriptor array and no record was involved.
+        /// </summary>
+        TruncatedFieldDescriptor
     }
 
     /// <summary>

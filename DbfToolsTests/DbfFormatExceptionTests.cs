@@ -88,6 +88,32 @@ namespace DbfToolsTests
         }
 
         [TestMethod]
+        public void TruncatedFieldDescriptor_GenericReader_ThrowsWithReason_NotTruncatedRecordData()
+        {
+            byte[] fullBytes = new DbfFileBuilder()
+                .WithField("CODE", 'C', 4)
+                .WithField("NAME", 'C', 8)
+                .WithRecord(false, "ABCD", "NAMEHERE")
+                .Build();
+
+            // Truncate half-way through the SECOND field descriptor: header (32) + CODE's full
+            // descriptor (32) + 16 bytes of NAME's 32-byte descriptor. The descriptor loop reads a
+            // non-terminator byte, seeks back, and its 32-byte read comes up 16 bytes short.
+            var truncated = new byte[HeaderSize + DescriptorSize + 16];
+            Array.Copy(fullBytes, truncated, truncated.Length);
+            string path = Track(DbfFileBuilder.WriteToTempFile(truncated));
+
+            DbfFormatException ex = Assert.ThrowsExactly<DbfFormatException>(
+                () => DbfReader.ReadDbf<FormatFixtureRecord>(path));
+
+            // WR-14: a truncated DESCRIPTOR is its own defect. Reporting TruncatedRecordData here --
+            // whose contract is "the file was truncated mid-RECORD" -- would be a false diagnosis and
+            // would make the reason code mean two different things.
+            Assert.AreEqual(DbfFormatReason.TruncatedFieldDescriptor, ex.Reason);
+            Assert.AreNotEqual(DbfFormatReason.TruncatedRecordData, ex.Reason);
+        }
+
+        [TestMethod]
         public void InvalidHeaderLength_GenericReader_ThrowsWithReason()
         {
             string path = Track(new DbfFileBuilder()

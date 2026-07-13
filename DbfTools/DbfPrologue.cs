@@ -115,7 +115,9 @@ namespace DbfTools
                 buffer = br.ReadBytes(descriptorSize);
                 if (buffer.Length < descriptorSize)
                 {
-                    throw new DbfFormatException(DbfFormatReason.TruncatedRecordData, descriptorOffset,
+                    // NOT TruncatedRecordData: no record is involved here. This is a truncated field
+                    // DESCRIPTOR, in the header's descriptor array (WR-14).
+                    throw new DbfFormatException(DbfFormatReason.TruncatedFieldDescriptor, descriptorOffset,
                         $"Expected {descriptorSize} bytes for a field descriptor but only {buffer.Length} were available.");
                 }
 
