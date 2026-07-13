@@ -94,7 +94,7 @@ Plans:
   4. The library builds with `<Nullable>enable</Nullable>` and zero nullable warnings; `CommandLineParser` and `Options.cs` no longer appear anywhere in the library project.
   5. Every public type and member carries XML doc comments (documenting what throws and what does not); anything not intended for consumers is `internal`.
 
-**Plans**: 1/5 plans executed
+**Plans**: 2/5 plans executed
 
 Plans:
 **Wave 1**
@@ -103,7 +103,7 @@ Plans:
 
 **Wave 2** *(blocked on Wave 1)*
 
-- [ ] 02-02-PLAN.md — Delete `DtDbfReader`'s first-record type-inference sniff (D-10) + the row-fill parse bug (D-11); rename `ReadDbf` → `ReadDataTable`; rewrite Pin 3. **Must precede the bounds checks** (API-02, API-04) [wave 2]
+- [x] 02-02-PLAN.md — Delete `DtDbfReader`'s first-record type-inference sniff (D-10) + the row-fill parse bug (D-11); rename `ReadDbf` → `ReadDataTable`; rewrite Pin 3. **Must precede the bounds checks** (API-02, API-04) [wave 2]
 
 **Wave 3** *(blocked on Wave 2)*
 
@@ -198,7 +198,7 @@ Plans:
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Characterization Test Harness | 8/8 | Complete    | 2026-07-13 |
-| 2. API Hardening | 1/5 | In Progress|  |
+| 2. API Hardening | 2/5 | In Progress|  |
 | 3. netstandard2.0 Retarget + net48 Runtime Proof | 0/? | Not started | - |
 | 4. Consolidation & De-Obfuscation | 0/? | Not started | - |
 | 5. Repo Restructure & Console Tool Modernization | 0/? | Not started | - |
