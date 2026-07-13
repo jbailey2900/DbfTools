@@ -1,0 +1,165 @@
+# Requirements: DbfTools
+
+**Defined:** 2026-07-13
+**Core Value:** Crossbow can build from a clean checkout on a fresh machine with no manual DLL steps.
+
+**Milestone scope:** Hardening + packaging. No new DBF parsing features.
+**Milestone boundary:** This roadmap ends when v1.0.0 is published to GitHub Packages and
+proven restorable AND runnable from a .NET Framework 4.8 consumer. The Crossbow cutover
+itself happens in the Crossbow repo and is a separate effort.
+
+---
+
+## v1 Requirements
+
+### Testing (TEST)
+
+The parser is byte-level and currently has zero meaningful coverage. These come FIRST —
+they are the regression oracle that makes every later change safe.
+
+- [ ] **TEST-01**: A `DbfFileBuilder` test helper constructs valid DBF files byte-by-byte in memory, with caller-specified header, field descriptors, and records
+- [ ] **TEST-02**: Tests assert actual per-field VALUES (not just non-null / count > 0) for every DBF field type the parser supports: N, C, D, F, L, T
+- [ ] **TEST-03**: Fixtures use heterogeneous, non-sentinel data across multiple records, so a wrong byte offset or record stride actually fails a test
+- [ ] **TEST-04**: Deleted records (leading `*` / 0x2A) are covered and proven to be skipped
+- [ ] **TEST-05**: The `ReadDbf()` → `DataTable` path is covered, including inferred column types
+- [ ] **TEST-06**: `DbfFieldReader` min/max statistics are covered with known expected values
+- [ ] **TEST-07**: Edge cases are covered: empty table (zero records), boundary numeric values, empty/padded string fields, invalid date values
+- [ ] **TEST-08**: The hardcoded `d:\sample.dbf` path is removed; the committed `DbfToolsTests/sample.dbf` fixture is resolved relative to the test assembly
+- [ ] **TEST-09**: MSTest is upgraded from 2.2.10 to the current 4.x line, with coverlet updated to match
+- [ ] **TEST-10**: Optional integration tests run against real local Aloha DBF tables via a configurable path, and are excluded in CI by CATEGORY FILTER (not `Assert.Inconclusive`, which currently fails builds rather than skipping)
+- [ ] **TEST-11**: No real POS data is ever committed to the repository
+
+### API Hardening (API)
+
+Breaking changes are permitted — this ships as v1.0.0.
+
+- [ ] **API-01**: `DbfFieldReader.ReadDbf()` returns `List<FieldDescriptor>` instead of untyped `ArrayList`
+- [ ] **API-02**: `ReadDbf<T>()` no longer swallows exceptions — errors propagate to the caller instead of silently returning an empty list
+- [ ] **API-03**: A dedicated exception type (e.g. `DbfFormatException`) is thrown for malformed/unreadable DBF input, so callers can distinguish a parse failure from an empty table
+- [ ] **API-04**: All binary reads are bounds-checked — a bad offset or truncated file throws rather than reading adjacent memory or returning garbage
+- [ ] **API-05**: `CommandLineParser` PackageReference and `Options.cs` are removed from the library (CLI parsing does not belong in a library and must not ship in the package)
+- [ ] **API-06**: `<Nullable>enable</Nullable>` compiles, with `LangVersion` raised accordingly (netstandard2.0 defaults to C# 7.3, which rejects it)
+- [ ] **API-07**: Public API surface is audited — anything not intended for consumers is made `internal` (this is the one free window for that; after v1.0.0 it's a breaking change)
+- [ ] **API-08**: Public types and members carry XML doc comments, and the package ships the generated XML docs
+
+### net48 Compatibility (COMPAT)
+
+The crux of the milestone. Compiling to netstandard2.0 is NOT proof it loads under net48.
+
+- [ ] **COMPAT-01**: The library targets `netstandard2.0` and builds clean
+- [ ] **COMPAT-02**: A .NET Framework 4.8 test project references the library and EXECUTES real parse operations against it — proving runtime load, not just compilation
+- [ ] **COMPAT-03**: The net48 smoke test runs in CI as a required, blocking gate
+- [ ] **COMPAT-04**: A pack-time smoke test consumes the actual built `.nupkg` from a throwaway local feed and runs against it — catching packaging defects that a `ProjectReference` test structurally cannot see
+- [ ] **COMPAT-05**: `System.Data.DataTable` usage in `DtDbfReader` is confirmed working under netstandard2.0 (research says yes; this verifies it)
+
+### Consolidation (CONS)
+
+- [ ] **CONS-01**: `DbfToolsNet` is deleted — but ONLY after COMPAT-02/COMPAT-03 are green. It is the fallback and must not be removed on the strength of a successful build alone.
+- [ ] **CONS-02**: Both .NET Reactor projects (`DbfTools.nrproj`, `DbfToolsNet/DbfToolsNet.nrproj`) are deleted; no obfuscation remains anywhere in the build
+- [ ] **CONS-03**: `DbfToolsNet` is cleanly removed from the solution (`dotnet sln remove`), and a clean clone builds with no dangling references
+- [ ] **CONS-04**: One library, one namespace (`DbfTools`), one package id (`DbfTools`) — a single source of truth for the parser
+
+### Repository Structure (REPO)
+
+- [ ] **REPO-01**: `Directory.Build.props` centralizes shared MSBuild properties across projects
+- [ ] **REPO-02**: `Directory.Packages.props` (Central Package Management) eliminates the version drift currently present across projects
+- [ ] **REPO-03**: Console apps reference the library via `ProjectReference` in-repo (never `PackageReference` internally)
+- [ ] **REPO-04**: Exactly ONE project is packable; CI packs it by explicit path, never the solution
+
+### Packaging (PKG)
+
+- [ ] **PKG-01**: The library produces a NuGet package with complete metadata: PackageId, Description, Authors, RepositoryUrl
+- [ ] **PKG-02**: The package is MIT licensed (`PackageLicenseExpression`)
+- [ ] **PKG-03**: The package includes a README
+- [ ] **PKG-04**: Builds are deterministic, with `ContinuousIntegrationBuild` set in CI
+- [ ] **PKG-05**: SourceLink is enabled and debug symbols are shipped (embedded PDB preferred, given GitHub Packages' symbol-server support is unconfirmed)
+- [ ] **PKG-06**: The package version is injected from the git tag — not hand-edited in the csproj
+
+### CI/CD (CI)
+
+- [ ] **CI-01**: A build+test workflow runs on push and PR
+- [ ] **CI-02**: The workflow builds and tests the library on `ubuntu-latest`
+- [ ] **CI-03**: The net48 smoke test runs on `windows-latest` as a required gate
+- [ ] **CI-04**: A release workflow triggers on a version tag: build → test → pack → publish to GitHub Packages
+- [ ] **CI-05**: `nuget push` is gated on tests passing — a red test suite cannot publish
+- [ ] **CI-06**: The release workflow grants `permissions: packages: write` and authenticates with `GITHUB_TOKEN` for same-repo publish
+- [ ] **CI-07**: A prerelease tag is used for a full dry run BEFORE the real v1.0.0 tag — GitHub Packages versions are IMMUTABLE and a botched v1.0.0 can never be re-pushed under that number
+
+### Consumer Auth (AUTH)
+
+- [ ] **AUTH-01**: A classic PAT with `read:packages` scope is created and verified against the private feed
+- [ ] **AUTH-02**: The consumer-side `nuget.config` pattern is documented and proven by an actual restore from a clean machine/runner
+- [ ] **AUTH-03**: Documentation explicitly states that `GITHUB_TOKEN` CANNOT restore cross-repo, and that encrypted `nuget.config` credentials are machine-bound and will not work in CI
+
+### Console Tools (TOOLS)
+
+- [ ] **TOOLS-01**: `DbfToCsv` and `Dbf2ClassGenerator` build against the consolidated library on consistent, current target frameworks
+- [ ] **TOOLS-02**: `PublishTrimmed` is disabled for `DbfToCsv` (in `FolderProfile.pubxml`). Trimming is fundamentally incompatible with the parser's reflection-by-name property mapping. It is dormant today only because `DbfToCsv` uses the non-generic `DataTable` path — one refactor away from silent, exception-free data loss.
+- [ ] **TOOLS-03**: Both tools are verified to still work end-to-end after consolidation
+
+### Release (REL)
+
+- [ ] **REL-01**: v1.0.0 is published to GitHub Packages
+- [ ] **REL-02**: The published package is restored and executed from a net48 consumer on a clean environment — the milestone's definition of done
+
+### Documentation (DOCS)
+
+- [ ] **DOCS-01**: README documents what the library is, how to install it from GitHub Packages (including the auth setup), and basic usage
+- [ ] **DOCS-02**: Breaking changes from the previous (unversioned) library are documented, so the Crossbow cutover has a migration note to follow
+
+---
+
+## v2 Requirements
+
+Deferred. Tracked but not in this roadmap.
+
+### Multi-Targeting
+
+- **MT-01**: Add a `net8.0` TFM alongside `netstandard2.0` for modern consumers (better perf, Span, nullable). Only if perf demands it.
+
+### Encoding
+
+- **ENC-01**: Honor the DBF language-driver/codepage byte instead of assuming ASCII for all string fields. Real risk for POS data with accented characters or currency symbols — but not blocking Crossbow today.
+
+### Packaging
+
+- **PKG-V2-01**: Verify whether GitHub Packages serves a working symbol server for `.snupkg` (currently unconfirmed; embedded PDBs used as the safe default).
+
+---
+
+## Out of Scope
+
+| Feature | Reason |
+|---------|--------|
+| New DBF parsing features | This milestone is hardening only |
+| Fuzz testing | Threat model is trusted input from POS systems the author controls — not attacker-supplied |
+| Resource-limit guards / elaborate format validation | Same threat model. Bounds-checking is the agreed depth. Deliberately narrows the original "hostile input" framing. |
+| Committing real Aloha POS data to git | Permanent PII/payment-data exposure. Real tables stay local; synthetic fixtures are the CI oracle. |
+| .NET Reactor obfuscation | Root cause of the unreproducible build; buys nothing for a self-consumed private package; endangers reflection-by-name mapping |
+| `[Obsolete]` deprecation shims | No external consumers to protect. Breaking changes are free at v1.0.0. |
+| Public API approval testing (PublicApiGenerator/Verify) | Ceremony at this scale — one private consumer |
+| CodeQL / advanced security scanning | GitHub Advanced Security is a paid feature on private repos |
+| Automated changelog/versioning tooling (MinVer, Nerdbank) | Hand-cut tags are explicit and sufficient at this cadence |
+| Coverage-percentage CI gates | Encourages gaming the number; the real bar is "every field type asserted by value" |
+| Migrating MSTest → xUnit | This is a hardening milestone, not a test-framework rewrite. Upgrade MSTest in place. |
+| Making the package public | Stays private |
+| **Crossbow cutover** | Lives in a different repo. This roadmap ends at a published, proven-restorable package. Tracked as a separate effort. |
+
+---
+
+## Traceability
+
+Populated during roadmap creation.
+
+| Requirement | Phase | Status |
+|-------------|-------|--------|
+| (to be filled by roadmapper) | | |
+
+**Coverage:**
+- v1 requirements: 47 total
+- Mapped to phases: TBD
+- Unmapped: TBD
+
+---
+*Requirements defined: 2026-07-13*
+*Last updated: 2026-07-13 after initial definition*

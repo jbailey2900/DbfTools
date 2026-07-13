@@ -110,8 +110,9 @@ model has a field typed `public object ASD` — a column nobody classified.
 - [ ] Publish to GitHub Packages as a versioned NuGet package via CI on git tag
 - [ ] Solve private-repo package restore auth (`read:packages` PAT + `nuget.config`)
 - [ ] Modernize `DbfToCsv` and `Dbf2ClassGenerator` onto consistent TFMs against the consolidated library
-- [ ] Ship as **v1.0.0** (SemVer, tag-triggered)
-- [ ] Crossbow consumes DbfTools as a `PackageReference` — hint path deleted
+- [ ] Disable `PublishTrimmed` on `DbfToCsv` (dormant landmine vs. reflection-based mapping)
+- [ ] Ship as **v1.0.0** (SemVer, tag-triggered), MIT licensed
+- [ ] Prove the published package restores AND runs from a .NET Framework 4.8 consumer
 
 ### Out of Scope
 
@@ -127,6 +128,9 @@ model has a field typed `public object ASD` — a column nobody classified.
 - **Multi-targeting `net8.0` alongside `netstandard2.0`** — deferred; `netstandard2.0`
   alone serves both net48 and modern .NET. Revisit only if perf demands it.
 - **Making the package public** — stays private for now
+- **The Crossbow cutover itself** — lives in a different repo. This milestone ends at a
+  published package proven restorable and runnable from net48. Swapping Crossbow's hint
+  path for a `PackageReference` is tracked as a separate effort.
 
 ## Constraints
 
@@ -161,6 +165,11 @@ model has a field typed `public object ASD` — a column nobody classified.
 | Real Aloha tables = optional, local, skip-when-absent | Keeps genuine POS data out of git permanently while preserving a real-data smoke test. | — Pending |
 | Console tools stay and get modernized | `DbfToCsv` and `Dbf2ClassGenerator` remain useful; they move onto consistent TFMs against the consolidated library. | — Pending |
 | SemVer, tag-triggered releases | Push `v1.0.0` → CI builds, tests, packs, publishes. Explicit and controlled. | — Pending |
+| Package is MIT licensed | Zero-friction standard expression. The repo stays private regardless; the license only matters if the code is ever shared. | — Pending |
+| Milestone ends at a published, proven package — NOT at the Crossbow cutover | Crossbow is a different repo. Scoping this roadmap to what it actually controls keeps it honest. Definition of done: v1.0.0 restored and executed from a net48 consumer. | — Pending |
+| "Compiling is not proof" — a net48 test project must EXECUTE against the library | netstandard2.0 builds clean against net48 but can still fail at runtime (facade assemblies, binding redirects). `DbfToolsNet` is the fallback and must not be deleted until the net48 smoke test is green. | — Pending |
+| Characterization tests come FIRST, before any breaking change | The parser is byte-level with zero meaningful coverage. Refactoring it without a regression oracle is changing a binary parser blind. | — Pending |
+| Real Aloha tables available locally for optional integration tests | Skip-when-absent tests give a genuine real-data smoke test; excluded from CI by category filter (MSTest's `Assert.Inconclusive` currently fails builds rather than skipping). | — Pending |
 
 ## Evolution
 
