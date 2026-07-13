@@ -107,36 +107,20 @@ namespace DbfTools
             Offset = offset;
         }
 
-        /// <summary>
-        /// Initializes a new instance of the <see cref="DbfFormatException"/> class with a default
-        /// message. <see cref="Reason"/> defaults to the enum's default member and <see cref="Offset"/>
-        /// defaults to 0.
-        /// </summary>
-        public DbfFormatException()
-        {
-        }
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="DbfFormatException"/> class with the specified
-        /// message. <see cref="Reason"/> defaults to the enum's default member and <see cref="Offset"/>
-        /// defaults to 0.
-        /// </summary>
-        /// <param name="message">A message describing the defect.</param>
-        public DbfFormatException(string message)
-            : base(message)
-        {
-        }
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="DbfFormatException"/> class with the specified
-        /// message and inner exception. <see cref="Reason"/> defaults to the enum's default member and
-        /// <see cref="Offset"/> defaults to 0.
-        /// </summary>
-        /// <param name="message">A message describing the defect.</param>
-        /// <param name="innerException">The exception that is the cause of this exception.</param>
-        public DbfFormatException(string message, Exception innerException)
-            : base(message, innerException)
-        {
-        }
+        // WR-06: the parameterless, (string), and (string, Exception) constructors were DELETED.
+        //
+        // They existed only to satisfy the CA1032 "implement standard exception constructors"
+        // analyzer, nothing called them, and every one of them handed the caller a FALSE diagnosis:
+        // DbfFormatReason has no zero-valued "unspecified" member, so leaving Reason at
+        // default(DbfFormatReason) set it to FileTooShortForHeader -- a specific, meaningful, and
+        // in every one of those cases WRONG reason.
+        //
+        //     throw new DbfFormatException("anything at all");
+        //     // ex.Reason == DbfFormatReason.FileTooShortForHeader
+        //
+        // The whole point of Reason (see the enum's own summary) is that a caller can distinguish one
+        // defect from another. A constructor that silently fabricates a diagnosis defeats that. This
+        // type has exactly one legitimate way to be constructed -- a real reason and a real offset --
+        // and now that is the only way it CAN be constructed.
     }
 }

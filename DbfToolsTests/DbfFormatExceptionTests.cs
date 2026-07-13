@@ -1,4 +1,5 @@
 using System.Data;
+using System.Reflection;
 using DbfTools;
 using DbfToolsTests.Fixtures;
 
@@ -386,6 +387,33 @@ namespace DbfToolsTests
 
             DataTable table = DbfReader.ReadDataTable(path);
             Assert.AreEqual(0, table.Rows.Count);
+        }
+
+        [TestMethod]
+        public void DbfFormatException_CannotBeConstructedWithoutAnExplicitReason()
+        {
+            // WR-06: DbfFormatException used to carry three extra constructors (parameterless,
+            // (string), and (string, Exception)) that existed only to satisfy the CA1032 analyzer.
+            // Nothing called them, and every one of them handed the caller a FALSE diagnosis: the enum
+            // has no zero-valued "unspecified" member, so Reason defaulted to FileTooShortForHeader --
+            // a specific, meaningful, and in those cases wrong reason.
+            //
+            //     new DbfFormatException("anything at all").Reason == FileTooShortForHeader
+            //
+            // Reason exists so a caller can tell one defect from another; a constructor that fabricates
+            // a diagnosis defeats it. There must be exactly ONE way to construct this type.
+            ConstructorInfo[] constructors = typeof(DbfFormatException)
+                .GetConstructors(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+
+            Assert.AreEqual(1, constructors.Length,
+                "DbfFormatException must have exactly one constructor. Any constructor that does not take " +
+                "an explicit DbfFormatReason silently reports FileTooShortForHeader.");
+
+            ParameterInfo[] parameters = constructors[0].GetParameters();
+            Assert.AreEqual(3, parameters.Length);
+            Assert.AreEqual(typeof(DbfFormatReason), parameters[0].ParameterType);
+            Assert.AreEqual(typeof(long), parameters[1].ParameterType);
+            Assert.AreEqual(typeof(string), parameters[2].ParameterType);
         }
 
         [TestMethod]
