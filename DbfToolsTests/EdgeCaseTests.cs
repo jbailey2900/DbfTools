@@ -45,11 +45,30 @@ namespace DbfToolsTests
             public DateTime Adate { get; set; }
         }
 
+        /// <summary>File-local fixture POCO for the unset-timestamp scenario (CR-01).</summary>
+        internal class UnsetTimestampRecord
+        {
+            public DateTime Tstamp { get; set; }
+            public string Code { get; set; } = string.Empty;
+        }
+
+        /// <summary>
+        /// Same fixture bytes, but TSTAMP is mapped to a string. CR-01's generic-reader variant
+        /// computed the DateTime unconditionally, BEFORE checking the property type -- so an unset
+        /// timestamp crashed even for a caller whose model never asked for a DateTime at all.
+        /// </summary>
+        internal class UnsetTimestampAsStringRecord
+        {
+            public string Tstamp { get; set; } = string.Empty;
+            public string Code { get; set; } = string.Empty;
+        }
+
         private static string? _emptyTablePath;
         private static string? _boundaryNumericPath;
         private static string? _boundaryOverflowPath;
         private static string? _stringFieldPath;
         private static string? _invalidDatePath;
+        private static string? _unsetTimestampPath;
 
         [ClassInitialize]
         public static void ClassInitialize(TestContext _)
@@ -115,12 +134,34 @@ namespace DbfToolsTests
             }
 
             _invalidDatePath = DbfFileBuilder.WriteToTempFile(invalidDateBytes);
+
+            // 5. UNSET TIMESTAMP (CR-01). A 'T' column that has never been written is 8 ZERO bytes --
+            // ordinary real-world Aloha data, not corruption. DbfFileBuilder's 'T' encoder requires a
+            // real DateTime, so (as with the invalid-date fixture above) we build a valid timestamp and
+            // then zero its 8 raw bytes after Build(). Every other 'T' test in the suite writes a
+            // NON-ZERO timestamp, which is precisely why nothing covered this.
+            //
+            // Offsets: header (32) + two descriptors (64) + terminator (1) = headerLen 97. Record 0
+            // starts at byte 97 with its 1-byte delete flag, so TSTAMP occupies bytes 98-105 and CODE
+            // (present to prove the cursor still advances the full 8 bytes) occupies 106-109.
+            byte[] unsetTimestampBytes = new DbfFileBuilder()
+                .WithField("TSTAMP", 'T', 8)
+                .WithField("CODE", 'C', 4)
+                .WithRecord(false, new DateTime(2023, 5, 10, 14, 30, 0), "WXYZ")
+                .Build();
+
+            for (int i = 98; i < 106; i++)
+            {
+                unsetTimestampBytes = DbfFileBuilder.FlipByte(unsetTimestampBytes, i, 0x00);
+            }
+
+            _unsetTimestampPath = DbfFileBuilder.WriteToTempFile(unsetTimestampBytes);
         }
 
         [ClassCleanup]
         public static void ClassCleanup()
         {
-            foreach (string? path in new[] { _emptyTablePath, _boundaryNumericPath, _boundaryOverflowPath, _stringFieldPath, _invalidDatePath })
+            foreach (string? path in new[] { _emptyTablePath, _boundaryNumericPath, _boundaryOverflowPath, _stringFieldPath, _invalidDatePath, _unsetTimestampPath })
             {
                 if (path != null && File.Exists(path))
                 {
@@ -219,6 +260,52 @@ namespace DbfToolsTests
             // DtDbfReader.cs defaults every 'D' cell to DBNull.Value and only overwrites it when the
             // parsed year is > 1900 (line 134); year 0 never clears that default.
             Assert.AreEqual(DBNull.Value, table.Rows[0]["ADATE"]);
+        }
+
+        // ================================================================================
+        // CR-01: an all-zero 'T' field is an UNSET timestamp -- ordinary real-world data, not
+        // corruption. It used to crash both readers with an unwrapped ArgumentOutOfRangeException
+        // (Julian day 0 evaluates to the year -4713, which DateTime cannot represent), an exception
+        // neither documented on the public readers nor catchable by a caller who followed their docs.
+        // ================================================================================
+
+        [TestMethod]
+        public void UnsetTimestamp_ReadDbfGeneric_LeavesPropertyAtDateTimeMinValue_DoesNotThrow()
+        {
+            List<UnsetTimestampRecord> records = DbfReader.ReadDbf<UnsetTimestampRecord>(_unsetTimestampPath!);
+
+            Assert.AreEqual(1, records.Count);
+
+            // No DateTime is representable, so the property stays at its never-assigned default --
+            // mirroring the 'D' arm's existing invalid-date behavior.
+            Assert.AreEqual(DateTime.MinValue, records[0].Tstamp);
+
+            // The cursor still advanced the full 8 bytes: CODE reads its OWN value, not TSTAMP's.
+            Assert.AreEqual("WXYZ", records[0].Code);
+        }
+
+        [TestMethod]
+        public void UnsetTimestamp_MappedToStringProperty_DoesNotThrow()
+        {
+            // The generic reader used to convert the timestamp BEFORE checking the property type, so
+            // this crashed even though the model never asked for a DateTime.
+            List<UnsetTimestampAsStringRecord> records =
+                DbfReader.ReadDbf<UnsetTimestampAsStringRecord>(_unsetTimestampPath!);
+
+            Assert.AreEqual(1, records.Count);
+            Assert.AreEqual("WXYZ", records[0].Code);
+        }
+
+        [TestMethod]
+        public void UnsetTimestamp_ReadDbfDataTable_CellStaysDBNull_DoesNotThrow()
+        {
+            DataTable table = DbfReader.ReadDataTable(_unsetTimestampPath!);
+
+            Assert.AreEqual(1, table.Rows.Count);
+
+            // DBNull, matching the 'D' arm's no-value convention on this same path.
+            Assert.AreEqual(DBNull.Value, table.Rows[0]["TSTAMP"]);
+            Assert.AreEqual("WXYZ", table.Rows[0]["CODE"]);
         }
 
         [TestMethod]

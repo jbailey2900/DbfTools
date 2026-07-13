@@ -149,9 +149,15 @@ namespace DbfTools
 
                             // Date is the number of days since 01/01/4713 BC (Julian Days)
                             // Time is hours * 3600000L + minutes * 60000L + Seconds * 1000L (Milliseconds since midnight)
+                            // Always 8 bytes, regardless of the descriptor's declared fieldLen (IN-06).
                             long lDate = recReader.ReadInt32();
                             var lTime = recReader.ReadInt32() * 10000L;
-                            row[fieldIndex] = julianToDateTime(lDate).AddTicks(lTime);
+
+                            // An unset (all-zero) or out-of-range timestamp yields no DateTime. Fall
+                            // back to DBNull, matching the 'D' arm's existing no-value convention,
+                            // rather than throwing ArgumentOutOfRangeException (CR-01).
+                            DateTime? timestamp = julianTimestampToDateTime(lDate, lTime);
+                            row[fieldIndex] = timestamp.HasValue ? (object)timestamp.Value : DBNull.Value;
                             break;
 
                         case 'L': // Boolean (Y/N)
@@ -198,8 +204,58 @@ namespace DbfTools
             return dt;
         }
 
-        private static DateTime julianToDateTime(long lJDN)
+        /// <summary>
+        /// Converts a 'T' field's two raw little-endian Int32s -- a Julian day number and a
+        /// milliseconds-since-midnight count already scaled to ticks -- into a <see cref="DateTime"/>,
+        /// or <c>null</c> if they do not denote a representable date and time.
+        /// </summary>
+        /// <remarks>
+        /// TOTAL BY DESIGN (CR-01). A 'T' column that has never been written is 8 ZERO bytes. That is
+        /// not corruption -- it is what an unset timestamp looks like on disk, and it is exactly what a
+        /// real Aloha table contains. Julian day 0 evaluates to the year -4713, which
+        /// <see cref="DateTime"/> cannot represent, so the old unguarded
+        /// <c>new DateTime(y, m, d)</c> threw ArgumentOutOfRangeException -- an exception neither
+        /// documented on the public readers nor catchable by a caller who followed their XML docs.
+        /// Returning null instead lets each reader apply its own no-value convention (DBNull for the
+        /// DataTable path, an unassigned property for the generic path).
+        /// </remarks>
+        private static DateTime? julianTimestampToDateTime(long lJDN, long ticksSinceMidnight)
         {
+            DateTime? date = julianToDateTime(lJDN);
+            if (!date.HasValue)
+            {
+                return null;
+            }
+
+            // A garbage/unset time component must not push a valid date out of range either.
+            if (ticksSinceMidnight < 0)
+            {
+                return null;
+            }
+
+            long ticks = date.Value.Ticks + ticksSinceMidnight;
+            if (ticks > DateTime.MaxValue.Ticks)
+            {
+                return null;
+            }
+
+            return new DateTime(ticks);
+        }
+
+        /// <summary>
+        /// Converts a Julian day number to a <see cref="DateTime"/>, or <c>null</c> when it falls
+        /// outside the range <see cref="DateTime"/> can represent (see
+        /// <see cref="julianTimestampToDateTime"/> for why this must not throw).
+        /// </summary>
+        private static DateTime? julianToDateTime(long lJDN)
+        {
+            // 0 == an unset 'T' field (8 zero bytes); negatives are garbage. Neither is a DateTime.
+            // Bail before the arithmetic rather than letting it produce a year of -4713.
+            if (lJDN <= 0)
+            {
+                return null;
+            }
+
             double p = Convert.ToDouble(lJDN);
             double s1 = p + 68569;
             double n = Math.Floor(4 * s1 / 146097);
@@ -211,6 +267,14 @@ namespace DbfTools
             double s4 = Math.Floor(q / 11);
             double m = q + 2 - 12 * s4;
             double j = 100 * (n - 49) + i + s4;
+
+            // Range-guard every component BEFORE Convert.ToInt32 (which itself throws OverflowException
+            // on a large garbage day number) and before the DateTime constructor.
+            if (j < 1 || j > 9999 || m < 1 || m > 12 || d < 1 || d > 31)
+            {
+                return null;
+            }
+
             return new DateTime(Convert.ToInt32(j), Convert.ToInt32(m), Convert.ToInt32(d));
         }
     }
