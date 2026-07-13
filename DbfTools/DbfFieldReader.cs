@@ -4,7 +4,7 @@ using System.Text;
 
 namespace DbfTools
 {
-    public class DbfFieldReader
+    internal class DbfFieldReader
     {
         public Dictionary<string, long> MaxValues { get; private set; } = new Dictionary<string, long>();
         public Dictionary<string, long> MinValues { get; private set; } = new Dictionary<string, long>();

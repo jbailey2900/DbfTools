@@ -7,6 +7,29 @@ namespace DbfTools
 {
     public partial class DbfReader
     {
+        /// <summary>
+        /// Reads a DBF file into an ADO.NET <see cref="DataTable"/>, with one column per DBF field
+        /// (every column is materialized -- there is no mapped/unmapped distinction here) and one row
+        /// per non-deleted record. Column types are decided from each field's own declared type byte
+        /// and scale, never by sampling record data.
+        /// </summary>
+        /// <param name="dbfFile">The path to the DBF file to read.</param>
+        /// <returns>
+        /// A <see cref="DataTable"/> whose <see cref="DataTable.TableName"/> is the file name without
+        /// its extension. A structurally valid file containing zero records returns a table with the
+        /// correct columns and ZERO rows -- this is not an error and does not throw.
+        /// </returns>
+        /// <exception cref="FileNotFoundException">
+        /// The file at <paramref name="dbfFile"/> does not exist. This is a native, unwrapped exception
+        /// -- the parser never read a byte, so wrapping it in <see cref="DbfFormatException"/> would
+        /// misrepresent what failed.
+        /// </exception>
+        /// <exception cref="DbfFormatException">
+        /// The file was opened but its bytes do not parse as a structurally valid DBF file (for example,
+        /// a truncated header, a missing field descriptor terminator, or a field whose type byte the
+        /// reader cannot decode). <see cref="DbfFormatException.Reason"/> identifies which specific
+        /// defect was detected.
+        /// </exception>
         public static DataTable ReadDataTable(string dbfFile)
         {
             var dt = new DataTable();
