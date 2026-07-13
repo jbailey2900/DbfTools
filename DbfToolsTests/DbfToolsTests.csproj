@@ -18,6 +18,9 @@
 
   <ItemGroup>
     <ProjectReference Include="..\DbfTools\DbfTools.csproj" />
+    <!-- Lets GeneratorRoundTripTests assert that Dbf2ClassGenerator's OUTPUT is actually readable by
+         DbfReader. The two were allowed to drift out of contract with each other (CR-04). -->
+    <ProjectReference Include="..\Dbf2ClassGenerator\Dbf2ClassGenerator.csproj" />
   </ItemGroup>
 
   <ItemGroup>
