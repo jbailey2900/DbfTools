@@ -144,6 +144,27 @@ namespace DbfTools
                 }
             }
 
+            // The parser knows exactly where the descriptor block ended; headerLen must be consistent
+            // with it (WR-05). Without this, a file whose headerLen disagrees with its own descriptor
+            // block -- e.g. headerLen == 32, which sails through the `>= 32` check above -- seeks BACK
+            // INTO THE MIDDLE OF THE HEADER and reads every record from there, producing entirely
+            // garbage values with no exception at all. That is the last silent-misparse hole in the
+            // header.
+            //
+            // Deliberately `<`, not `!=`: a headerLen LARGER than the descriptor block end is legal
+            // (Visual FoxPro appends a 263-byte backlink block after the 0x0D terminator, and the spec
+            // permits trailing header slack generally). Over-strict equality here would refuse files
+            // the library reads correctly today. A headerLen that is too LARGE is also already loud on
+            // its own: it pushes the record reads past EOF, which the short-read check catches as
+            // TruncatedRecordData. Only the too-SMALL direction can fail silently, so only it is
+            // rejected here.
+            long descriptorBlockEnd = br.BaseStream.Position;
+            if (header.headerLen < descriptorBlockEnd)
+            {
+                throw new DbfFormatException(DbfFormatReason.InvalidHeaderLength, 0,
+                    $"Header declares a header length of {header.headerLen} but its own field descriptor block does not end until byte {descriptorBlockEnd}.");
+            }
+
             ValidateDescriptorsFitRecord(header, fields, descriptorBlockStart);
 
             // Skip past the end of the header.
