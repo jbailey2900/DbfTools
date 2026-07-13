@@ -303,6 +303,54 @@ namespace DbfToolsTests
         // bytes as before the fix -- only the expectation changed).
         // ================================================================================
 
+        /// <summary>File-local fixture POCO for WR-02: a decimal-valued 'N' column mapped to int/long.</summary>
+        internal class WR02_NarrowedNumericRecord
+        {
+            public string First { get; set; } = string.Empty;
+            public int Badnum { get; set; }
+        }
+
+        /// <summary>
+        /// WR-02: the D-11 fix (parse as decimal first, THEN narrow, so the parse accepts the same
+        /// value set as its own gate) was applied to DtDbfReader but NOT to DbfReader -- even though
+        /// the generic reader is the one Crossbow actually calls.
+        ///
+        /// IsNumber is backed by decimal.TryParse, so it accepts "45.6". The generic reader then called
+        /// int.Parse("45.6") / long.Parse("45.6"), which throws an unwrapped FormatException. This is
+        /// reachable for any 'N' column carrying a scale byte that a caller maps to an int or long
+        /// property -- a perfectly reasonable mapping when the model only cares about whole units.
+        ///
+        /// This reuses the exact D-11 fixture (_pin3LaterRecordPath) that already guards the DataTable
+        /// path, now asserted against the generic path too.
+        /// </summary>
+        [TestMethod]
+        [TestCategory("KnownDefects")]
+        public void WR02_Fixed_DecimalValuedNumericColumnMappedToInt_TruncatesInsteadOfThrowing()
+        {
+            List<WR02_NarrowedNumericRecord> records =
+                DbfReader.ReadDbf<WR02_NarrowedNumericRecord>(_pin3LaterRecordPath!);
+
+            Assert.AreEqual(2, records.Count);
+            Assert.AreEqual(123, records[0].Badnum);
+
+            // Record 1's BADNUM is "45.6". Before the fix, int.Parse threw FormatException here.
+            Assert.AreEqual(45, records[1].Badnum);
+        }
+
+        [TestMethod]
+        [TestCategory("KnownDefects")]
+        public void WR02_BothReaders_AgreeOnTheSameDecimalValuedNumericBytes()
+        {
+            // The two reader paths must not diverge on the same bytes -- the exact class of drift this
+            // review's structural finding (WR-13) is about.
+            List<WR02_NarrowedNumericRecord> records =
+                DbfReader.ReadDbf<WR02_NarrowedNumericRecord>(_pin3LaterRecordPath!);
+            DataTable table = DbfReader.ReadDataTable(_pin3LaterRecordPath!);
+
+            Assert.AreEqual((long)records[0].Badnum, table.Rows[0]["BADNUM"]);
+            Assert.AreEqual((long)records[1].Badnum, table.Rows[1]["BADNUM"]);
+        }
+
         [TestMethod]
         [TestCategory("KnownDefects")]
         public void Pin4_Fixed_MappedPropertyWithUnsupportedTypeByte_ThrowsDbfFormatException()
