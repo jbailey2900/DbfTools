@@ -149,17 +149,78 @@ Deferred. Tracked but not in this roadmap.
 
 ## Traceability
 
-Populated during roadmap creation.
+Populated during roadmap creation (2026-07-13). Phase names are in `.planning/ROADMAP.md`.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| (to be filled by roadmapper) | | |
+| TEST-01 | Phase 1 | Pending |
+| TEST-02 | Phase 1 | Pending |
+| TEST-03 | Phase 1 | Pending |
+| TEST-04 | Phase 1 | Pending |
+| TEST-05 | Phase 1 | Pending |
+| TEST-06 | Phase 1 | Pending |
+| TEST-07 | Phase 1 | Pending |
+| TEST-08 | Phase 1 | Pending |
+| TEST-09 | Phase 1 | Pending |
+| TEST-10 | Phase 1 | Pending |
+| TEST-11 | Phase 1 | Pending |
+| API-01 | Phase 2 | Pending |
+| API-02 | Phase 2 | Pending |
+| API-03 | Phase 2 | Pending |
+| API-04 | Phase 2 | Pending |
+| API-05 | Phase 2 | Pending |
+| API-06 | Phase 2 | Pending |
+| API-07 | Phase 2 | Pending |
+| API-08 | Phase 2 | Pending |
+| COMPAT-01 | Phase 3 | Pending |
+| COMPAT-02 | Phase 3 | Pending |
+| COMPAT-03 | Phase 3 | Pending |
+| COMPAT-05 | Phase 3 | Pending |
+| CI-01 | Phase 3 | Pending |
+| CI-02 | Phase 3 | Pending |
+| CI-03 | Phase 3 | Pending |
+| CONS-01 | Phase 4 | Pending |
+| CONS-02 | Phase 4 | Pending |
+| CONS-03 | Phase 4 | Pending |
+| CONS-04 | Phase 4 | Pending |
+| REPO-01 | Phase 5 | Pending |
+| REPO-02 | Phase 5 | Pending |
+| REPO-03 | Phase 5 | Pending |
+| REPO-04 | Phase 5 | Pending |
+| TOOLS-01 | Phase 5 | Pending |
+| TOOLS-02 | Phase 5 | Pending |
+| TOOLS-03 | Phase 5 | Pending |
+| PKG-01 | Phase 6 | Pending |
+| PKG-02 | Phase 6 | Pending |
+| PKG-03 | Phase 6 | Pending |
+| PKG-04 | Phase 6 | Pending |
+| PKG-05 | Phase 6 | Pending |
+| PKG-06 | Phase 6 | Pending |
+| COMPAT-04 | Phase 6 | Pending |
+| AUTH-01 | Phase 6 | Pending |
+| AUTH-02 | Phase 6 | Pending |
+| AUTH-03 | Phase 6 | Pending |
+| CI-04 | Phase 6 | Pending |
+| CI-05 | Phase 6 | Pending |
+| CI-06 | Phase 6 | Pending |
+| CI-07 | Phase 7 | Pending |
+| REL-01 | Phase 7 | Pending |
+| REL-02 | Phase 7 | Pending |
+| DOCS-01 | Phase 7 | Pending |
+| DOCS-02 | Phase 7 | Pending |
 
 **Coverage:**
-- v1 requirements: 47 total
-- Mapped to phases: TBD
-- Unmapped: TBD
+- v1 requirements: **55 total** (recount during roadmap creation; the "47" figure in the
+  initial draft was an undercount — the enumerated REQ-IDs sum to 55: TEST 11, API 8,
+  COMPAT 5, CONS 4, REPO 4, PKG 6, CI 7, AUTH 3, TOOLS 3, REL 2, DOCS 2)
+- Mapped to phases: **55**
+- Unmapped: **0**
+
+**Note on COMPAT-03 and CI-01/02/03 landing in Phase 3:** CONS-01 gates the deletion of
+`DbfToolsNet` on COMPAT-02 *and* COMPAT-03 (net48 smoke test green **in CI**). The build+test CI
+workflow therefore lands in Phase 3, not in a later CI phase — otherwise the gate on Phase 4
+could not be satisfied. Phase 6 adds the release workflow (CI-04..06) on top of it.
 
 ---
 *Requirements defined: 2026-07-13*
-*Last updated: 2026-07-13 after initial definition*
+*Last updated: 2026-07-13 — traceability populated by roadmapper (7 phases, 55/55 mapped)*

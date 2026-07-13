@@ -1,0 +1,98 @@
+# Project State: DbfTools
+
+*Project memory. Updated at phase/plan transitions.*
+
+---
+
+## Project Reference
+
+**Core Value:** Crossbow can build from a clean checkout on a fresh machine with no manual DLL steps.
+
+**Milestone:** v1.0.0 — Hardening & Packaging (brownfield; no new parsing features)
+
+**Milestone boundary:** Ends when v1.0.0 is published to GitHub Packages and proven restorable
+AND runnable from a .NET Framework 4.8 consumer. The Crossbow cutover is a separate effort in a
+different repo.
+
+**Current focus:** Phase 1 — Characterization Test Harness (the regression oracle)
+
+---
+
+## Current Position
+
+**Phase:** 1 of 7 — Characterization Test Harness
+**Plan:** Not yet planned
+**Status:** Roadmap created, awaiting `/gsd-plan-phase 1`
+
+**Progress:** `[·······] 0/7 phases complete`
+
+---
+
+## Performance Metrics
+
+| Metric | Value |
+|--------|-------|
+| Phases complete | 0 / 7 |
+| Plans complete | 0 |
+| v1 requirements | 0 / 55 satisfied |
+
+---
+
+## Accumulated Context
+
+### Decisions
+
+Carried from PROJECT.md (all Pending until validated by the phase that proves them):
+
+- Consolidate to ONE `netstandard2.0` library; delete `DbfToolsNet` (the two projects are the
+  same parser — a file-by-file diff found zero behavioral difference).
+- Package id + namespace stays `DbfTools`.
+- Drop .NET Reactor obfuscation entirely — it is the root cause of the unreproducible build and
+  actively endangers the parser's reflection-by-name property mapping.
+- Breaking changes permitted; ship v1.0.0. Author controls both repos.
+- Threat model = trusted input, bounds-checked. No fuzzing, no resource-limit guards.
+- Synthetic byte-level fixtures are the correctness oracle (real Aloha data can never be committed).
+- Real Aloha tables = optional, local, excluded from CI by category filter.
+- SemVer, tag-triggered releases. MIT licensed.
+
+### Hard Gates (do not violate)
+
+1. **Phase 1 before everything.** The parser has zero meaningful coverage today. Refactoring a
+   byte-level binary parser without a regression oracle is changing it blind.
+2. **"Compiling is not proof."** netstandard2.0 builds clean against net48 and can still fail at
+   runtime (facade assemblies, binding redirects). A net48 process must EXECUTE against it.
+3. **Phase 3 gates Phase 4.** `DbfToolsNet` MUST NOT be deleted until the net48 smoke test is
+   green in CI. It is the working fallback; a successful build is not authority to remove it.
+4. **GitHub Packages versions are IMMUTABLE.** A prerelease-tag dry run MUST precede the real
+   `v1.0.0` tag. A botched v1.0.0 can never be re-pushed under that number.
+
+### Known Risks (from research/PITFALLS.md)
+
+- Reflection-by-name column mapping fails SILENTLY (property not found → `continue`). Any rename
+  during consolidation can desync it with no compile error. Phase 1 fixtures are the net.
+- `PublishTrimmed=true` in `DbfToCsv/FolderProfile.pubxml` is dormant only because DbfToCsv uses
+  the non-generic `DataTable` path — one refactor from silent data loss. Defused in Phase 5.
+- GitHub Packages auth: classic PAT only (fine-grained PATs do not work); `GITHUB_TOKEN` cannot
+  restore cross-repo; machine-encrypted `nuget.config` passwords do not work in CI.
+- Removing exception swallowing turns a "quiet empty list" into a crash for consumers that never
+  needed a try/catch. Documented as a breaking change in Phase 7 (DOCS-02).
+
+### Todos
+
+- None yet.
+
+### Blockers
+
+- None.
+
+---
+
+## Session Continuity
+
+**Last session:** 2026-07-13 — Project initialized: PROJECT.md, REQUIREMENTS.md (55 v1 reqs),
+research (SUMMARY/ARCHITECTURE/PITFALLS), ROADMAP.md (7 phases), STATE.md.
+
+**Next action:** `/gsd-plan-phase 1`
+
+---
+*State initialized: 2026-07-13*
