@@ -1,5 +1,4 @@
 ﻿using DbfTools.Structs;
-using System.Collections;
 using System.Text;
 using DbfTools;
 
@@ -7,7 +6,7 @@ namespace Dbf2ClassGenerator
 {
     internal class Common
     {
-        public static string GenerateCSharpClass(DbfFieldReader dbfReader, ArrayList fieldDescriptors, string className)
+        public static string GenerateCSharpClass(DbfFieldReader dbfReader, List<FieldDescriptor> fieldDescriptors, string className)
         {
             var sb = new StringBuilder();
             sb.AppendLine("using System;");

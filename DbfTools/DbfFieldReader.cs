@@ -1,5 +1,4 @@
 ﻿using DbfTools.Structs;
-using System.Collections;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -10,14 +9,14 @@ namespace DbfTools
         public Dictionary<string, long> MaxValues { get; private set; } = new Dictionary<string, long>();
         public Dictionary<string, long> MinValues { get; private set; } = new Dictionary<string, long>();
 
-        public ArrayList ReadDbf(string dbfFile)
+        public List<FieldDescriptor> ReadDbf(string dbfFile)
         {
             if (!File.Exists(dbfFile))
-                return new ArrayList();
+                return new List<FieldDescriptor>();
 
             BinaryReader br = null;
             BinaryReader recReader;
-            var fields = new ArrayList();
+            var fields = new List<FieldDescriptor>();
 
             try
             {
