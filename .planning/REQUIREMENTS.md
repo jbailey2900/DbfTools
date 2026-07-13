@@ -33,7 +33,7 @@ they are the regression oracle that makes every later change safe.
 
 Breaking changes are permitted — this ships as v1.0.0.
 
-- [ ] **API-01**: `DbfFieldReader.ReadDbf()` returns `List<FieldDescriptor>` instead of untyped `ArrayList`
+- [x] **API-01**: `DbfFieldReader.ReadDbf()` returns `List<FieldDescriptor>` instead of untyped `ArrayList`
 - [x] **API-02**: `ReadDbf<T>()` no longer swallows exceptions — errors propagate to the caller instead of silently returning an empty list
 - [x] **API-03**: A dedicated exception type (e.g. `DbfFormatException`) is thrown for malformed/unreadable DBF input, so callers can distinguish a parse failure from an empty table
 - [x] **API-04**: All binary reads are bounds-checked — a bad offset or truncated file throws rather than reading adjacent memory or returning garbage
@@ -164,7 +164,7 @@ Populated during roadmap creation (2026-07-13). Phase names are in `.planning/RO
 | TEST-09 | Phase 1 | Complete |
 | TEST-10 | Phase 1 | Complete |
 | TEST-11 | Phase 1 | Complete |
-| API-01 | Phase 2 | Pending |
+| API-01 | Phase 2 | Complete |
 | API-02 | Phase 2 | Complete |
 | API-03 | Phase 2 | Complete |
 | API-04 | Phase 2 | Complete |

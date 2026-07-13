@@ -94,7 +94,7 @@ Plans:
   4. The library builds with `<Nullable>enable</Nullable>` and zero nullable warnings; `CommandLineParser` and `Options.cs` no longer appear anywhere in the library project.
   5. Every public type and member carries XML doc comments (documenting what throws and what does not); anything not intended for consumers is `internal`.
 
-**Plans**: 2/5 plans executed
+**Plans**: 3/5 plans executed
 
 Plans:
 **Wave 1**
@@ -107,7 +107,7 @@ Plans:
 
 **Wave 3** *(blocked on Wave 2)*
 
-- [ ] 02-03-PLAN.md — `ArrayList` → `List<FieldDescriptor>` + the one class-generator signature ripple (API-01) [wave 3]
+- [x] 02-03-PLAN.md — `ArrayList` → `List<FieldDescriptor>` + the one class-generator signature ripple (API-01) [wave 3]
 
 **Wave 4** *(blocked on Wave 3)*
 
@@ -198,7 +198,7 @@ Plans:
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Characterization Test Harness | 8/8 | Complete    | 2026-07-13 |
-| 2. API Hardening | 2/5 | In Progress|  |
+| 2. API Hardening | 3/5 | In Progress|  |
 | 3. netstandard2.0 Retarget + net48 Runtime Proof | 0/? | Not started | - |
 | 4. Consolidation & De-Obfuscation | 0/? | Not started | - |
 | 5. Repo Restructure & Console Tool Modernization | 0/? | Not started | - |
