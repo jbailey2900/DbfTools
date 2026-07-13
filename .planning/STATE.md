@@ -5,13 +5,13 @@ milestone_name: "**Goal**: v1.0.0 exists on GitHub Packages and is PROVEN restor
 current_phase: 02
 current_phase_name: api-hardening
 status: executing
-stopped_at: Completed 02-03-PLAN.md
-last_updated: "2026-07-13T21:08:24.132Z"
+stopped_at: Completed 02-04-PLAN.md
+last_updated: "2026-07-13T21:26:31.009Z"
 progress:
   total_phases: 7
   completed_phases: 1
   total_plans: 13
-  completed_plans: 11
+  completed_plans: 12
   percent: 14
 ---
 
@@ -38,10 +38,10 @@ different repo.
 ## Current Position
 
 **Phase:** 02 (api-hardening) — EXECUTING
-**Plan:** 4 of 5
+**Plan:** 5 of 5
 **Status:** Ready to execute
 
-**Progress:** [█████████░] 85%
+**Progress:** [█████████░] 92%
 
 ---
 
@@ -65,6 +65,7 @@ different repo.
 | Phase 02 P01 | 5min | 2 tasks | 7 files |
 | Phase 02 P02 | 12min | 2 tasks | 8 files |
 | Phase 02 P03 | 7min | 2 tasks | 6 files |
+| Phase 02 P04 | 9min | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -104,6 +105,10 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 - [Phase ?]: DataTable column typing derives solely from the field descriptor's declared scale byte (field.count), never from sampled record text; the row-fill numeric parse always goes through decimal.Parse first, then converts to the declared type, so the gate and the parse agree on the same value set (D-11).
 - [Phase ?]: The shared 'string number;' local the plan called sniff-only was actually reused by the row-fill loop's N and F cases in the same switch (no per-case braces); resolved by declaring it once per field iteration inside the row-fill loop instead of once per method, keeping the column-building loop free of it entirely.
 - [Phase ?]: Retyped two local ArrayList variables outside plan 02-03's stated files_modified list (DbfReader.cs ReadDbf<T> and DtDbfReader.cs ReadDataTable) to List<FieldDescriptor>, closing ROADMAP Phase 2 criterion #1 (zero ArrayList in the library) three plans early, since neither plan 04 nor plan 05 touches these locals.
+- [Phase ?]: DbfFormatException/DbfFormatReason now thrown at every bounds-check site across all three DBF readers (ReadDbf<T>, ReadDataTable, DbfFieldReader.ReadDbf), which share one honest failure contract: native IO exceptions unwrapped, structural defects reason-tagged, no partial results, no infinite loop.
+- [Phase ?]: DBFHeader renamed to DbfHeader (D-13); layout, field order, types, and Pack=1 attribute byte-for-byte unchanged.
+- [Phase ?]: Resolved overflow design decision implemented literally: an integer-parse OverflowException propagates unwrapped from ReadDbf<T>, NOT wrapped in DbfFormatException, since the defect is in the caller's model class (too-narrow property type), not the file's bytes.
+- [Phase ?]: DbfFieldReader.cs's silent default: read-and-discard arm deliberately left unmodified (D-09) -- this schema/statistics reader has no notion of a declared property, unlike DbfReader.cs's throwing generic-reader arm.
 
 ### Hard Gates (do not violate)
 
@@ -147,12 +152,16 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
   silently read misaligned garbage for any Aloha column its model does not declare; it now reads
   every declared column correctly. This MUST appear in the migration notes.
 
-- ⚠️ **[Phase 2 / API-03, API-04]** Five known defects are pinned as *passing* tests in
-  `KnownDefectsTests`: swallowed `OverflowException` (truncates the returned list), swallowed
-  `ArgumentOutOfRangeException` on invalid dates, `DtDbfReader`'s non-exhaustive `'N'` inference
-  (throws `ArgumentException`, kills the whole read), the unsupported-type-byte zero-byte read,
-  and the `C`-field Trim divergence between the two reader paths. A green suite therefore includes
-  tests asserting on *buggy* behavior by design — check the category before trusting it.
+- ✓ **[Phase 2 / API-04] Resolved in plan 02-04:** the unsupported-type-byte zero-byte read (Pin 4)
+  is fixed. `DbfReader.cs`'s field-type switch now has a throwing `default:` arm; a declared property
+  with an undecodable type byte throws `DbfFormatException` (`Reason == UnsupportedFieldType`) instead
+  of silently misaligning every subsequent field. Every test in `KnownDefectsTests` now asserts correct
+  behavior — the file's former pinned-bug/pinned-fix mix is fully resolved.
+
+- ⚠️ **[Phase 2] Remaining known-defect-shaped items:** the `C`-field `Trim` divergence between the two
+  reader paths (`ReadDbf<T>()` trims, `ReadDataTable()` does not) is pinned by design in
+  `EdgeCaseTests.PaddedStringFields_*` and is NOT a defect this phase addresses — it is a documented
+  behavioral difference between the two readers, not a bug.
 
 - ✓ **Resolved in Phase 1:** the reflection-by-name silent-desync risk now has a regression net.
   It is what caught Defects A and B.
@@ -161,10 +170,10 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 
 ## Session Continuity
 
-**Stopped at:** Completed 02-03-PLAN.md
+**Stopped at:** Completed 02-04-PLAN.md
 **Resume file:** None
 
-**Last session:** 2026-07-13T21:08:15.469Z
+**Last session:** 2026-07-13T21:26:31.002Z
 
 **Next action:** `/gsd-discuss-phase 2`
 
