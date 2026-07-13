@@ -11,6 +11,15 @@ namespace DbfTools
 
         public List<FieldDescriptor> ReadDbf(string dbfFile)
         {
+            // Reset the statistics before every read (WR-07). Without this, calling ReadDbf() twice on
+            // the same instance -- for two DIFFERENT files -- silently MERGES the two files' min/max
+            // statistics under whatever field names happen to collide, and the caller gets a number
+            // that describes neither file. Callers happen to construct a fresh instance per file
+            // today, and DbfFieldReaderTests documents the hazard in a comment; but documenting a
+            // footgun is not the same as removing it.
+            MaxValues.Clear();
+            MinValues.Clear();
+
             // A missing file throws its own native FileNotFoundException here, unwrapped (D-02/D-03):
             // the parser never looked at a byte, so a DbfFormatException would be lying about what
             // failed. No pre-check -- File.OpenRead does this natively.
