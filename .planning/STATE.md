@@ -1,3 +1,20 @@
+---
+gsd_state_version: 1.0
+milestone: v1.0.0
+milestone_name: "**Goal**: v1.0.0 exists on GitHub Packages and is PROVEN restorable and runnable from a clean net48 consumer — the milestone's definition of done. The irreversible tag is only cut after a full dry run has exercised the entire pipeline."
+current_phase: 1
+current_phase_name: Characterization Test Harness
+status: Roadmap created, awaiting `/gsd-plan-phase 1`
+stopped_at: Phase 1 context gathered
+last_updated: "2026-07-13T16:36:16.538Z"
+progress:
+  total_phases: 7
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
+---
+
 # Project State: DbfTools
 
 *Project memory. Updated at phase/plan transitions.*
@@ -46,9 +63,11 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 
 - Consolidate to ONE `netstandard2.0` library; delete `DbfToolsNet` (the two projects are the
   same parser — a file-by-file diff found zero behavioral difference).
+
 - Package id + namespace stays `DbfTools`.
 - Drop .NET Reactor obfuscation entirely — it is the root cause of the unreproducible build and
   actively endangers the parser's reflection-by-name property mapping.
+
 - Breaking changes permitted; ship v1.0.0. Author controls both repos.
 - Threat model = trusted input, bounds-checked. No fuzzing, no resource-limit guards.
 - Synthetic byte-level fixtures are the correctness oracle (real Aloha data can never be committed).
@@ -59,10 +78,13 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 
 1. **Phase 1 before everything.** The parser has zero meaningful coverage today. Refactoring a
    byte-level binary parser without a regression oracle is changing it blind.
+
 2. **"Compiling is not proof."** netstandard2.0 builds clean against net48 and can still fail at
    runtime (facade assemblies, binding redirects). A net48 process must EXECUTE against it.
+
 3. **Phase 3 gates Phase 4.** `DbfToolsNet` MUST NOT be deleted until the net48 smoke test is
    green in CI. It is the working fallback; a successful build is not authority to remove it.
+
 4. **GitHub Packages versions are IMMUTABLE.** A prerelease-tag dry run MUST precede the real
    `v1.0.0` tag. A botched v1.0.0 can never be re-pushed under that number.
 
@@ -70,10 +92,13 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 
 - Reflection-by-name column mapping fails SILENTLY (property not found → `continue`). Any rename
   during consolidation can desync it with no compile error. Phase 1 fixtures are the net.
+
 - `PublishTrimmed=true` in `DbfToCsv/FolderProfile.pubxml` is dormant only because DbfToCsv uses
   the non-generic `DataTable` path — one refactor from silent data loss. Defused in Phase 5.
+
 - GitHub Packages auth: classic PAT only (fine-grained PATs do not work); `GITHUB_TOKEN` cannot
   restore cross-repo; machine-encrypted `nuget.config` passwords do not work in CI.
+
 - Removing exception swallowing turns a "quiet empty list" into a crash for consumers that never
   needed a try/catch. Documented as a breaking change in Phase 7 (DOCS-02).
 
@@ -89,7 +114,10 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 
 ## Session Continuity
 
-**Last session:** 2026-07-13 — Project initialized: PROJECT.md, REQUIREMENTS.md (55 v1 reqs),
+**Stopped at:** Phase 1 context gathered
+**Resume file:** .planning/phases/01-characterization-test-harness/01-CONTEXT.md
+
+**Last session:** 2026-07-13T16:36:16.531Z
 research (SUMMARY/ARCHITECTURE/PITFALLS), ROADMAP.md (7 phases), STATE.md.
 
 **Next action:** `/gsd-plan-phase 1`
