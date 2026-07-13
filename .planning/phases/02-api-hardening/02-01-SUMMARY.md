@@ -150,6 +150,12 @@ None - no external service configuration required.
 - The solution builds green across all 5 projects and the Phase 1 regression suite (34/34) still passes — the "compiling is not proof" gate for library-only work is satisfied for this plan's narrow scope.
 - **Flag for later plans/reviewers:** `DbfFormatException : Exception` (not `InvalidDataException`) is now the actual, permanent shape. If a later plan or the Phase 7 migration notes reference "derives from InvalidDataException," that text needs correcting to match this deviation.
 
+## Self-Check: PASSED
+
+All created files verified present on disk (`DbfTools/DbfFormatException.cs`, `DbfTools/AssemblyInfo.cs`,
+`DbfToCsv/Options.cs`), `DbfTools/Options.cs` confirmed removed, and all three commit hashes
+(`2c4aa4a`, `d15b48f`, `50120e3`) confirmed present in `git log`.
+
 ---
 *Phase: 02-api-hardening*
 *Completed: 2026-07-13*

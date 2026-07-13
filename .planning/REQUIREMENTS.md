@@ -35,10 +35,10 @@ Breaking changes are permitted — this ships as v1.0.0.
 
 - [ ] **API-01**: `DbfFieldReader.ReadDbf()` returns `List<FieldDescriptor>` instead of untyped `ArrayList`
 - [ ] **API-02**: `ReadDbf<T>()` no longer swallows exceptions — errors propagate to the caller instead of silently returning an empty list
-- [ ] **API-03**: A dedicated exception type (e.g. `DbfFormatException`) is thrown for malformed/unreadable DBF input, so callers can distinguish a parse failure from an empty table
+- [x] **API-03**: A dedicated exception type (e.g. `DbfFormatException`) is thrown for malformed/unreadable DBF input, so callers can distinguish a parse failure from an empty table
 - [ ] **API-04**: All binary reads are bounds-checked — a bad offset or truncated file throws rather than reading adjacent memory or returning garbage
-- [ ] **API-05**: `CommandLineParser` PackageReference and `Options.cs` are removed from the library (CLI parsing does not belong in a library and must not ship in the package)
-- [ ] **API-06**: `<Nullable>enable</Nullable>` compiles, with `LangVersion` raised accordingly (netstandard2.0 defaults to C# 7.3, which rejects it)
+- [x] **API-05**: `CommandLineParser` PackageReference and `Options.cs` are removed from the library (CLI parsing does not belong in a library and must not ship in the package)
+- [x] **API-06**: `<Nullable>enable</Nullable>` compiles, with `LangVersion` raised accordingly (netstandard2.0 defaults to C# 7.3, which rejects it)
 - [ ] **API-07**: Public API surface is audited — anything not intended for consumers is made `internal` (this is the one free window for that; after v1.0.0 it's a breaking change)
 - [ ] **API-08**: Public types and members carry XML doc comments, and the package ships the generated XML docs
 
@@ -166,10 +166,10 @@ Populated during roadmap creation (2026-07-13). Phase names are in `.planning/RO
 | TEST-11 | Phase 1 | Complete |
 | API-01 | Phase 2 | Pending |
 | API-02 | Phase 2 | Pending |
-| API-03 | Phase 2 | Pending |
+| API-03 | Phase 2 | Complete |
 | API-04 | Phase 2 | Pending |
-| API-05 | Phase 2 | Pending |
-| API-06 | Phase 2 | Pending |
+| API-05 | Phase 2 | Complete |
+| API-06 | Phase 2 | Complete |
 | API-07 | Phase 2 | Pending |
 | API-08 | Phase 2 | Pending |
 | COMPAT-01 | Phase 3 | Pending |

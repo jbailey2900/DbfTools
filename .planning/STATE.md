@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.0.0
 milestone_name: "**Goal**: v1.0.0 exists on GitHub Packages and is PROVEN restorable and runnable from a clean net48 consumer — the milestone's definition of done. The irreversible tag is only cut after a full dry run has exercised the entire pipeline."
-current_phase: 2
-current_phase_name: API Hardening
+current_phase: 02
+current_phase_name: api-hardening
 status: executing
 stopped_at: Phase 2 context gathered
-last_updated: "2026-07-13T20:31:40.425Z"
+last_updated: "2026-07-13T20:48:08.827Z"
 progress:
   total_phases: 7
   completed_phases: 1
-  total_plans: 8
-  completed_plans: 8
+  total_plans: 13
+  completed_plans: 9
   percent: 14
 ---
 
@@ -31,17 +31,17 @@ progress:
 AND runnable from a .NET Framework 4.8 consumer. The Crossbow cutover is a separate effort in a
 different repo.
 
-**Current focus:** Phase 02 — API Hardening
+**Current focus:** Phase 02 — api-hardening
 
 ---
 
 ## Current Position
 
-**Phase:** 2 — API Hardening
-**Plan:** Not started
+**Phase:** 02 (api-hardening) — EXECUTING
+**Plan:** 2 of 5
 **Status:** Ready to execute
 
-**Progress:** [██░░░░░░░░] 1/7 phases (14%) — Phase 1 complete, 8/8 plans
+**Progress:** [███████░░░] 69%
 
 ---
 
@@ -62,6 +62,7 @@ different repo.
 | Phase 01 P06 | 1min | 2 tasks | 2 files |
 | Phase 01 P07 | 6min | 3 tasks | 1 files |
 | Phase 01 P08 | 4min | 3 tasks | 3 files |
+| Phase 02 P01 | 5min | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -97,6 +98,7 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 - [Phase 01]: Pin 4's Memo ('M') field is built via DbfFileBuilder's normal 'C' encoder for deterministic bytes, then only the FieldDescriptor's type byte is patched to 'M' post-Build() -- the builder itself never encodes unsupported types, per D-03.
 - [Phase 01]: Kept Defect A/B tests in KnownDefectsTests.cs under the KnownDefects category as permanent regression guards after fixing (option a), rather than moving them to FieldTypeTests.cs and dropping the tag.
 - [Phase 01]: FieldTypeTests' TSTAMP column placed between ADATE and RATE (not at the end) so a wrong 8-byte T read would visibly corrupt downstream fields, proving exact byte consumption.
+- [Phase ?]: DbfFormatException derives from System.Exception, not System.IO.InvalidDataException -- InvalidDataException is sealed on net8.0/net10.0, invalidating CONTEXT.md D-01's literal choice. Functional intent (not-an-IOException) is preserved.
 
 ### Hard Gates (do not violate)
 
@@ -157,7 +159,7 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 **Stopped at:** Phase 2 context gathered
 **Resume file:** .planning/phases/02-api-hardening/02-CONTEXT.md
 
-**Last session:** 2026-07-13T19:47:10.471Z
+**Last session:** 2026-07-13T20:46:56.144Z
 
 **Next action:** `/gsd-discuss-phase 2`
 
