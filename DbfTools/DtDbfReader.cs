@@ -54,8 +54,15 @@ namespace DbfTools
             // The switch is expressed so `col` is definitely assigned on every path that reaches
             // dt.Columns.Add: a declared-but-undecodable type byte throws instead of leaving the
             // local null or holding the previous column's already-table-owned instance (T-02-14).
-            foreach (FieldDescriptor field in fields)
+            for (int fieldOrdinal = 0; fieldOrdinal < fields.Count; fieldOrdinal++)
             {
+                FieldDescriptor field = fields[fieldOrdinal];
+
+                // A REAL file offset, not field.address (WR-03). field.address is the descriptor's
+                // on-disk "field address" byte, which essentially every DBF writer hardcodes to 0 --
+                // so Offset was always 0 for every defect reported from this loop.
+                long fieldOffset = prologue.FieldDescriptorOffset(fieldOrdinal);
+
                 // Validate the column NAME before handing it to DataTable (WR-08). A DBF with a blank
                 // column name, or with two columns of the same name -- both of which occur in real DBF
                 // files in the wild -- made dt.Columns.Add() throw a raw DuplicateNameException /
@@ -63,13 +70,13 @@ namespace DbfTools
                 // who followed the XML docs would not be catching it.
                 if (string.IsNullOrWhiteSpace(field.fieldName))
                 {
-                    throw new DbfFormatException(DbfFormatReason.DuplicateFieldName, field.address,
+                    throw new DbfFormatException(DbfFormatReason.DuplicateFieldName, fieldOffset,
                         "A field descriptor declares a blank column name.");
                 }
 
                 if (dt.Columns.Contains(field.fieldName))
                 {
-                    throw new DbfFormatException(DbfFormatReason.DuplicateFieldName, field.address,
+                    throw new DbfFormatException(DbfFormatReason.DuplicateFieldName, fieldOffset,
                         $"Field '{field.fieldName}' is declared more than once; a DataTable cannot represent duplicate column names.");
                 }
 
@@ -83,7 +90,7 @@ namespace DbfTools
                     'D' => new DataColumn(field.fieldName, typeof(DateTime)),
                     'L' => new DataColumn(field.fieldName, typeof(bool)),
                     'F' => new DataColumn(field.fieldName, typeof(Double)),
-                    _ => throw new DbfFormatException(DbfFormatReason.UnsupportedFieldType, field.address,
+                    _ => throw new DbfFormatException(DbfFormatReason.UnsupportedFieldType, fieldOffset,
                         $"Field '{field.fieldName}' has unsupported field type byte '{field.fieldType}'.")
                 };
                 dt.Columns.Add(col);
@@ -240,7 +247,7 @@ namespace DbfTools
                             // as an honest throwing arm rather than a silent fall-through, matching
                             // the column-building switch's contract (T-02-14).
                             throw new DbfFormatException(DbfFormatReason.UnsupportedFieldType,
-                                field.address,
+                                prologue.RecordOffset(counter) + recReader.BaseStream.Position,
                                 $"Field '{field.fieldName}' has unsupported field type byte '{field.fieldType}'.");
                     }
                     fieldIndex++;

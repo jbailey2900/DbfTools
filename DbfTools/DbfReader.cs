@@ -255,8 +255,13 @@ namespace DbfTools
                             // when a property is declared (the unmapped case already returned above),
                             // so throwing here is a signal about a bug in the caller's model class, not
                             // a change to the unmapped-column contract (D-08, D-09).
+                            //
+                            // A REAL file offset (WR-03). recReader.BaseStream.Position alone is a
+                            // position within this record's own small MemoryStream -- it would report
+                            // offsets like 4, which Offset's own docs ("the byte offset within the
+                            // FILE") make a lie, and which would send someone hex-editing the header.
                             throw new DbfFormatException(DbfFormatReason.UnsupportedFieldType,
-                                recReader.BaseStream.Position,
+                                prologue.RecordOffset(counter) + recReader.BaseStream.Position,
                                 $"Field '{field.fieldName}' has unsupported field type byte '{field.fieldType}' but a property is declared for it on '{typeof(T).Name}'.");
                     }
                 }

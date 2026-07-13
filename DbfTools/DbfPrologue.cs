@@ -9,10 +9,12 @@ namespace DbfTools
     /// </summary>
     internal readonly struct DbfPrologue
     {
-        internal DbfPrologue(DbfHeader header, List<FieldDescriptor> fields)
+        internal DbfPrologue(DbfHeader header, List<FieldDescriptor> fields, long descriptorBlockStart, int descriptorSize)
         {
             Header = header;
             Fields = fields;
+            DescriptorBlockStart = descriptorBlockStart;
+            DescriptorSize = descriptorSize;
         }
 
         /// <summary>The marshalled 32-byte file header.</summary>
@@ -20,6 +22,30 @@ namespace DbfTools
 
         /// <summary>One descriptor per column, in on-disk order.</summary>
         public List<FieldDescriptor> Fields { get; }
+
+        /// <summary>The file offset at which the field descriptor block begins.</summary>
+        public long DescriptorBlockStart { get; }
+
+        /// <summary>The on-disk size of a single field descriptor, in bytes.</summary>
+        public int DescriptorSize { get; }
+
+        /// <summary>
+        /// The byte offset WITHIN THE FILE of the field descriptor at <paramref name="index"/>.
+        /// </summary>
+        /// <remarks>
+        /// WR-03: DbfFormatException.Offset is documented as "the byte offset within the FILE at which
+        /// the defect was detected", but the descriptor-related throw sites were passing
+        /// <c>field.address</c> -- the descriptor's on-disk "field address" byte, which essentially
+        /// every DBF writer (including this repo's own DbfFileBuilder) hardcodes to 0. Offset was
+        /// therefore always 0 for those defects. An offset that reports a plausible-but-wrong number is
+        /// worse than one that reports nothing: it sends someone hex-editing the wrong part of a file.
+        /// </remarks>
+        public long FieldDescriptorOffset(int index) => DescriptorBlockStart + ((long)index * DescriptorSize);
+
+        /// <summary>
+        /// The byte offset WITHIN THE FILE at which the record at <paramref name="recordIndex"/> begins.
+        /// </summary>
+        public long RecordOffset(int recordIndex) => Header.headerLen + ((long)recordIndex * Header.recordLen);
     }
 
     /// <summary>
@@ -170,7 +196,7 @@ namespace DbfTools
             // Skip past the end of the header.
             br.BaseStream.Seek(header.headerLen, SeekOrigin.Begin);
 
-            return new DbfPrologue(header, fields);
+            return new DbfPrologue(header, fields, descriptorBlockStart, descriptorSize);
         }
 
         /// <summary>
