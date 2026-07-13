@@ -226,6 +226,40 @@ namespace DbfToolsTests
         }
 
         [TestMethod]
+        public void NegativeRecordCount_GenericReader_ThrowsWithReason_RatherThanSilentlyReturningEmpty()
+        {
+            // WR-04: numRecords is a signed Int32, so a negative value is representable on disk. The
+            // record loop `for (counter = 0; counter <= numRecords - 1; ...)` then runs ZERO times and
+            // returns an EMPTY result with no error -- indistinguishable from a legitimately empty
+            // table. A corrupt file must be loud, not silently empty.
+            string path = Track(new DbfFileBuilder()
+                .WithField("CODE", 'C', 4)
+                .WithRecord(false, "ABCD")
+                .OverrideNumRecords(-1)
+                .BuildToTempFile());
+
+            DbfFormatException ex = Assert.ThrowsExactly<DbfFormatException>(
+                () => DbfReader.ReadDbf<FormatFixtureRecord>(path));
+
+            Assert.AreEqual(DbfFormatReason.InvalidRecordCount, ex.Reason);
+        }
+
+        [TestMethod]
+        public void NegativeRecordCount_DataTableReader_ThrowsWithReason()
+        {
+            string path = Track(new DbfFileBuilder()
+                .WithField("CODE", 'C', 4)
+                .WithRecord(false, "ABCD")
+                .OverrideNumRecords(-1)
+                .BuildToTempFile());
+
+            DbfFormatException ex = Assert.ThrowsExactly<DbfFormatException>(
+                () => DbfReader.ReadDataTable(path));
+
+            Assert.AreEqual(DbfFormatReason.InvalidRecordCount, ex.Reason);
+        }
+
+        [TestMethod]
         public void TruncatedRecordData_GenericReader_ThrowsWithReason()
         {
             // Declare 5 records in the header but only write 1 -- the record loop's short read on the
