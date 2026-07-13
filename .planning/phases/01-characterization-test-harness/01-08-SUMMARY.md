@@ -190,3 +190,7 @@ None - no external service configuration required.
 ---
 *Phase: 01-characterization-test-harness*
 *Completed: 2026-07-13*
+
+## Self-Check: PASSED
+
+All modified files verified present on disk (`DbfTools/DbfReader.cs`, `DbfToolsTests/KnownDefectsTests.cs`, `DbfToolsTests/FieldTypeTests.cs`); all 4 commit hashes (`0daae9c`, `9e503f8`, `29811cb`, `4f222a1`) verified present in git log.
