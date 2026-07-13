@@ -55,7 +55,7 @@ namespace DbfToolsTests
                 .WithRecord(false, 845, 99.10m, "ZQ", new DateTime(1899, 12, 31), new DateTime(2024, 1, 1, 9, 15, 0), false, 88.40)
                 .BuildToTempFile();
 
-            _table = DbfReader.ReadDbf(_dbfPath);
+            _table = DbfReader.ReadDataTable(_dbfPath);
         }
 
         [ClassCleanup]

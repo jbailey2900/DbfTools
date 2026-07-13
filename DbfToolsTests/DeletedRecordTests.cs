@@ -91,7 +91,7 @@ namespace DbfToolsTests
         [TestMethod]
         public void ReadDbf_DataTablePath_SkipsInterleavedDeletedRecords_SurvivingRowsMatchLiveValuesByCell()
         {
-            System.Data.DataTable dt = DbfReader.ReadDbf(_dbfPath!);
+            System.Data.DataTable dt = DbfReader.ReadDataTable(_dbfPath!);
 
             Assert.AreEqual(2, dt.Rows.Count, "Expected exactly the 2 LIVE rows; both deleted records must be skipped.");
 

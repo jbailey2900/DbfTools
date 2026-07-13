@@ -50,7 +50,7 @@ namespace DbfToolsTests
 
             int descriptorCount = new DbfFieldReader().ReadDbf(path).Count;
 
-            DataTable table = DbfReader.ReadDbf(path);
+            DataTable table = DbfReader.ReadDataTable(path);
 
             Assert.IsNotNull(table);
             Assert.IsTrue(table.Rows.Count > 0, "Expected at least one non-deleted record.");

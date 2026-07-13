@@ -15,8 +15,17 @@ namespace DbfToolsTests
     /// Plan 08 has now landed both fixes. Defect A's and Defect B's tests below were rewritten (same
     /// fixture bytes, corrected expectations) to assert the CORRECT behavior -- they remain in this
     /// file and keep the KnownDefects category as their permanent home and regression guard against
-    /// either defect being reintroduced. Pins 3 and 4 are NOT fixed by plan 08 (deferred to Phase 2)
-    /// and remain unmodified, still pinning current-wrong behavior.
+    /// either defect being reintroduced.
+    ///
+    /// Plan 02-02 (Phase 2) has now also landed the Pin 3 fix (D-10, D-11): the DataTable reader's
+    /// column-type inference no longer samples record text, and the row-fill numeric parse now agrees
+    /// with its own gate. Pin 3's tests below were rewritten (same fixture bytes, corrected
+    /// expectations, plus a new D-11 regression guard) to assert the CORRECT behavior.
+    ///
+    /// Pin 4 is NOT fixed by this plan (deferred to a later Phase 2 plan) and remains unmodified,
+    /// still pinning current-wrong behavior. This file's whole hazard is that its category is a MIX
+    /// of pinned-bug and pinned-fix tests -- read the section banner above each test, not just the
+    /// class-level category, before trusting what a green run means.
     /// </summary>
     [TestClass]
     public class KnownDefectsTests
@@ -51,6 +60,7 @@ namespace DbfToolsTests
         private static string? _defectBEqualLenPath;
         private static string? _defectBDiffLenPath;
         private static string? _pin3Path;
+        private static string? _pin3LaterRecordPath;
         private static string? _pin4Path;
 
         [ClassInitialize]
@@ -92,16 +102,31 @@ namespace DbfToolsTests
                 .WithRecord(false, "AAAAAA", "OOO", "WWWWWW")
                 .BuildToTempFile();
 
-            // ----- Pin 3: DtDbfReader.cs's 'N' column-type inference (lines 56-58) samples only the
-            // first record's raw bytes. FIRST is a normal 'C' field so `col` is a real, already-added
-            // DataColumn by the time BADNUM is processed. BADNUM has count==0 but its first record's
-            // raw text contains a '.' ("1.23" via a raw string value, bypassing the numeric formatter),
-            // so NEITHER inference `if` fires -- `col` still holds FIRST's DataColumn, and
-            // dt.Columns.Add(col) (line 81) attempts to add that already-table-owned instance again.
+            // ----- Pin 3 (FIXED, D-10): before the fix, DtDbfReader.cs's 'N' column-type inference
+            // sampled only the first record's raw bytes. FIRST is a normal 'C' field so `col` was a
+            // real, already-added DataColumn by the time BADNUM was processed. BADNUM has count==0 but
+            // its first record's raw text contains a '.' ("1.23" via a raw string value, bypassing the
+            // numeric formatter), so NEITHER of the old inference `if`s fired -- `col` still held
+            // FIRST's DataColumn, and dt.Columns.Add(col) attempted to add that already-table-owned
+            // instance again, throwing ArgumentException. After the fix, column type comes from
+            // field.count alone (BADNUM's count==0 -> long), so this same fixture no longer throws.
+            // Fixture bytes are UNCHANGED from before the fix -- only the test's expectations changed.
             _pin3Path = new DbfFileBuilder()
                 .WithField("FIRST", 'C', 4)
                 .WithField("BADNUM", 'N', 5, 0)
                 .WithRecord(false, "ABCD", "1.23")
+                .BuildToTempFile();
+
+            // ----- Pin 3, D-11 regression guard (NEW): the sniff never looked past the first record,
+            // so a stray decimal point in a LATER record was never covered by any existing test. Before
+            // the fix, the row-fill numeric gate (decimal.TryParse) accepted "45.6" but the zero-scale
+            // parse then called long.Parse("45.6"), which throws FormatException. Record 0's BADNUM is
+            // a clean integer; record 1's BADNUM carries the stray decimal point.
+            _pin3LaterRecordPath = new DbfFileBuilder()
+                .WithField("FIRST", 'C', 4)
+                .WithField("BADNUM", 'N', 5, 0)
+                .WithRecord(false, "ABCD", "123")
+                .WithRecord(false, "WXYZ", "45.6")
                 .BuildToTempFile();
 
             // ----- Pin 4: MEMOFIELD is built as a normal 'C' field (so its 10 bytes are deterministic
@@ -122,7 +147,7 @@ namespace DbfToolsTests
         [ClassCleanup]
         public static void ClassCleanup()
         {
-            foreach (string? path in new[] { _defectAPath, _defectBEqualLenPath, _defectBDiffLenPath, _pin3Path, _pin4Path })
+            foreach (string? path in new[] { _defectAPath, _defectBEqualLenPath, _defectBDiffLenPath, _pin3Path, _pin3LaterRecordPath, _pin4Path })
             {
                 if (path != null && File.Exists(path))
                 {
@@ -157,7 +182,7 @@ namespace DbfToolsTests
 
             // The two reader paths now AGREE on the same fixture bytes -- the divergence plan 07
             // documented between ReadDbf<T>() and the DataTable path is closed.
-            DataTable table = DbfReader.ReadDbf(_defectAPath!);
+            DataTable table = DbfReader.ReadDataTable(_defectAPath!);
             Assert.AreEqual(records[0].Tstamp, (DateTime)table.Rows[0]["TSTAMP"]);
         }
 
@@ -168,7 +193,7 @@ namespace DbfToolsTests
             // Contrast: DtDbfReader.cs:145-152 already handles 'T' correctly. The SAME fixture bytes,
             // read via the DataTable path, produce the CORRECT timestamp and the CORRECT subsequent
             // field -- proving the two readers genuinely diverge on Defect A.
-            DataTable table = DbfReader.ReadDbf(_defectAPath!);
+            DataTable table = DbfReader.ReadDataTable(_defectAPath!);
 
             Assert.AreEqual(1, table.Rows.Count);
             Assert.AreEqual(DefectATimestampValue, table.Rows[0]["TSTAMP"]);
@@ -223,22 +248,44 @@ namespace DbfToolsTests
         }
 
         // ================================================================================
-        // Pin 3 (harness discovery): DtDbfReader's non-exhaustive 'N' type inference is a latent
-        // CRASH, not a style issue. Deferred to Phase 2 (API-03 DbfFormatException, API-04 bounds
-        // checks) -- accepted here per the threat model, NOT fixed in this phase.
+        // Pin 3: FIXED by plan 02-02 -- DtDbfReader's 'N' column-type inference no longer samples
+        // record text; it types every numeric column deterministically from the field descriptor's
+        // own declared scale byte (field.count). The row-fill numeric parse was also aligned with its
+        // own gate (D-11), closing a sibling crash on later records that no test previously covered.
+        // The tests below now assert the CORRECT behavior and are the permanent regression guard
+        // against either defect being reintroduced (same Pin3 fixture bytes as before the fix for the
+        // first test -- only the expectation changed; the second test is a new fixture/guard for D-11).
         // ================================================================================
 
         [TestMethod]
         [TestCategory("KnownDefects")]
-        public void Pin3_DtDbfReader_NonExhaustiveNInference_ThrowsWhenFirstRecordContainsUnexpectedDot()
+        public void Pin3_Fixed_ZeroScaleNumericColumn_TypesFromDeclaredScale_DoesNotThrow()
         {
-            // DtDbfReader.cs:56-58: BADNUM has count==0, but its first record's sampled raw text
-            // contains a '.', so neither inference `if` fires. `col` is left holding FIRST's already
-            // table-owned DataColumn, and dt.Columns.Add(col) (line 81) attempts to add that same
-            // instance a second time. RESEARCH.md flagged the exact exception type as UNVERIFIED
-            // (DuplicateNameException predicted, ArgumentException plausible) -- empirically confirmed
-            // here to be ArgumentException ("Column 'FIRST' already belongs to this table.").
-            Assert.ThrowsExactly<ArgumentException>(() => DbfReader.ReadDbf(_pin3Path!));
+            // DtDbfReader.cs no longer samples BADNUM's first record's raw text ("1.23", a stray
+            // decimal point in a count==0 column). Column typing now comes from field.count alone, so
+            // the read completes without throwing and BADNUM is typed `long` regardless of what its
+            // record text happens to look like.
+            DataTable table = DbfReader.ReadDataTable(_pin3Path!);
+
+            Assert.AreEqual(2, table.Columns.Count);
+            Assert.AreEqual(typeof(string), table.Columns["FIRST"]!.DataType);
+            Assert.AreEqual(typeof(long), table.Columns["BADNUM"]!.DataType);
+        }
+
+        [TestMethod]
+        [TestCategory("KnownDefects")]
+        public void Pin3_Fixed_StrayDecimalPointInLaterRecord_DoesNotThrow()
+        {
+            // D-11 regression guard: before the fix, the row-fill numeric gate (decimal.TryParse)
+            // accepted record 1's "45.6", but the zero-scale parse then called long.Parse("45.6"),
+            // which throws FormatException -- a crash the first-record sniff never even looked at,
+            // since it only ever sampled record 0. The parse now agrees with its own gate: it parses
+            // as decimal first and converts to long, truncating the fractional part.
+            DataTable table = DbfReader.ReadDataTable(_pin3LaterRecordPath!);
+
+            Assert.AreEqual(2, table.Rows.Count);
+            Assert.AreEqual(123L, table.Rows[0]["BADNUM"]);
+            Assert.AreEqual(45L, table.Rows[1]["BADNUM"]);
         }
 
         // ================================================================================

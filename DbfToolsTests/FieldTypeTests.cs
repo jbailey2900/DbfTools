@@ -81,7 +81,7 @@ namespace DbfToolsTests
                 .WithRecord(false, 526, 3456.78m, "EF3", "Gadget Three", new DateTime(2022, 11, 30), ExpectedTstamps[2], 91.99, true)
                 .BuildToTempFile();
 
-            _table = DbfReader.ReadDbf(_dbfPath);
+            _table = DbfReader.ReadDataTable(_dbfPath);
 
             // Unmapped-column tolerance fixture (positive statement of the general guarantee Defect
             // B's now-fixed pins prove specifically): a middle column the POCO does not declare must
