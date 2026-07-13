@@ -61,7 +61,7 @@ passes converged on the same sequence independently:
   4. `dotnet test` passes on a machine that has no `d:\sample.dbf`, resolving the committed `DbfToolsTests/sample.dbf` relative to the test assembly.
   5. The real-Aloha integration tests are excluded from a CI-style run by category filter (not `Assert.Inconclusive`), the run is green, and `git status` on a clean clone shows no POS data tracked.
 
-**Plans**: 3/8 plans executed
+**Plans**: 4/8 plans executed
 
 Plans:
 **Wave 1**
@@ -72,7 +72,7 @@ Plans:
 
 - [x] 01-02-PLAN.md — Assembly-relative `sample.dbf`, remove the untestable Memo property from `Sample` (TEST-08) [wave 2]
 - [x] 01-03-PLAN.md — Per-field-type value assertions (N,C,D,F,L) + byte-flip offset-sensitivity proof (TEST-02, TEST-03) [wave 2]
-- [ ] 01-04-PLAN.md — Deleted-record skipping + the `DataTable` path's column types and cell values (TEST-04, TEST-05) [wave 2]
+- [x] 01-04-PLAN.md — Deleted-record skipping + the `DataTable` path's column types and cell values (TEST-04, TEST-05) [wave 2]
 - [ ] 01-05-PLAN.md — `DbfFieldReader` min/max statistics + edge cases (TEST-06, TEST-07) [wave 2]
 - [ ] 01-06-PLAN.md — Env-gated, category-filtered real-Aloha integration tests + PII guard (TEST-10, TEST-11) [wave 2]
 - [ ] 01-07-PLAN.md — Pin current buggy behavior in a `KnownDefects` category — BEFORE any fix (D-01, D-02, D-05) [wave 2]
@@ -176,7 +176,7 @@ Plans:
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Characterization Test Harness | 3/8 | In Progress|  |
+| 1. Characterization Test Harness | 4/8 | In Progress|  |
 | 2. API Hardening | 0/? | Not started | - |
 | 3. netstandard2.0 Retarget + net48 Runtime Proof | 0/? | Not started | - |
 | 4. Consolidation & De-Obfuscation | 0/? | Not started | - |

@@ -6,12 +6,12 @@ current_phase: 01
 current_phase_name: characterization-test-harness
 status: executing
 stopped_at: Completed 01-02-PLAN.md
-last_updated: "2026-07-13T17:58:19.809Z"
+last_updated: "2026-07-13T18:06:45.507Z"
 progress:
   total_phases: 7
   completed_phases: 0
   total_plans: 8
-  completed_plans: 3
+  completed_plans: 4
   percent: 0
 ---
 
@@ -38,10 +38,10 @@ different repo.
 ## Current Position
 
 **Phase:** 01 (characterization-test-harness) — EXECUTING
-**Plan:** 4 of 8
+**Plan:** 5 of 8
 **Status:** Ready to execute
 
-**Progress:** [████░░░░░░] 38%
+**Progress:** [█████░░░░░] 50%
 
 ---
 
@@ -57,6 +57,7 @@ different repo.
 | Phase 01 P01 | 8min | - tasks | - files |
 | Phase 01 P02 | 8min | 2 tasks | 2 files |
 | Phase 01 P03 | 12min | 2 tasks | 2 files |
+| Phase 01 P04 | 6min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -81,6 +82,8 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 - [Phase 01]: Removed Sample.ASD (Memo-typed property) entirely rather than pinning it null or adding an 'M' case - Sample is a test fixture, not a production contract, and the Memo pointer is untestable without a .DBT file that will never exist.
 - [Phase ?]: FieldTypeTests fixture uses 7 fields (two N widths, two C widths, one each D/F/L) across 3 records with distinct/non-zero/non-repeating values, per D-04/TEST-03.
 - [Phase ?]: OffsetSensitivityTests content-offset mutation targets the field-length descriptor byte (not record data) because fixed-width content only self-corrupts its own field; the descriptor is what shifts an adjacent field's read boundary.
+- [Phase ?]: DeletedRecordTests extreme QTY values (999000/1) far outside the live 150-275 range make a failed delete-flag skip visible in DbfFieldReader Min/MaxValues, not just record count.
+- [Phase ?]: DataTableReaderTests pins the DataTable path's T (timestamp) value by exact value -- the only reader where T works correctly before plan 08's DbfReader.cs fix.
 
 ### Hard Gates (do not violate)
 
@@ -125,7 +128,7 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 **Stopped at:** Completed 01-02-PLAN.md
 **Resume file:** None
 
-**Last session:** 2026-07-13T17:57:26.601Z
+**Last session:** 2026-07-13T18:05:39.802Z
 research (SUMMARY/ARCHITECTURE/PITFALLS), ROADMAP.md (7 phases), STATE.md.
 
 **Next action:** `/gsd-plan-phase 1`
