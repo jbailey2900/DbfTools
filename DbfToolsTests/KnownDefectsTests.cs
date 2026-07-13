@@ -7,11 +7,16 @@ namespace DbfToolsTests
     /// <summary>
     /// Standing home for every current-behavior defect the characterization harness surfaces (D-02).
     ///
-    /// Every test in this class pins the parser's CURRENT, WRONG behavior and PASSES against the
-    /// unfixed code -- on purpose (D-01, D-05 step 2). These are Feathers-style characterization
-    /// tests: they exist so plan 08 can fix Defect A and Defect B with a net under it. When plan 08
-    /// lands its fix, the corresponding test method below will go RED. That red is the SUCCESS
-    /// signal proving the fix changed exactly what it intended to change -- not a regression.
+    /// Originally, every test in this class pinned the parser's CURRENT, WRONG behavior and passed
+    /// against the unfixed code -- on purpose (D-01, D-05 step 2). These were Feathers-style
+    /// characterization tests, existing so plan 08 could fix Defect A and Defect B with a net under
+    /// them.
+    ///
+    /// Plan 08 has now landed both fixes. Defect A's and Defect B's tests below were rewritten (same
+    /// fixture bytes, corrected expectations) to assert the CORRECT behavior -- they remain in this
+    /// file and keep the KnownDefects category as their permanent home and regression guard against
+    /// either defect being reintroduced. Pins 3 and 4 are NOT fixed by plan 08 (deferred to Phase 2)
+    /// and remain unmodified, still pinning current-wrong behavior.
     /// </summary>
     [TestClass]
     public class KnownDefectsTests
@@ -127,28 +132,33 @@ namespace DbfToolsTests
         }
 
         // ================================================================================
-        // Defect A: 'T' field consumes ZERO bytes (DbfReader.cs:80-190, no 'T' case) and
-        // misaligns every subsequent field. Fixed by plan 08's Defect A fix (adding a 'T' case
-        // mirroring DtDbfReader.cs:145-152).
+        // Defect A: FIXED by plan 08 -- DbfReader.cs's switch gained a case 'T' (mirroring
+        // DtDbfReader.cs:145-152) that reads exactly 8 bytes and calls the shared julianToDateTime
+        // helper. The test below now asserts the CORRECT behavior and is the permanent regression
+        // guard against this defect being reintroduced (same fixture bytes as before the fix --
+        // only the expectation changed).
         // ================================================================================
 
         [TestMethod]
         [TestCategory("KnownDefects")]
-        public void DefectA_TimestampFieldConsumesZeroBytes_MisalignsSubsequentCodeField()
+        public void DefectA_Fixed_TimestampFieldParsesCorrectly_CodeFieldNoLongerMisaligned()
         {
             List<DefectA_TimestampRecord> records = DbfReader.ReadDbf<DefectA_TimestampRecord>(_defectAPath!);
 
             Assert.AreEqual(1, records.Count);
 
-            // No switch arm ever assigns Tstamp -- it is left at its never-touched POCO default.
-            Assert.AreEqual(DateTime.MinValue, records[0].Tstamp);
+            // TSTAMP now parses to the exact DateTime (date AND time-of-day) written into the fixture.
+            Assert.AreEqual(DefectATimestampValue, records[0].Tstamp);
 
-            // CODE reads the first 4 bytes of TSTAMP's own raw 8-byte encoding (little-endian Int32
-            // Julian day 2460075, i.e. bytes 0xAB 0x89 0x25 0x00) instead of its written value "WXYZ".
-            // Encoding.ASCII.GetString replaces each byte > 0x7F with '?' (0x3F); byte 0x25 is the
-            // printable '%'; byte 0x00 survives as an embedded NUL, which String.Trim() does not strip
-            // (NUL is not whitespace) -- so the pin is the exact 4-character string actually observed.
-            Assert.AreEqual("??%\0", records[0].Code);
+            // CODE -- the field immediately after TSTAMP -- now reads ITS OWN written value "WXYZ"
+            // instead of TSTAMP's raw bytes. This is what proves the fix consumes exactly 8 bytes,
+            // not zero.
+            Assert.AreEqual("WXYZ", records[0].Code);
+
+            // The two reader paths now AGREE on the same fixture bytes -- the divergence plan 07
+            // documented between ReadDbf<T>() and the DataTable path is closed.
+            DataTable table = DbfReader.ReadDbf(_defectAPath!);
+            Assert.AreEqual(records[0].Tstamp, (DateTime)table.Rows[0]["TSTAMP"]);
         }
 
         [TestMethod]
@@ -167,37 +177,38 @@ namespace DbfToolsTests
         }
 
         // ================================================================================
-        // Defect B: an unmapped column's `continue` (DbfReader.cs:70-76) skips to the next field
-        // WITHOUT reading its fieldLen bytes, desyncing the cursor for every subsequent field.
-        // Fixed by plan 08's Defect B fix (read-and-discard the skipped field's bytes before
-        // continuing).
+        // Defect B: FIXED by plan 08 -- the unmapped-column guard in DbfReader.cs now reads and
+        // discards field.fieldLen bytes before its `continue`, so the record cursor stays aligned.
+        // The tests below now assert the CORRECT behavior and are the permanent regression guard
+        // against this defect being reintroduced (same fixture bytes as before the fix -- only the
+        // expectation changed).
         //
         // CONSUMER-VISIBLE BEHAVIOR CHANGE (for Phase 7 / DOCS-02): fixing Defect B changes what
         // ReadDbf<T>() returns for any real Aloha table containing a column Crossbow's model class
-        // does not declare. Crossbow is silently reading MISALIGNED GARBAGE in that case today. The
-        // fix is strictly correct, but it is a live behavior change, not a no-op.
+        // does not declare. Crossbow was silently reading MISALIGNED GARBAGE in that case before
+        // this fix. The fix is strictly correct, but it is a live behavior change, not a no-op.
         // ================================================================================
 
         [TestMethod]
         [TestCategory("KnownDefects")]
-        public void DefectB_UnmappedColumn_DesyncsCursor_EqualLengthOrphanAndOmega()
+        public void DefectB_Fixed_UnmappedColumn_NoLongerDesyncsCursor_EqualLengthOrphanAndOmega()
         {
             List<DefectB_UnmappedColumnRecord> records =
                 DbfReader.ReadDbf<DefectB_UnmappedColumnRecord>(_defectBEqualLenPath!);
 
             Assert.AreEqual(1, records.Count);
 
-            // ALPHA precedes the unmapped ORPHAN column, so it reads correctly.
+            // ALPHA precedes the unmapped ORPHAN column, so it reads correctly (unchanged by the fix).
             Assert.AreEqual("AAAAAA", records[0].Alpha);
 
-            // OMEGA reads ORPHAN's 6 bytes (the cursor never advanced past them) instead of its own
-            // written value "WWWWWW".
-            Assert.AreEqual("OOOOOO", records[0].Omega);
+            // OMEGA now reads its OWN written value "WWWWWW" instead of ORPHAN's -- proving the
+            // cursor advanced past the unmapped column's full 6 bytes.
+            Assert.AreEqual("WWWWWW", records[0].Omega);
         }
 
         [TestMethod]
         [TestCategory("KnownDefects")]
-        public void DefectB_UnmappedColumn_DesyncsCursor_DifferentLength_MagnitudeTracksFieldLen()
+        public void DefectB_Fixed_UnmappedColumn_NoLongerDesyncsCursor_DifferentLength_MagnitudeTracksFieldLen()
         {
             List<DefectB_UnmappedColumnRecord> records =
                 DbfReader.ReadDbf<DefectB_UnmappedColumnRecord>(_defectBDiffLenPath!);
@@ -205,11 +216,10 @@ namespace DbfToolsTests
             Assert.AreEqual(1, records.Count);
             Assert.AreEqual("AAAAAA", records[0].Alpha);
 
-            // ORPHAN is now only 3 bytes (was 6). OMEGA reads ORPHAN's 3 bytes ("OOO") followed by the
-            // first 3 bytes of its OWN actual value ("WWW") -- the desync magnitude tracks ORPHAN's
-            // fieldLen exactly, proving the defect is driven by the skipped field's declared length
-            // and not by something incidental.
-            Assert.AreEqual("OOOWWW", records[0].Omega);
+            // ORPHAN is now only 3 bytes (was 6 in the equal-length fixture above). OMEGA still
+            // reads its OWN correct 6-byte value "WWWWWW" -- proving the fix consumes EXACTLY
+            // field.fieldLen bytes for the unmapped column, not a hardcoded amount.
+            Assert.AreEqual("WWWWWW", records[0].Omega);
         }
 
         // ================================================================================
