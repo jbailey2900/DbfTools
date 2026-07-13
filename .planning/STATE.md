@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.0.0
 milestone_name: "**Goal**: v1.0.0 exists on GitHub Packages and is PROVEN restorable and runnable from a clean net48 consumer — the milestone's definition of done. The irreversible tag is only cut after a full dry run has exercised the entire pipeline."
-current_phase: 1
-current_phase_name: Characterization Test Harness
-status: Ready to execute
+current_phase: 01
+current_phase_name: characterization-test-harness
+status: executing
 stopped_at: Phase 1 planned — 8 plans in 3 waves, awaiting `/gsd-execute-phase 1`
-last_updated: "2026-07-13T00:00:00.000Z"
+last_updated: "2026-07-13T17:36:03.755Z"
 progress:
   total_phases: 7
   completed_phases: 0
   total_plans: 8
-  completed_plans: 0
+  completed_plans: 1
   percent: 0
 ---
 
@@ -31,17 +31,17 @@ progress:
 AND runnable from a .NET Framework 4.8 consumer. The Crossbow cutover is a separate effort in a
 different repo.
 
-**Current focus:** Phase 1 — Characterization Test Harness (the regression oracle)
+**Current focus:** Phase 01 — characterization-test-harness
 
 ---
 
 ## Current Position
 
-**Phase:** 1 of 7 — Characterization Test Harness
-**Plan:** Not yet planned
-**Status:** Roadmap created, awaiting `/gsd-plan-phase 1`
+**Phase:** 01 (characterization-test-harness) — EXECUTING
+**Plan:** 2 of 8
+**Status:** Ready to execute
 
-**Progress:** `[·······] 0/7 phases complete`
+**Progress:** [█░░░░░░░░░] 13%
 
 ---
 
@@ -54,6 +54,7 @@ different repo.
 | v1 requirements | 0 / 55 satisfied |
 
 ---
+| Phase 01 P01 | 8min | - tasks | - files |
 
 ## Accumulated Context
 
@@ -73,6 +74,8 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 - Synthetic byte-level fixtures are the correctness oracle (real Aloha data can never be committed).
 - Real Aloha tables = optional, local, excluded from CI by category filter.
 - SemVer, tag-triggered releases. MIT licensed.
+- [Phase ?]: MSTest.TestFramework/TestAdapter 4.3.2, Test.Sdk 18.7.0, coverlet.collector 10.0.1 pinned exactly per live NuGet verification (TEST-09).
+- [Phase ?]: DbfFileBuilder emits bytes directly with zero dependency on DbfTools parsing code, satisfying the D-03 bootstrap-circularity rule.
 
 ### Hard Gates (do not violate)
 
@@ -117,7 +120,7 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 **Stopped at:** Phase 1 context gathered
 **Resume file:** .planning/phases/01-characterization-test-harness/01-CONTEXT.md
 
-**Last session:** 2026-07-13T16:36:16.531Z
+**Last session:** 2026-07-13T17:35:34.969Z
 research (SUMMARY/ARCHITECTURE/PITFALLS), ROADMAP.md (7 phases), STATE.md.
 
 **Next action:** `/gsd-plan-phase 1`

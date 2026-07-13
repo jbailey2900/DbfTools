@@ -61,12 +61,12 @@ passes converged on the same sequence independently:
   4. `dotnet test` passes on a machine that has no `d:\sample.dbf`, resolving the committed `DbfToolsTests/sample.dbf` relative to the test assembly.
   5. The real-Aloha integration tests are excluded from a CI-style run by category filter (not `Assert.Inconclusive`), the run is green, and `git status` on a clean clone shows no POS data tracked.
 
-**Plans**: 8 plans
+**Plans**: 1/8 plans executed
 
 Plans:
 **Wave 1**
 
-- [ ] 01-01-PLAN.md — Test infra + builder bootstrap: MSTest 4.3.2 upgrade, `DbfFileBuilder`, hand-authored golden `byte[]` oracle (TEST-01, TEST-09) [wave 1]
+- [x] 01-01-PLAN.md — Test infra + builder bootstrap: MSTest 4.3.2 upgrade, `DbfFileBuilder`, hand-authored golden `byte[]` oracle (TEST-01, TEST-09) [wave 1]
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
@@ -176,7 +176,7 @@ Plans:
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Characterization Test Harness | 0/8 | Planned | - |
+| 1. Characterization Test Harness | 1/8 | In Progress|  |
 | 2. API Hardening | 0/? | Not started | - |
 | 3. netstandard2.0 Retarget + net48 Runtime Proof | 0/? | Not started | - |
 | 4. Consolidation & De-Obfuscation | 0/? | Not started | - |

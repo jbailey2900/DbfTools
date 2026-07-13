@@ -17,7 +17,7 @@ itself happens in the Crossbow repo and is a separate effort.
 The parser is byte-level and currently has zero meaningful coverage. These come FIRST —
 they are the regression oracle that makes every later change safe.
 
-- [ ] **TEST-01**: A `DbfFileBuilder` test helper constructs valid DBF files byte-by-byte in memory, with caller-specified header, field descriptors, and records
+- [x] **TEST-01**: A `DbfFileBuilder` test helper constructs valid DBF files byte-by-byte in memory, with caller-specified header, field descriptors, and records
 - [ ] **TEST-02**: Tests assert actual per-field VALUES (not just non-null / count > 0) for every DBF field type the parser supports: N, C, D, F, L, T
 - [ ] **TEST-03**: Fixtures use heterogeneous, non-sentinel data across multiple records, so a wrong byte offset or record stride actually fails a test
 - [ ] **TEST-04**: Deleted records (leading `*` / 0x2A) are covered and proven to be skipped
@@ -25,7 +25,7 @@ they are the regression oracle that makes every later change safe.
 - [ ] **TEST-06**: `DbfFieldReader` min/max statistics are covered with known expected values
 - [ ] **TEST-07**: Edge cases are covered: empty table (zero records), boundary numeric values, empty/padded string fields, invalid date values
 - [ ] **TEST-08**: The hardcoded `d:\sample.dbf` path is removed; the committed `DbfToolsTests/sample.dbf` fixture is resolved relative to the test assembly
-- [ ] **TEST-09**: MSTest is upgraded from 2.2.10 to the current 4.x line, with coverlet updated to match
+- [x] **TEST-09**: MSTest is upgraded from 2.2.10 to the current 4.x line, with coverlet updated to match
 - [ ] **TEST-10**: Optional integration tests run against real local Aloha DBF tables via a configurable path, and are excluded in CI by CATEGORY FILTER (not `Assert.Inconclusive`, which currently fails builds rather than skipping)
 - [ ] **TEST-11**: No real POS data is ever committed to the repository
 
@@ -153,7 +153,7 @@ Populated during roadmap creation (2026-07-13). Phase names are in `.planning/RO
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| TEST-01 | Phase 1 | Pending |
+| TEST-01 | Phase 1 | Complete |
 | TEST-02 | Phase 1 | Pending |
 | TEST-03 | Phase 1 | Pending |
 | TEST-04 | Phase 1 | Pending |
@@ -161,7 +161,7 @@ Populated during roadmap creation (2026-07-13). Phase names are in `.planning/RO
 | TEST-06 | Phase 1 | Pending |
 | TEST-07 | Phase 1 | Pending |
 | TEST-08 | Phase 1 | Pending |
-| TEST-09 | Phase 1 | Pending |
+| TEST-09 | Phase 1 | Complete |
 | TEST-10 | Phase 1 | Pending |
 | TEST-11 | Phase 1 | Pending |
 | API-01 | Phase 2 | Pending |
@@ -210,9 +210,11 @@ Populated during roadmap creation (2026-07-13). Phase names are in `.planning/RO
 | DOCS-02 | Phase 7 | Pending |
 
 **Coverage:**
+
 - v1 requirements: **55 total** (recount during roadmap creation; the "47" figure in the
   initial draft was an undercount — the enumerated REQ-IDs sum to 55: TEST 11, API 8,
   COMPAT 5, CONS 4, REPO 4, PKG 6, CI 7, AUTH 3, TOOLS 3, REL 2, DOCS 2)
+
 - Mapped to phases: **55**
 - Unmapped: **0**
 
