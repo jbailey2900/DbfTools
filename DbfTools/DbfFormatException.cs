@@ -1,0 +1,126 @@
+namespace DbfTools
+{
+    /// <summary>
+    /// Enumerates the specific structural defects that can be detected while parsing a DBF file's
+    /// header, field descriptors, or record data. Paired with <see cref="DbfFormatException"/> so a
+    /// caller can distinguish, for example, a truncated file from an offset-corrupt one.
+    /// </summary>
+    /// <remarks>
+    /// This enum is append-only forever: new members may be added at the end, but existing members
+    /// must never be reordered or removed once shipped.
+    /// </remarks>
+    public enum DbfFormatReason
+    {
+        /// <summary>
+        /// Fewer than 32 bytes were available in the file to marshal the fixed-size DBF header.
+        /// </summary>
+        FileTooShortForHeader,
+
+        /// <summary>
+        /// The end of the stream was reached while reading field descriptors, before the 0x0D
+        /// terminator byte that marks the end of the field descriptor array was found.
+        /// </summary>
+        MissingFieldDescriptorTerminator,
+
+        /// <summary>
+        /// The header's declared header length is less than the minimum valid value of 32 bytes.
+        /// </summary>
+        InvalidHeaderLength,
+
+        /// <summary>
+        /// The header's declared record length is zero or negative.
+        /// </summary>
+        InvalidRecordLength,
+
+        /// <summary>
+        /// A read of record data returned fewer bytes than the record length declared in the header,
+        /// indicating the file was truncated mid-record.
+        /// </summary>
+        TruncatedRecordData,
+
+        /// <summary>
+        /// A column mapped to a declared property on the target type has a field type byte that the
+        /// parser does not know how to convert (for example, Memo fields).
+        /// </summary>
+        UnsupportedFieldType
+    }
+
+    /// <summary>
+    /// Thrown when a DBF file was opened successfully but its bytes do not parse as a structurally
+    /// valid DBF file. This exception means the parser reached a defect in the file's own format —
+    /// not that the file could not be opened. IO-layer failures such as a missing file or an access
+    /// denial surface as their own native exception types (for example
+    /// <see cref="System.IO.FileNotFoundException"/> or <see cref="System.UnauthorizedAccessException"/>)
+    /// rather than being wrapped here.
+    /// </summary>
+    /// <remarks>
+    /// Derives directly from <see cref="Exception"/> rather than
+    /// <see cref="System.IO.InvalidDataException"/>: on modern .NET,
+    /// <see cref="System.IO.InvalidDataException"/> is a sealed type and cannot be subclassed
+    /// (verified empirically on net8.0 and net10.0 — <c>typeof(InvalidDataException).IsSealed</c>
+    /// is <c>true</c>). Deriving from <see cref="Exception"/> preserves the design intent that
+    /// motivated <see cref="System.IO.InvalidDataException"/> in the first place: this type does
+    /// NOT derive from <see cref="System.IO.IOException"/>, so a caller's
+    /// <c>catch (IOException)</c> will not accidentally swallow a format defect.
+    /// </remarks>
+    public sealed class DbfFormatException : Exception
+    {
+        /// <summary>
+        /// Gets the specific structural defect that caused this exception.
+        /// </summary>
+        /// <value>One of the <see cref="DbfFormatReason"/> members describing the detected defect.</value>
+        public DbfFormatReason Reason { get; }
+
+        /// <summary>
+        /// Gets the byte offset within the file at which the defect was detected.
+        /// </summary>
+        /// <value>A zero-based byte offset into the file being parsed.</value>
+        public long Offset { get; }
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="DbfFormatException"/> class with the
+        /// specified reason, byte offset, and message.
+        /// </summary>
+        /// <param name="reason">The specific structural defect that was detected.</param>
+        /// <param name="offset">The byte offset within the file at which the defect was detected.</param>
+        /// <param name="message">A message describing the defect.</param>
+        public DbfFormatException(DbfFormatReason reason, long offset, string message)
+            : base(message)
+        {
+            Reason = reason;
+            Offset = offset;
+        }
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="DbfFormatException"/> class with a default
+        /// message. <see cref="Reason"/> defaults to the enum's default member and <see cref="Offset"/>
+        /// defaults to 0.
+        /// </summary>
+        public DbfFormatException()
+        {
+        }
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="DbfFormatException"/> class with the specified
+        /// message. <see cref="Reason"/> defaults to the enum's default member and <see cref="Offset"/>
+        /// defaults to 0.
+        /// </summary>
+        /// <param name="message">A message describing the defect.</param>
+        public DbfFormatException(string message)
+            : base(message)
+        {
+        }
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="DbfFormatException"/> class with the specified
+        /// message and inner exception. <see cref="Reason"/> defaults to the enum's default member and
+        /// <see cref="Offset"/> defaults to 0.
+        /// </summary>
+        /// <param name="message">A message describing the defect.</param>
+        /// <param name="innerException">The exception that is the cause of this exception.</param>
+        public DbfFormatException(string message, Exception innerException)
+            : base(message, innerException)
+        {
+        }
+    }
+}
