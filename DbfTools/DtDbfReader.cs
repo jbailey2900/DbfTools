@@ -91,7 +91,12 @@ namespace DbfTools
                 var recReader = new BinaryReader(new MemoryStream(buffer));
 
                 // All dbf field records begin with a deleted flag field. Deleted - 0x2A (asterisk) else 0x20 (space)
-                if (recReader.ReadChar() == '*')
+                //
+                // ReadByte, NOT ReadChar (WR-01): BinaryReader defaults to UTF-8, and ReadChar feeds
+                // bytes to the UTF-8 decoder UNTIL A CHAR IS PRODUCED -- so a flag byte in the range
+                // 0xC2-0xF4 would consume 2 to 4 bytes instead of 1, silently shifting every field in
+                // the record. The flag is a fixed 1-byte field by spec; read exactly one byte.
+                if (recReader.ReadByte() == 0x2A)
                 {
                     continue;
                 }
