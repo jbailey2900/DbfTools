@@ -10,15 +10,22 @@
 	  <SelfContained>false</SelfContained>
 	  <PublishSingleFile>true</PublishSingleFile>
 	  <PublishReadyToRun>false</PublishReadyToRun>
-	  <DebugType>none</DebugType>
-	  <DebugSymbols>false</DebugSymbols>
+
+	  <!--
+	    WR-11: DebugType none becomes portable. Without a PDB, a production stack trace from this app
+	    carries no file or line numbers.
+	  -->
+	  <DebugType>portable</DebugType>
   </PropertyGroup>
 
+  <!--
+    WR-11: the Costura.Fody PackageReference was REMOVED. Costura is an IL-weaving assembly embedder
+    built for .NET Framework. On .NET Core / .NET 5+ it is redundant with PublishSingleFile (enabled
+    above, and the mechanism this project actually publishes with) and is known to conflict with it.
+    Carrying both meant two mechanisms fighting over the same job, with one of them dead weight. It
+    was also the source of the build's only remaining FodyPackageReference warning.
+  -->
   <ItemGroup>
-    <PackageReference Include="Costura.Fody" Version="6.2.0">
-      <PrivateAssets>all</PrivateAssets>
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-    </PackageReference>
     <PackageReference Include="CsvHelper" Version="33.1.0" />
     <PackageReference Include="CommandLineParser" Version="2.9.1" />
   </ItemGroup>
