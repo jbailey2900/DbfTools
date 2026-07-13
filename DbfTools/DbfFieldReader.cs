@@ -1,4 +1,5 @@
 using DbfTools.Structs;
+using System.Globalization;
 using System.Text;
 
 namespace DbfTools
@@ -55,7 +56,7 @@ namespace DbfTools
                             {
                                 if (field.count != 0) continue;
 
-                                if (long.TryParse(number, out var value))
+                                if (long.TryParse(number, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value))
                                 {
                                     if (!MaxValues.ContainsKey(field.fieldName) || value > MaxValues[field.fieldName])
                                     {
@@ -87,9 +88,14 @@ namespace DbfTools
             return fields;
         }
 
+        /// <summary>
+        /// InvariantCulture is REQUIRED (CR-03) -- see DbfReader.IsNumber for the full rationale. DBF
+        /// numeric fields are ASCII with a '.' decimal separator, fixed by the file format; parsing
+        /// them under the reading machine's culture silently mis-parses on any locale that uses ','.
+        /// </summary>
         private static bool IsNumber(string input)
         {
-            return decimal.TryParse(input, out _);
+            return decimal.TryParse(input, NumberStyles.Number, CultureInfo.InvariantCulture, out _);
         }
     }
 }

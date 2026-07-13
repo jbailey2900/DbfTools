@@ -1,5 +1,6 @@
 using DbfTools.Structs;
 using System.Data;
+using System.Globalization;
 using System.Text;
 
 namespace DbfTools
@@ -113,7 +114,7 @@ namespace DbfTools
                                 // accepts a decimal point even for a zero-scale column, so the parse
                                 // must accept the same value set or it throws a raw unwrapped
                                 // conversion exception on any record carrying that mismatch (D-11).
-                                decimal parsed = decimal.Parse(number);
+                                decimal parsed = decimal.Parse(number, CultureInfo.InvariantCulture);
                                 row[fieldIndex] = field.count > 0 ? parsed : (long)parsed;
                             }
                             else
@@ -134,9 +135,12 @@ namespace DbfTools
                             {
                                 if (IsNumber(year) && IsNumber(month) && IsNumber(day))
                                 {
-                                    if ((Int32.Parse(year) > 1900))
+                                    if ((Int32.Parse(year, CultureInfo.InvariantCulture) > 1900))
                                     {
-                                        row[fieldIndex] = new DateTime(Int32.Parse(year), Int32.Parse(month), Int32.Parse(day));
+                                        row[fieldIndex] = new DateTime(
+                                            Int32.Parse(year, CultureInfo.InvariantCulture),
+                                            Int32.Parse(month, CultureInfo.InvariantCulture),
+                                            Int32.Parse(day, CultureInfo.InvariantCulture));
                                     }
                                 }
                             }
@@ -176,7 +180,7 @@ namespace DbfTools
                             number = Encoding.ASCII.GetString(recReader.ReadBytes(field.fieldLen));
                             if (IsNumber(number))
                             {
-                                row[fieldIndex] = double.Parse(number);
+                                row[fieldIndex] = double.Parse(number, CultureInfo.InvariantCulture);
                             }
                             else
                             {
