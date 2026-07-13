@@ -31,6 +31,13 @@ namespace DbfToolsTests
             public string After { get; set; } = string.Empty;
         }
 
+        /// <summary>File-local fixture POCO for the descriptors-overrun-record-buffer case (CR-02).</summary>
+        internal class OverrunRecord
+        {
+            public string Code { get; set; } = string.Empty;
+            public bool Flag { get; set; }
+        }
+
         private static readonly List<string> _tempPaths = new();
 
         [ClassCleanup]
@@ -141,6 +148,81 @@ namespace DbfToolsTests
                 () => DbfReader.ReadDbf<FormatFixtureRecord>(path));
 
             Assert.AreEqual(DbfFormatReason.InvalidRecordLength, ex.Reason);
+        }
+
+        /// <summary>
+        /// CR-02: field descriptors that declare MORE bytes per record than the header's recordLen can
+        /// hold used to drive the fixed-size in-buffer reads (ReadByte for 'L', ReadInt32 for 'T') off
+        /// the end of the record buffer, throwing a raw EndOfStreamException.
+        ///
+        /// EndOfStreamException derives from IOException -- and DbfFormatException's own remarks cite,
+        /// as the design justification for NOT deriving from IOException, that "a caller's
+        /// catch (IOException) will not accidentally swallow a format defect." A format defect
+        /// surfacing as an IOException voided exactly that guarantee.
+        ///
+        /// OffsetSensitivityTests corrupts fieldLen DOWNWARD (6 -> 5), which shrinks the total and can
+        /// never trigger this. These tests corrupt it UPWARD, which is the uncovered direction.
+        /// </summary>
+        [TestMethod]
+        public void DescriptorsExceedingRecordLength_GenericReader_ThrowsDbfFormatException_NotEndOfStream()
+        {
+            string path = Track(DbfFileBuilder.WriteToTempFile(BuildDescriptorOverrunBytes()));
+
+            DbfFormatException ex = Assert.ThrowsExactly<DbfFormatException>(
+                () => DbfReader.ReadDbf<OverrunRecord>(path));
+
+            Assert.AreEqual(DbfFormatReason.InvalidRecordLength, ex.Reason);
+        }
+
+        [TestMethod]
+        public void DescriptorsExceedingRecordLength_DataTableReader_ThrowsDbfFormatException_NotEndOfStream()
+        {
+            string path = Track(DbfFileBuilder.WriteToTempFile(BuildDescriptorOverrunBytes()));
+
+            DbfFormatException ex = Assert.ThrowsExactly<DbfFormatException>(
+                () => DbfReader.ReadDataTable(path));
+
+            Assert.AreEqual(DbfFormatReason.InvalidRecordLength, ex.Reason);
+        }
+
+        [TestMethod]
+        public void DescriptorsExceedingRecordLength_NeverSurfacesAsAnIOException()
+        {
+            // The contract DbfFormatException's <remarks> promises, asserted directly: a caller who
+            // catches IOException must NOT catch a format defect. EndOfStreamException IS an
+            // IOException, so this test fails if the overrun is ever reintroduced.
+            string path = Track(DbfFileBuilder.WriteToTempFile(BuildDescriptorOverrunBytes()));
+
+            try
+            {
+                DbfReader.ReadDbf<OverrunRecord>(path);
+                Assert.Fail("Expected a DbfFormatException for descriptors that overrun the record buffer.");
+            }
+            catch (IOException ex)
+            {
+                Assert.Fail($"A format defect surfaced as an IOException ({ex.GetType().Name}), " +
+                            "defeating DbfFormatException's stated design guarantee.");
+            }
+            catch (DbfFormatException)
+            {
+                // Correct: the defect is reported as a format defect, not an IO failure.
+            }
+        }
+
+        /// <summary>
+        /// A file whose CODE descriptor claims 200 bytes while the header still declares the true
+        /// 6-byte record length (1 delete flag + 4 for CODE + 1 for FLAG). CODE's fieldLen byte sits at
+        /// header (32) + 16 (fieldLen's offset within a 32-byte FieldDescriptor) = 48.
+        /// </summary>
+        private static byte[] BuildDescriptorOverrunBytes()
+        {
+            byte[] bytes = new DbfFileBuilder()
+                .WithField("CODE", 'C', 4)
+                .WithField("FLAG", 'L', 1)
+                .WithRecord(false, "ABCD", true)
+                .Build();
+
+            return DbfFileBuilder.FlipByte(bytes, HeaderSize + 16, 200);
         }
 
         [TestMethod]
