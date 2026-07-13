@@ -22,11 +22,11 @@ namespace DbfTools
             {
                 // Read the header into a buffer
                 br = new BinaryReader(File.OpenRead(dbfFile));
-                byte[] buffer = br.ReadBytes(Marshal.SizeOf(typeof(DBFHeader)));
+                byte[] buffer = br.ReadBytes(Marshal.SizeOf(typeof(DbfHeader)));
 
-                // Marshall the header into a DBFHeader structure
+                // Marshall the header into a DbfHeader structure
                 GCHandle handle = GCHandle.Alloc(buffer, GCHandleType.Pinned);
-                var header = (DBFHeader)Marshal.PtrToStructure(handle.AddrOfPinnedObject(), typeof(DBFHeader));
+                var header = (DbfHeader)Marshal.PtrToStructure(handle.AddrOfPinnedObject(), typeof(DbfHeader));
                 handle.Free();
 
                 // Read in all the field descriptors. Per the spec, 13 (0D) marks the end of the field descriptors
