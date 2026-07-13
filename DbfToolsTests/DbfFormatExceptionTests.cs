@@ -1,0 +1,189 @@
+using System.Data;
+using DbfTools;
+using DbfToolsTests.Fixtures;
+
+namespace DbfToolsTests
+{
+    /// <summary>
+    /// One test per <see cref="DbfFormatReason"/> member (six), asserting the SPECIFIC reason a
+    /// corrupted fixture provokes -- not merely that something threw. Also makes ROADMAP criterion #2
+    /// executable: the truncated case and the valid zero-record case are asserted distinctly, in this
+    /// same file, so the difference between "a defect was detected" and "there was nothing to read" is
+    /// visible in one place.
+    /// </summary>
+    [TestClass]
+    public class DbfFormatExceptionTests
+    {
+        private const int HeaderSize = 32;
+        private const int DescriptorSize = 32;
+
+        /// <summary>File-local fixture POCO for the generic-reader reason tests.</summary>
+        internal class FormatFixtureRecord
+        {
+            public string Code { get; set; } = string.Empty;
+        }
+
+        /// <summary>File-local fixture POCO declaring a property for the unsupported-type-byte column.</summary>
+        internal class UnsupportedTypeRecord
+        {
+            public string Before { get; set; } = string.Empty;
+            public string Weird { get; set; } = string.Empty;
+            public string After { get; set; } = string.Empty;
+        }
+
+        private static readonly List<string> _tempPaths = new();
+
+        [ClassCleanup]
+        public static void ClassCleanup()
+        {
+            foreach (string path in _tempPaths)
+            {
+                if (File.Exists(path))
+                {
+                    File.Delete(path);
+                }
+            }
+        }
+
+        private static string Track(string path)
+        {
+            _tempPaths.Add(path);
+            return path;
+        }
+
+        [TestMethod]
+        public void FileTooShortForHeader_GenericReader_ThrowsWithReason()
+        {
+            // A raw byte array shorter than the 32-byte header, written directly (not via the
+            // builder's Build(), which always emits a structurally complete file).
+            string path = Track(DbfFileBuilder.WriteToTempFile(new byte[10]));
+
+            DbfFormatException ex = Assert.ThrowsExactly<DbfFormatException>(
+                () => DbfReader.ReadDbf<FormatFixtureRecord>(path));
+
+            Assert.AreEqual(DbfFormatReason.FileTooShortForHeader, ex.Reason);
+        }
+
+        [TestMethod]
+        [Timeout(5000)]
+        public void MissingFieldDescriptorTerminator_GenericReader_ThrowsWithReason_WithinTimeout()
+        {
+            byte[] fullBytes = new DbfFileBuilder()
+                .WithField("CODE", 'C', 4)
+                .WithRecord(false, "ABCD")
+                .Build();
+
+            // Truncate to exactly the header + one field descriptor (32 + 32 = 64 bytes), dropping the
+            // 0x0D terminator and everything after it. This is the file that used to loop forever
+            // (D-06b / T-02-02) -- the [Timeout] attribute above fails the run rather than hanging it
+            // if that regression is ever reintroduced.
+            var truncated = new byte[HeaderSize + DescriptorSize];
+            Array.Copy(fullBytes, truncated, truncated.Length);
+            string path = Track(DbfFileBuilder.WriteToTempFile(truncated));
+
+            DbfFormatException ex = Assert.ThrowsExactly<DbfFormatException>(
+                () => DbfReader.ReadDbf<FormatFixtureRecord>(path));
+
+            Assert.AreEqual(DbfFormatReason.MissingFieldDescriptorTerminator, ex.Reason);
+        }
+
+        [TestMethod]
+        public void InvalidHeaderLength_GenericReader_ThrowsWithReason()
+        {
+            string path = Track(new DbfFileBuilder()
+                .WithField("CODE", 'C', 4)
+                .WithRecord(false, "ABCD")
+                .OverrideHeaderLen(10)
+                .BuildToTempFile());
+
+            DbfFormatException ex = Assert.ThrowsExactly<DbfFormatException>(
+                () => DbfReader.ReadDbf<FormatFixtureRecord>(path));
+
+            Assert.AreEqual(DbfFormatReason.InvalidHeaderLength, ex.Reason);
+        }
+
+        [TestMethod]
+        public void InvalidRecordLength_GenericReader_ThrowsWithReason()
+        {
+            string path = Track(new DbfFileBuilder()
+                .WithField("CODE", 'C', 4)
+                .WithRecord(false, "ABCD")
+                .OverrideRecordLen(0)
+                .BuildToTempFile());
+
+            DbfFormatException ex = Assert.ThrowsExactly<DbfFormatException>(
+                () => DbfReader.ReadDbf<FormatFixtureRecord>(path));
+
+            Assert.AreEqual(DbfFormatReason.InvalidRecordLength, ex.Reason);
+        }
+
+        [TestMethod]
+        public void TruncatedRecordData_GenericReader_ThrowsWithReason()
+        {
+            // Declare 5 records in the header but only write 1 -- the record loop's short read on the
+            // second iteration throws (D-06e).
+            string path = Track(new DbfFileBuilder()
+                .WithField("CODE", 'C', 4)
+                .WithRecord(false, "ABCD")
+                .OverrideNumRecords(5)
+                .BuildToTempFile());
+
+            DbfFormatException ex = Assert.ThrowsExactly<DbfFormatException>(
+                () => DbfReader.ReadDbf<FormatFixtureRecord>(path));
+
+            Assert.AreEqual(DbfFormatReason.TruncatedRecordData, ex.Reason);
+        }
+
+        [TestMethod]
+        public void UnsupportedFieldType_GenericReader_MappedPropertyWithUndecodableTypeByte_ThrowsWithReason()
+        {
+            byte[] bytes = new DbfFileBuilder()
+                .WithField("BEFORE", 'C', 4)
+                .WithField("WEIRD", 'C', 4)
+                .WithField("AFTER", 'C', 4)
+                .WithRecord(false, "PRE1", "WXYZ", "PST1")
+                .Build();
+
+            // Patch WEIRD's field descriptor type byte from 'C' to an unhandled value -- the same
+            // Pin 4 construction used in KnownDefectsTests.cs. Offset: header (32) + BEFORE's
+            // descriptor (32) + 11 (type byte offset within a 32-byte FieldDescriptor) = 75.
+            bytes = DbfFileBuilder.FlipByte(bytes, 75, (byte)'M');
+            string path = Track(DbfFileBuilder.WriteToTempFile(bytes));
+
+            DbfFormatException ex = Assert.ThrowsExactly<DbfFormatException>(
+                () => DbfReader.ReadDbf<UnsupportedTypeRecord>(path));
+
+            Assert.AreEqual(DbfFormatReason.UnsupportedFieldType, ex.Reason);
+        }
+
+        [TestMethod]
+        public void ZeroRecords_ValidFile_ReturnsEmptyResultWithoutThrowing_DistinctFromTruncatedCase()
+        {
+            // A structurally valid file declaring zero records must NOT throw -- distinct from the
+            // truncated case above, which declares MORE records than were written. Asserted for both
+            // the generic reader and the DataTable reader in this same file (ROADMAP criterion #2).
+            string path = Track(new DbfFileBuilder()
+                .WithField("CODE", 'C', 4)
+                .BuildToTempFile());
+
+            List<FormatFixtureRecord> records = DbfReader.ReadDbf<FormatFixtureRecord>(path);
+            Assert.AreEqual(0, records.Count);
+
+            DataTable table = DbfReader.ReadDataTable(path);
+            Assert.AreEqual(0, table.Rows.Count);
+        }
+
+        [TestMethod]
+        public void MissingFile_AllThreeReaders_ThrowFileNotFoundException()
+        {
+            // A missing file throws the NATIVE FileNotFoundException -- NOT DbfFormatException
+            // (D-02/D-03) -- because the parser never looked at a byte.
+            string missingPath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}-missing.dbf");
+            Assert.IsFalse(File.Exists(missingPath));
+
+            Assert.ThrowsExactly<FileNotFoundException>(() => DbfReader.ReadDbf<FormatFixtureRecord>(missingPath));
+            Assert.ThrowsExactly<FileNotFoundException>(() => DbfReader.ReadDataTable(missingPath));
+            Assert.ThrowsExactly<FileNotFoundException>(() => new DbfFieldReader().ReadDbf(missingPath));
+        }
+    }
+}

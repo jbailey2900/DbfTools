@@ -6,17 +6,24 @@ namespace DbfToolsTests
     /// <summary>
     /// ROADMAP success criterion #2 made executable: "Deliberately corrupting one byte of the record
     /// stride in a fixture causes a test to FAIL." This file proves the parser is NOT offset-blind by
-    /// flipping exactly one byte in a known-good, heterogeneous, non-sentinel fixture (D-04) and
-    /// asserting the parsed output diverges. It asserts DIVERGENCE ONLY -- it never pins the exact
-    /// garbage value a corrupted parse produces, because pinning that would couple the test to
-    /// incidental byte layout rather than to the property actually being guaranteed.
+    /// flipping exactly one byte in a known-good, heterogeneous, non-sentinel fixture (D-04).
     ///
     /// The fixture POCO here is file-local and intentionally distinct from FieldTypeTests.cs's POCO
     /// (same builder, different shape) to avoid a cross-file conflict within the same execution wave.
     ///
-    /// Known, accepted future churn: Phase 2 adds bounds checks and DbfFormatException, at which point
-    /// a corrupted fixture will THROW rather than return misaligned data, and these tests will be
-    /// rewritten to expect the throw. That is anticipated, scoped work, not test brittleness.
+    /// Plan 02-04 has now landed bounds checks and DbfFormatException. The two tests below are
+    /// deliberately NOT symmetric:
+    ///
+    /// - Test 1 (record-stride corruption) now THROWS DbfFormatException with
+    ///   Reason == TruncatedRecordData: incrementing the record stride makes every record read
+    ///   consume one extra byte, so the last record read runs off the end of the file and comes up
+    ///   short (D-06e).
+    ///
+    /// - Test 2 (field-length descriptor corruption) still asserts DIVERGENCE, unchanged, and does
+    ///   NOT expect a throw: the record buffer itself is still read at the correct (header-declared)
+    ///   length, so no read comes up short. The corruption manifests INSIDE the already-bounded record
+    ///   buffer, and per-field bounds-checking inside that buffer is explicitly out of scope (D-07).
+    ///   This is the correct, deliberate outcome -- not an oversight.
     /// </summary>
     [TestClass]
     public class OffsetSensitivityTests
@@ -59,7 +66,7 @@ namespace DbfToolsTests
         }
 
         [TestMethod]
-        public void FlippingRecordStrideByte_ShiftsSubsequentRecordsAndChangesParsedOutput()
+        public void FlippingRecordStrideByte_ThrowsTruncatedRecordDataException()
         {
             byte[] goodBytes = BuildKnownGoodBytes();
             string goodPath = DbfFileBuilder.WriteToTempFile(goodBytes);
@@ -71,26 +78,18 @@ namespace DbfToolsTests
                 Assert.AreEqual(3, goodRecords.Count, "Sanity check: the uncorrupted fixture must parse cleanly before we corrupt it.");
 
                 // Increment recordLen by one. Every ReadBytes(header.recordLen) call in the record
-                // loop now consumes one extra byte per iteration, progressively shifting every record
-                // after the first off its true byte boundary -- ROADMAP SC-2's "record stride" case.
+                // loop now consumes one extra byte per iteration, so the LAST record read runs off
+                // the end of the file and comes up short -- which now throws DbfFormatException with
+                // Reason == TruncatedRecordData (D-06e).
                 byte originalRecordLenLowByte = goodBytes[HeaderRecordLenLowByteOffset];
                 byte[] corruptedBytes = DbfFileBuilder.FlipByte(
                     goodBytes, HeaderRecordLenLowByteOffset, (byte)(originalRecordLenLowByte + 1));
                 corruptedPath = DbfFileBuilder.WriteToTempFile(corruptedBytes);
 
-                List<OffsetFixtureRecord> corruptedRecords = DbfReader.ReadDbf<OffsetFixtureRecord>(corruptedPath);
+                DbfFormatException ex = Assert.ThrowsExactly<DbfFormatException>(
+                    () => DbfReader.ReadDbf<OffsetFixtureRecord>(corruptedPath));
 
-                Assert.IsTrue(
-                    corruptedRecords.Count >= 2,
-                    "Expected at least 2 records to remain parseable after the stride corruption so record[1] can be compared.");
-
-                // Record[0] is unaffected (it starts right after the header regardless of recordLen),
-                // but record[1]'s read cursor has already drifted by one byte -- its NAME field must
-                // no longer match the known-good value.
-                Assert.AreNotEqual(
-                    goodRecords[1].Name,
-                    corruptedRecords[1].Name,
-                    "Corrupting the record stride byte did not change parsed output -- the harness cannot detect record misalignment.");
+                Assert.AreEqual(DbfFormatReason.TruncatedRecordData, ex.Reason);
             }
             finally
             {
@@ -119,6 +118,13 @@ namespace DbfToolsTests
                 // but within that buffer, the reader now consumes only 5 bytes for CODE instead of 6,
                 // so the ADJACENT field (NAME) is read starting one byte early: the record's CONTENT
                 // offset case (ROADMAP SC-2), distinct from the record-stride case above.
+                //
+                // This test DELIBERATELY still asserts divergence rather than a throw (D-07): the
+                // record buffer itself is bounds-checked and read at its correct, header-declared
+                // length, so no read comes up short. The corruption manifests entirely INSIDE that
+                // already-bounded buffer, and per-field bounds-checking within a record buffer is
+                // explicitly out of this phase's scope. Leaving this test as-is is the correct
+                // outcome, not an oversight -- do not "finish the job" by adding a throw here.
                 byte originalCodeFieldLen = goodBytes[CodeFieldLenByteOffset];
                 Assert.AreEqual((byte)6, originalCodeFieldLen, "Fixture assumption changed -- update CodeFieldLenByteOffset/expected length together.");
 
