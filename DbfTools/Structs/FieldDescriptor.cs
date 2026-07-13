@@ -5,7 +5,7 @@ namespace DbfTools.Structs
     // This is the field descriptor structure. There will be one of these for each column in the table.
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Ansi, Pack = 1)]
-    public struct FieldDescriptor
+    internal struct FieldDescriptor
     {
         [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 11)]
         public string fieldName;

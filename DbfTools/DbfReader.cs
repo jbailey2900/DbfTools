@@ -6,8 +6,40 @@ using DbfTools.Structs;
 
 namespace DbfTools
 {
+    /// <summary>
+    /// Reads legacy dBASE/DBF files into strongly-typed objects or an ADO.NET <see cref="System.Data.DataTable"/>.
+    /// This is the library's public entry point; the underlying header/field-descriptor structs and
+    /// the schema/statistics reader are internal implementation detail.
+    /// </summary>
     public partial class DbfReader
     {
+        /// <summary>
+        /// Reads a DBF file and maps each non-deleted record to a new instance of <typeparamref name="T"/>,
+        /// matching DBF field names to public instance properties by name (case-insensitive).
+        /// </summary>
+        /// <typeparam name="T">
+        /// The type to map each record to. Must have a public parameterless constructor. A DBF column
+        /// with no matching property on <typeparamref name="T"/> is silently skipped (its bytes are
+        /// still read, to keep the record cursor aligned for the fields that follow); a column that
+        /// DOES match a declared property but whose field type byte the reader cannot decode throws.
+        /// </typeparam>
+        /// <param name="dbfFile">The path to the DBF file to read.</param>
+        /// <returns>
+        /// A list of <typeparamref name="T"/> instances, one per non-deleted record. A structurally
+        /// valid file containing zero records returns an EMPTY list -- this is not an error and does
+        /// not throw.
+        /// </returns>
+        /// <exception cref="FileNotFoundException">
+        /// The file at <paramref name="dbfFile"/> does not exist. This is a native, unwrapped exception
+        /// -- the parser never read a byte, so wrapping it in <see cref="DbfFormatException"/> would
+        /// misrepresent what failed.
+        /// </exception>
+        /// <exception cref="DbfFormatException">
+        /// The file was opened but its bytes do not parse as a structurally valid DBF file (for example,
+        /// a truncated header, a missing field descriptor terminator, or a declared property whose
+        /// column has an undecodable field type byte). <see cref="DbfFormatException.Reason"/> identifies
+        /// which specific defect was detected.
+        /// </exception>
         public static List<T> ReadDbf<T>(string dbfFile) where T : new()
         {
             var records = new List<T>();

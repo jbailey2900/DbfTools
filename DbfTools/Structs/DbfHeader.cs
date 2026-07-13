@@ -5,7 +5,7 @@ namespace DbfTools.Structs
     // This is the file header for a DBF. We do this special layout with everything
     // packed so we can read straight from disk into the structure to populate it
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Ansi, Pack = 1)]
-    public struct DbfHeader
+    internal struct DbfHeader
     {
         public byte version;
         public byte updateYear;
