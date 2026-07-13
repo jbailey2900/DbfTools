@@ -429,6 +429,68 @@ namespace DbfToolsTests
             Assert.AreEqual(DBNull.Value, table.Rows[0]["HUGE"]);
         }
 
+        /// <summary>
+        /// WR-03: Offset is documented as "the byte offset within the FILE at which the defect was
+        /// detected". Two throw sites violated that outright:
+        ///
+        ///   - DbfReader's default: arm passed recReader.BaseStream.Position -- a position inside the
+        ///     record's own small MemoryStream. It reported offsets like 4, i.e. inside the HEADER.
+        ///   - DtDbfReader passed field.address -- the descriptor's on-disk "field address" byte, which
+        ///     essentially every DBF writer (including this repo's own DbfFileBuilder) hardcodes to 0.
+        ///     Offset was therefore ALWAYS 0.
+        ///
+        /// An offset that reports a plausible-but-wrong number is worse than one that reports nothing:
+        /// it sends someone hex-editing the wrong part of the file.
+        /// </summary>
+        [TestMethod]
+        public void UnsupportedFieldType_GenericReader_OffsetPointsIntoTheRecordData_NotIntoTheHeader()
+        {
+            byte[] bytes = new DbfFileBuilder()
+                .WithField("BEFORE", 'C', 4)
+                .WithField("WEIRD", 'C', 4)
+                .WithField("AFTER", 'C', 4)
+                .WithRecord(false, "PRE1", "WXYZ", "PST1")
+                .Build();
+
+            bytes = DbfFileBuilder.FlipByte(bytes, 75, (byte)'M');
+            string path = Track(DbfFileBuilder.WriteToTempFile(bytes));
+
+            DbfFormatException ex = Assert.ThrowsExactly<DbfFormatException>(
+                () => DbfReader.ReadDbf<UnsupportedTypeRecord>(path));
+
+            // headerLen = 32 + (3 * 32) + 1 = 129, so record 0 starts at byte 129. The defect is
+            // detected while reading WEIRD, i.e. after the delete flag (1) and BEFORE (4): offset 134.
+            const int HeaderLen = HeaderSize + (3 * DescriptorSize) + 1;
+            Assert.AreEqual(HeaderLen + 1 + 4, ex.Offset);
+
+            // The load-bearing property, stated independently of the arithmetic above: the offset must
+            // land in the RECORD DATA, not in the header, and must be inside the file.
+            Assert.IsTrue(ex.Offset >= HeaderLen,
+                $"Offset {ex.Offset} points into the header. It is documented as a FILE offset.");
+            Assert.IsTrue(ex.Offset < bytes.Length,
+                $"Offset {ex.Offset} points past the end of the {bytes.Length}-byte file.");
+        }
+
+        [TestMethod]
+        public void DuplicateFieldName_DataTableReader_OffsetPointsAtTheOffendingDescriptor_NotZero()
+        {
+            string path = Track(new DbfFileBuilder()
+                .WithField("CODE", 'C', 4)
+                .WithField("CODE", 'C', 4)
+                .WithRecord(false, "ABCD", "WXYZ")
+                .BuildToTempFile());
+
+            DbfFormatException ex = Assert.ThrowsExactly<DbfFormatException>(
+                () => DbfReader.ReadDataTable(path));
+
+            // The SECOND descriptor is the offender: header (32) + one descriptor (32) = byte 64.
+            Assert.AreEqual(HeaderSize + DescriptorSize, ex.Offset);
+
+            // Before the fix this was field.address, which DbfFileBuilder (like essentially every real
+            // DBF writer) hardcodes to 0 -- so the offset was always a meaningless 0.
+            Assert.AreNotEqual(0, ex.Offset, "Offset is 0 -- it is still reporting field.address, not a file offset.");
+        }
+
         [TestMethod]
         public void DbfFormatException_CannotBeConstructedWithoutAnExplicitReason()
         {
