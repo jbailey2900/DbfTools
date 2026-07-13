@@ -103,18 +103,33 @@ namespace DbfTools
                             var number = Encoding.ASCII.GetString(recReader.ReadBytes(field.fieldLen));
                             if (IsNumber(number))
                             {
-                                // Determine the type and parse accordingly
+                                // Parse as decimal FIRST regardless of the property type, then narrow
+                                // (WR-02 -- the same fix D-11 applied to the DataTable path, which was
+                                // never mirrored here). The gate above (IsNumber, backed by
+                                // decimal.TryParse) accepts a decimal point, so "45.6" passes it; the
+                                // old int.Parse/long.Parse then threw a raw, unwrapped FormatException
+                                // on any 'N' column with a scale byte that a caller mapped to int or
+                                // long -- a completely reasonable mapping when the model only cares
+                                // about whole units. The parse must accept the same value set as its
+                                // own gate.
+                                decimal parsed = decimal.Parse(number, CultureInfo.InvariantCulture);
+
                                 if (propertyType == typeof(decimal))
                                 {
-                                    property.SetValue(record, decimal.Parse(number, CultureInfo.InvariantCulture));
+                                    property.SetValue(record, parsed);
                                 }
                                 else if (propertyType == typeof(int))
                                 {
-                                    property.SetValue(record, int.Parse(number, CultureInfo.InvariantCulture));
+                                    // A genuinely too-wide value still throws OverflowException here --
+                                    // that is the resolved, tested, INTENDED behavior (the defect is in
+                                    // the caller's model class, not the file's bytes). The point of this
+                                    // fix is that a merely FRACTIONAL value truncates instead of
+                                    // crashing.
+                                    property.SetValue(record, (int)parsed);
                                 }
                                 else if (propertyType == typeof(long))
                                 {
-                                    property.SetValue(record, long.Parse(number, CultureInfo.InvariantCulture));
+                                    property.SetValue(record, (long)parsed);
                                 }
                                 else
                                 {
