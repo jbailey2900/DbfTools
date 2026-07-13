@@ -21,8 +21,11 @@ namespace DbfToolsTests
     /// Expected min/max values below are HAND-COMPUTED from the fixture's literal values, not
     /// re-derived via LINQ over the same data -- re-deriving them the same way would prove nothing.
     ///
-    /// `DbfFieldReader` is an INSTANCE class (unlike the static `DbfReader`) whose MinValues/MaxValues
-    /// accumulate across calls -- a fresh instance is created per test method.
+    /// `DbfFieldReader` is an INSTANCE class (unlike the static `DbfReader`). Its MinValues/MaxValues
+    /// USED TO accumulate across calls on the same instance -- a hazard this file merely DOCUMENTED
+    /// rather than fixed. WR-07 has now removed it: ReadDbf() clears both dictionaries on entry, so a
+    /// second call describes only the second file. StatisticsDoNotAccumulateAcrossCalls (below) is the
+    /// executable guard. A fresh instance is still created per test method.
     /// </summary>
     [TestClass]
     public class DbfFieldReaderTests
@@ -70,6 +73,48 @@ namespace DbfToolsTests
             AssertFieldDescriptor(fields[2], "AMOUNT", 'N', 9, 2);
             AssertFieldDescriptor(fields[3], "CODE", 'C', 5, 0);
             AssertFieldDescriptor(fields[4], "ADATE", 'D', 8, 0);
+        }
+
+        [TestMethod]
+        public void StatisticsDoNotAccumulateAcrossCalls_SecondFileDescribesOnlyItself()
+        {
+            // WR-07: neither dictionary was cleared on entry, so calling ReadDbf() twice on the same
+            // instance -- for two DIFFERENT files -- silently MERGED their statistics under whatever
+            // field names collided. The caller then got a min/max describing NEITHER file.
+            //
+            // The second fixture reuses the column name QTY1 (the collision that makes the merge
+            // visible) with a value range strictly INSIDE the first file's: if the old accumulating
+            // behavior returns, min stays -120 and max stays 500 instead of tracking file 2's 10..20.
+            string secondPath = new DbfFileBuilder()
+                .WithField("QTY1", 'N', 6, 0)
+                .WithRecord(false, 10)
+                .WithRecord(false, 20)
+                .BuildToTempFile();
+
+            try
+            {
+                var reader = new DbfFieldReader();
+
+                reader.ReadDbf(_dbfPath!);
+                Assert.AreEqual(500L, reader.MaxValues["QTY1"], "Sanity check: file 1's statistics.");
+                Assert.AreEqual(-120L, reader.MinValues["QTY1"]);
+
+                reader.ReadDbf(secondPath);
+
+                Assert.AreEqual(20L, reader.MaxValues["QTY1"],
+                    "MaxValues still carries file 1's 500 -- the statistics accumulated across calls.");
+                Assert.AreEqual(10L, reader.MinValues["QTY1"],
+                    "MinValues still carries file 1's -120 -- the statistics accumulated across calls.");
+
+                // File 1's other tracked column must be GONE entirely: it is not in file 2.
+                Assert.IsFalse(reader.MaxValues.ContainsKey("QTY2"),
+                    "QTY2 belongs to file 1 only; it must not survive into file 2's statistics.");
+                Assert.IsFalse(reader.MinValues.ContainsKey("QTY2"));
+            }
+            finally
+            {
+                File.Delete(secondPath);
+            }
         }
 
         private static void AssertFieldDescriptor(FieldDescriptor descriptor, string expectedName, char expectedType, byte expectedLen, byte expectedCount)
