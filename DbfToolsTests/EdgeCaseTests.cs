@@ -131,7 +131,7 @@ namespace DbfToolsTests
         [TestMethod]
         public void EmptyTable_ReadDbfDataTable_HasZeroRowsButPreservesColumnsAndTypes()
         {
-            DataTable table = DbfReader.ReadDbf(_emptyTablePath!);
+            DataTable table = DbfReader.ReadDataTable(_emptyTablePath!);
 
             Assert.AreEqual(0, table.Rows.Count);
             Assert.AreEqual(4, table.Columns.Count);
@@ -172,7 +172,7 @@ namespace DbfToolsTests
         [TestMethod]
         public void PaddedStringFields_ReadDbfDataTable_KeepsSpacesUntrimmed()
         {
-            DataTable table = DbfReader.ReadDbf(_stringFieldPath!);
+            DataTable table = DbfReader.ReadDataTable(_stringFieldPath!);
 
             Assert.AreEqual(1, table.Rows.Count);
 
@@ -198,7 +198,7 @@ namespace DbfToolsTests
         [TestMethod]
         public void InvalidDate_ReadDbfDataTable_CellStaysDBNull()
         {
-            DataTable table = DbfReader.ReadDbf(_invalidDatePath!);
+            DataTable table = DbfReader.ReadDataTable(_invalidDatePath!);
 
             Assert.AreEqual(1, table.Rows.Count);
 
@@ -216,7 +216,7 @@ namespace DbfToolsTests
             List<EmptyTableRecord> generic = DbfReader.ReadDbf<EmptyTableRecord>(missingPath);
             Assert.AreEqual(0, generic.Count);
 
-            DataTable table = DbfReader.ReadDbf(missingPath);
+            DataTable table = DbfReader.ReadDataTable(missingPath);
             Assert.AreEqual(0, table.Rows.Count);
             Assert.AreEqual(0, table.Columns.Count);
 

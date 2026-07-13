@@ -17,7 +17,7 @@ static int Run(Options opts)
 
     try
     {
-        DataTable table = DbfTools.DbfReader.ReadDbf(opts.Input);
+        DataTable table = DbfTools.DbfReader.ReadDataTable(opts.Input);
         WriteCsv(table, opts.Output);
         Console.WriteLine($"Wrote {table.Rows.Count} rows to {opts.Output}");
         return 0;
