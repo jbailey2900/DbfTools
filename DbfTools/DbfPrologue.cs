@@ -1,0 +1,139 @@
+using DbfTools.Structs;
+using System.Runtime.InteropServices;
+
+namespace DbfTools
+{
+    /// <summary>
+    /// The parsed, validated result of a DBF file's prologue: its 32-byte header and its field
+    /// descriptor block. Produced by <see cref="DbfPrologueReader.Read"/>.
+    /// </summary>
+    internal readonly struct DbfPrologue
+    {
+        internal DbfPrologue(DbfHeader header, List<FieldDescriptor> fields)
+        {
+            Header = header;
+            Fields = fields;
+        }
+
+        /// <summary>The marshalled 32-byte file header.</summary>
+        public DbfHeader Header { get; }
+
+        /// <summary>One descriptor per column, in on-disk order.</summary>
+        public List<FieldDescriptor> Fields { get; }
+    }
+
+    /// <summary>
+    /// The single implementation of the DBF header + field-descriptor read and its structural
+    /// validation, shared by ALL THREE readers (<see cref="DbfReader.ReadDbf{T}"/>,
+    /// <see cref="DbfReader.ReadDataTable"/>, and <see cref="DbfFieldReader.ReadDbf"/>).
+    /// </summary>
+    /// <remarks>
+    /// This prologue was previously triplicated verbatim -- comments and all -- across the three
+    /// readers, which is the exact mechanism that let the readers drift apart from one another
+    /// (a defect fixed in one copy stayed live in the other two). It lives here exactly once so a
+    /// validation rule cannot be added to one reader and forgotten in the others. Do not inline it
+    /// back into a caller.
+    /// </remarks>
+    internal static class DbfPrologueReader
+    {
+        /// <summary>
+        /// Reads and validates the header and field descriptors, leaving <paramref name="br"/>'s
+        /// underlying stream positioned at the first record (i.e. seeked to
+        /// <c>header.headerLen</c>).
+        /// </summary>
+        /// <param name="br">A reader over the DBF file, positioned at byte 0.</param>
+        /// <returns>The validated header and field descriptors.</returns>
+        /// <exception cref="DbfFormatException">
+        /// The bytes do not parse as a structurally valid DBF prologue.
+        /// <see cref="DbfFormatException.Reason"/> identifies the specific defect.
+        /// </exception>
+        internal static DbfPrologue Read(BinaryReader br)
+        {
+            // Read the header into a buffer, and bounds-check its length BEFORE pinning/marshalling --
+            // a short file returns fewer bytes than requested with no error, and marshalling would
+            // then read past the end of the buffer (D-06a).
+            int headerSize = Marshal.SizeOf<DbfHeader>();
+            byte[] buffer = br.ReadBytes(headerSize);
+            if (buffer.Length < headerSize)
+            {
+                throw new DbfFormatException(DbfFormatReason.FileTooShortForHeader, 0,
+                    $"Expected {headerSize} bytes for the DBF header but only {buffer.Length} were available.");
+            }
+
+            // Marshal the header into a DbfHeader structure, using the generic overload (D-18) and
+            // guaranteeing the pin handle is released even if the marshal throws (Pitfall 6).
+            DbfHeader header;
+            GCHandle handle = GCHandle.Alloc(buffer, GCHandleType.Pinned);
+            try
+            {
+                header = Marshal.PtrToStructure<DbfHeader>(handle.AddrOfPinnedObject());
+            }
+            finally
+            {
+                handle.Free();
+            }
+
+            // Both fields are signed 16-bit, so negative values are representable and would otherwise
+            // reach the seek offset / allocation size unchecked (D-06c). Validate BEFORE the descriptor
+            // loop and BEFORE the seek past the header.
+            if (header.recordLen <= 0)
+            {
+                throw new DbfFormatException(DbfFormatReason.InvalidRecordLength, 0,
+                    $"Header declares a record length of {header.recordLen}, which must be greater than zero.");
+            }
+
+            if (header.headerLen < 32)
+            {
+                throw new DbfFormatException(DbfFormatReason.InvalidHeaderLength, 0,
+                    $"Header declares a header length of {header.headerLen}, which must be at least 32 bytes.");
+            }
+
+            // Read in all the field descriptors. Per the spec, 13 (0x0D) marks the end of the field
+            // descriptors. Scan raw bytes on the underlying stream (not a decoded character peek) so
+            // an end-of-stream condition is detected explicitly rather than looping forever (D-06b).
+            int descriptorSize = Marshal.SizeOf<FieldDescriptor>();
+            var fields = new List<FieldDescriptor>();
+            long descriptorBlockStart = br.BaseStream.Position;
+
+            while (true)
+            {
+                long descriptorOffset = br.BaseStream.Position;
+
+                int nextByte = br.BaseStream.ReadByte();
+                if (nextByte == -1)
+                {
+                    throw new DbfFormatException(DbfFormatReason.MissingFieldDescriptorTerminator, descriptorBlockStart,
+                        "Reached end of file while scanning for the 0x0D field descriptor terminator.");
+                }
+
+                if (nextByte == 0x0D)
+                {
+                    break;
+                }
+
+                br.BaseStream.Seek(-1, SeekOrigin.Current);
+                buffer = br.ReadBytes(descriptorSize);
+                if (buffer.Length < descriptorSize)
+                {
+                    throw new DbfFormatException(DbfFormatReason.TruncatedRecordData, descriptorOffset,
+                        $"Expected {descriptorSize} bytes for a field descriptor but only {buffer.Length} were available.");
+                }
+
+                handle = GCHandle.Alloc(buffer, GCHandleType.Pinned);
+                try
+                {
+                    fields.Add(Marshal.PtrToStructure<FieldDescriptor>(handle.AddrOfPinnedObject()));
+                }
+                finally
+                {
+                    handle.Free();
+                }
+            }
+
+            // Skip past the end of the header.
+            br.BaseStream.Seek(header.headerLen, SeekOrigin.Begin);
+
+            return new DbfPrologue(header, fields);
+        }
+    }
+}
