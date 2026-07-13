@@ -6,7 +6,7 @@ current_phase: 2
 current_phase_name: API Hardening
 status: planning
 stopped_at: Completed 01-08-PLAN.md
-last_updated: "2026-07-13T18:55:13.892Z"
+last_updated: "2026-07-13T19:13:57.025Z"
 progress:
   total_phases: 7
   completed_phases: 1
@@ -31,7 +31,7 @@ progress:
 AND runnable from a .NET Framework 4.8 consumer. The Crossbow cutover is a separate effort in a
 different repo.
 
-**Current focus:** Phase 01 — characterization-test-harness
+**Current focus:** Phase 02 — API Hardening
 
 ---
 
@@ -41,7 +41,7 @@ different repo.
 **Plan:** Not started
 **Status:** Ready to plan
 
-**Progress:** [██████████] 100%
+**Progress:** [██░░░░░░░░] 1/7 phases (14%) — Phase 1 complete, 8/8 plans
 
 ---
 
@@ -49,9 +49,9 @@ different repo.
 
 | Metric | Value |
 |--------|-------|
-| Phases complete | 0 / 7 |
-| Plans complete | 0 |
-| v1 requirements | 0 / 55 satisfied |
+| Phases complete | 1 / 7 |
+| Plans complete | 8 |
+| v1 requirements | 11 / 34 satisfied (all TEST-01…TEST-11) |
 
 ---
 | Phase 01 P01 | 8min | - tasks | - files |
@@ -134,17 +134,30 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 
 - None.
 
+### Carry-Forward from Phase 1
+
+- ⚠️ **[Phase 7 / DOCS-02]** Defect B's fix is a **consumer-visible behavior change**. Crossbow
+  silently read misaligned garbage for any Aloha column its model does not declare; it now reads
+  every declared column correctly. This MUST appear in the migration notes.
+- ⚠️ **[Phase 2 / API-03, API-04]** Five known defects are pinned as *passing* tests in
+  `KnownDefectsTests`: swallowed `OverflowException` (truncates the returned list), swallowed
+  `ArgumentOutOfRangeException` on invalid dates, `DtDbfReader`'s non-exhaustive `'N'` inference
+  (throws `ArgumentException`, kills the whole read), the unsupported-type-byte zero-byte read,
+  and the `C`-field Trim divergence between the two reader paths. A green suite therefore includes
+  tests asserting on *buggy* behavior by design — check the category before trusting it.
+- ✓ **Resolved in Phase 1:** the reflection-by-name silent-desync risk now has a regression net.
+  It is what caught Defects A and B.
+
 ---
 
 ## Session Continuity
 
-**Stopped at:** Completed 01-08-PLAN.md
+**Stopped at:** Phase 1 complete (8/8 plans, UAT 30/30, security threats_open: 0) — ready to plan Phase 2
 **Resume file:** None
 
-**Last session:** 2026-07-13T18:48:38.529Z
-research (SUMMARY/ARCHITECTURE/PITFALLS), ROADMAP.md (7 phases), STATE.md.
+**Last session:** 2026-07-13
 
-**Next action:** `/gsd-plan-phase 1`
+**Next action:** `/gsd-discuss-phase 2`
 
 ---
-*State initialized: 2026-07-13*
+*State initialized: 2026-07-13 · Phase 1 completed 2026-07-13*

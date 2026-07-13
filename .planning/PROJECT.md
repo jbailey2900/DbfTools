@@ -93,6 +93,11 @@ model has a field typed `public object ASD` — a column nobody classified.
 - ✓ Consumable from .NET Framework 4.8 (via the DbfToolsNet copy) — existing
 - ✓ DbfToCsv converts a DBF file to CSV — existing
 - ✓ Dbf2ClassGenerator generates a C# class from a DBF schema (single + batch) — existing
+- ✓ Prove parser correctness with synthetic byte-level fixtures covering every DBF field type — Phase 1
+- ✓ Add optional local integration tests against real Aloha tables that skip when absent — Phase 1
+- ✓ Fix the hardcoded `d:\sample.dbf` test path to use the committed fixture — Phase 1
+- ✓ Fix Defect A: `'T'` (timestamp) fields consumed zero bytes, misaligning every subsequent field — Phase 1
+- ✓ Fix Defect B: an unmapped column's `continue` skipped its bytes, desyncing the record cursor — Phase 1
 
 ### Active
 
@@ -101,12 +106,18 @@ model has a field typed `public object ASD` — a column nobody classified.
 - [ ] Consolidate to a single `netstandard2.0` library; delete `DbfToolsNet`
 - [ ] Remove .NET Reactor obfuscation entirely (delete both `.nrproj` files)
 - [ ] Remove `CommandLineParser` dependency and `Options.cs` from the library
-- [ ] Prove parser correctness with synthetic byte-level fixtures covering every DBF field type
-- [ ] Add optional local integration tests against real Aloha tables that skip when absent
-- [ ] Fix the hardcoded `d:\sample.dbf` test path to use the committed fixture
 - [ ] Replace `ArrayList` with `List<FieldDescriptor>` in `DbfFieldReader`
 - [ ] Stop swallowing exceptions in `ReadDbf<T>()`; let errors propagate
 - [ ] Bounds-check binary reads so a bad offset throws rather than reading adjacent memory
+- [ ] **(emerged, Phase 1)** Fix `DtDbfReader`'s non-exhaustive `'N'` type inference — a `count == 0`
+      field whose first record contains a `.` re-adds an owned `DataColumn` and throws
+      `ArgumentException`, killing the read for the whole file. Pinned green in `KnownDefectsTests`.
+- [ ] **(emerged, Phase 1)** Fix the unsupported-type-byte residue — a MAPPED property whose column
+      carries a type byte the switch has no case for (e.g. `'M'` Memo) still reads zero bytes and
+      misaligns every following field. Defect B's fix covers unmapped columns only. Needs a
+      read-and-discard `default` arm (Phase 2 / API-04). Pinned green in `KnownDefectsTests`.
+- [ ] **(emerged, Phase 1)** Document the Defect B consumer-visible behavior change in the Phase 7
+      migration notes (DOCS-02) — Crossbow's results WILL change for tables with undeclared columns.
 - [ ] Publish to GitHub Packages as a versioned NuGet package via CI on git tag
 - [ ] Solve private-repo package restore auth (`read:packages` PAT + `nuget.config`)
 - [ ] Modernize `DbfToCsv` and `Dbf2ClassGenerator` onto consistent TFMs against the consolidated library
@@ -161,15 +172,17 @@ model has a field typed `public object ASD` — a column nobody classified.
 | Drop .NET Reactor obfuscation | It is the root cause of the unreproducible build, buys nothing for a self-consumed private package, and endangers reflection-by-name property mapping. | — Pending |
 | Breaking changes permitted; ship v1.0.0 | Author controls both repos, so consumer moves in lockstep. Enables fixing `ArrayList`, exception swallowing, and missing bounds checks properly rather than bolting on parallel APIs. | — Pending |
 | Threat model = trusted input, bounds-checked | Files come from POS systems the author controls, not attackers. Bounds-check reads; skip fuzzing and resource-limit guards. Narrows the original "hostile input" brief. | — Pending |
-| Synthetic byte-level fixtures are the correctness oracle | Real Aloha tables can't be committed (PII), but CI must cover every field type. Synthetic fixtures are the only way to do both — and they're better anyway, since we control the expected values exactly. | — Pending |
-| Real Aloha tables = optional, local, skip-when-absent | Keeps genuine POS data out of git permanently while preserving a real-data smoke test. | — Pending |
+| Synthetic byte-level fixtures are the correctness oracle | Real Aloha tables can't be committed (PII), but CI must cover every field type. Synthetic fixtures are the only way to do both — and they're better anyway, since we control the expected values exactly. | ✓ **Validated — Phase 1.** `DbfFileBuilder` emits DBF bytes with zero dependency on the parser (no bootstrap circularity), proven byte-identical to an independent hand-authored oracle. It then caught two real defects. |
+| Real Aloha tables = optional, local, skip-when-absent | Keeps genuine POS data out of git permanently while preserving a real-data smoke test. | ✓ **Validated — Phase 1.** Path lives only in `DBFTOOLS_ALOHA_PATH`; excluded from CI at *discovery* time by category filter, not at runtime. `.gitignore` refuses all DBF-family extensions with one negation for the synthetic fixture. |
 | Console tools stay and get modernized | `DbfToCsv` and `Dbf2ClassGenerator` remain useful; they move onto consistent TFMs against the consolidated library. | — Pending |
 | SemVer, tag-triggered releases | Push `v1.0.0` → CI builds, tests, packs, publishes. Explicit and controlled. | — Pending |
 | Package is MIT licensed | Zero-friction standard expression. The repo stays private regardless; the license only matters if the code is ever shared. | — Pending |
 | Milestone ends at a published, proven package — NOT at the Crossbow cutover | Crossbow is a different repo. Scoping this roadmap to what it actually controls keeps it honest. Definition of done: v1.0.0 restored and executed from a net48 consumer. | — Pending |
 | "Compiling is not proof" — a net48 test project must EXECUTE against the library | netstandard2.0 builds clean against net48 but can still fail at runtime (facade assemblies, binding redirects). `DbfToolsNet` is the fallback and must not be deleted until the net48 smoke test is green. | — Pending |
-| Characterization tests come FIRST, before any breaking change | The parser is byte-level with zero meaningful coverage. Refactoring it without a regression oracle is changing a binary parser blind. | — Pending |
-| Real Aloha tables available locally for optional integration tests | Skip-when-absent tests give a genuine real-data smoke test; excluded from CI by category filter (MSTest's `Assert.Inconclusive` currently fails builds rather than skipping). | — Pending |
+| Characterization tests come FIRST, before any breaking change | The parser is byte-level with zero meaningful coverage. Refactoring it without a regression oracle is changing a binary parser blind. | ✓ **Validated — Phase 1, and it paid for itself immediately.** The regression net was built first (plans 02–07), and only then were Defects A and B fixed (plan 08). The net is what proved the fix consumed exactly the right byte count and reached no further than intended. |
+| Real Aloha tables available locally for optional integration tests | Skip-when-absent tests give a genuine real-data smoke test; excluded from CI by category filter (MSTest's `Assert.Inconclusive` currently fails builds rather than skipping). | ✓ **Validated — Phase 1.** See above. |
+| Pin known defects as PASSING tests rather than fixing or ignoring them | A test asserting today's buggy behavior turns Phase 2's fix into a visible, deliberate test edit instead of a silent behavior drift. Five defects are pinned green in `KnownDefectsTests`. | ✓ **Validated — Phase 1.** Caveat to carry: "34 tests pass" now includes tests that assert on *buggy* behavior on purpose. Read the category before trusting a green run. |
+| Fix Defects A and B in Phase 1 despite it being a "test-only" phase | Both were discovered *by* the new fixtures and are pure correctness bugs, not behavior changes to be negotiated. Fixing them under a full regression net is safer than carrying them into a phase that is also restructuring the API. | ✓ **Shipped — Phase 1.** Defect B is a **consumer-visible behavior change**: Crossbow silently read misaligned garbage for undeclared columns and now reads correctly. Must reach Phase 7's migration notes (DOCS-02). |
 
 ## Evolution
 
@@ -189,4 +202,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-07-13 after initialization*
+*Last updated: 2026-07-13 after Phase 1 (characterization-test-harness)*
