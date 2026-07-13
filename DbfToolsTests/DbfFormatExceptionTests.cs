@@ -226,6 +226,56 @@ namespace DbfToolsTests
         }
 
         [TestMethod]
+        public void HeaderLenSmallerThanItsOwnDescriptorBlock_ThrowsInsteadOfSilentlyReadingGarbage()
+        {
+            // WR-05: headerLen 32 passes the ">= 32" minimum check, but the file's own descriptor block
+            // does not end until byte 65. Seeking to 32 lands the record reads in the MIDDLE OF THE
+            // HEADER, so every record parses to garbage -- with no exception at all. This is the last
+            // silent-misparse hole in the header.
+            string path = Track(new DbfFileBuilder()
+                .WithField("CODE", 'C', 4)
+                .WithRecord(false, "ABCD")
+                .OverrideHeaderLen(32)
+                .BuildToTempFile());
+
+            DbfFormatException ex = Assert.ThrowsExactly<DbfFormatException>(
+                () => DbfReader.ReadDbf<FormatFixtureRecord>(path));
+
+            Assert.AreEqual(DbfFormatReason.InvalidHeaderLength, ex.Reason);
+        }
+
+        [TestMethod]
+        public void HeaderLenLargerThanItsOwnDescriptorBlock_IsAccepted_TrailingHeaderSlackIsLegal()
+        {
+            // The cross-check above is deliberately one-sided. A headerLen LARGER than the descriptor
+            // block end is legal -- Visual FoxPro appends a 263-byte backlink block after the 0x0D
+            // terminator. Rejecting it would refuse files the library reads correctly. (A headerLen
+            // that is too large is loud on its own anyway: it pushes the record reads past EOF, which
+            // the short-read check already reports as TruncatedRecordData.)
+            //
+            // Here the true headerLen is 65 and the record is 5 bytes; declaring 66 consumes one byte
+            // of slack, and the file still has enough bytes for the record, so the read must succeed.
+            byte[] bytes = new DbfFileBuilder()
+                .WithField("CODE", 'C', 4)
+                .WithRecord(false, "ABCD")
+                .OverrideHeaderLen(66)
+                .Build();
+
+            // Insert the one byte of "slack" the oversized headerLen claims, so the record still fits.
+            var padded = new byte[bytes.Length + 1];
+            Array.Copy(bytes, 0, padded, 0, 65);
+            padded[65] = 0x00;
+            Array.Copy(bytes, 65, padded, 66, bytes.Length - 65);
+
+            string path = Track(DbfFileBuilder.WriteToTempFile(padded));
+
+            List<FormatFixtureRecord> records = DbfReader.ReadDbf<FormatFixtureRecord>(path);
+
+            Assert.AreEqual(1, records.Count);
+            Assert.AreEqual("ABCD", records[0].Code);
+        }
+
+        [TestMethod]
         public void NegativeRecordCount_GenericReader_ThrowsWithReason_RatherThanSilentlyReturningEmpty()
         {
             // WR-04: numRecords is a signed Int32, so a negative value is representable on disk. The
