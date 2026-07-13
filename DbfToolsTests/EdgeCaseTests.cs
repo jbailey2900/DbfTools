@@ -1,4 +1,3 @@
-using System.Collections;
 using System.Data;
 using DbfTools;
 using DbfToolsTests.Fixtures;
@@ -220,7 +219,7 @@ namespace DbfToolsTests
             Assert.AreEqual(0, table.Rows.Count);
             Assert.AreEqual(0, table.Columns.Count);
 
-            ArrayList fields = new DbfFieldReader().ReadDbf(missingPath);
+            var fields = new DbfFieldReader().ReadDbf(missingPath);
             Assert.AreEqual(0, fields.Count);
         }
     }
