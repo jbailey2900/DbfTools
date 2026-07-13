@@ -4,15 +4,15 @@ milestone: v1.0.0
 milestone_name: "**Goal**: v1.0.0 exists on GitHub Packages and is PROVEN restorable and runnable from a clean net48 consumer — the milestone's definition of done. The irreversible tag is only cut after a full dry run has exercised the entire pipeline."
 current_phase: 01
 current_phase_name: characterization-test-harness
-status: executing
-stopped_at: Completed 01-07-PLAN.md
-last_updated: "2026-07-13T18:36:43.458Z"
+status: verifying
+stopped_at: Completed 01-08-PLAN.md
+last_updated: "2026-07-13T18:48:38.536Z"
 progress:
   total_phases: 7
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 8
-  completed_plans: 7
-  percent: 0
+  completed_plans: 8
+  percent: 14
 ---
 
 # Project State: DbfTools
@@ -39,9 +39,9 @@ different repo.
 
 **Phase:** 01 (characterization-test-harness) — EXECUTING
 **Plan:** 8 of 8
-**Status:** Ready to execute
+**Status:** Phase complete — ready for verification
 
-**Progress:** [█████████░] 88%
+**Progress:** [██████████] 100%
 
 ---
 
@@ -61,6 +61,7 @@ different repo.
 | Phase 01 P05 | 12min | 2 tasks | 2 files |
 | Phase 01 P06 | 1min | 2 tasks | 2 files |
 | Phase 01 P07 | 6min | 3 tasks | 1 files |
+| Phase 01 P08 | 4min | 3 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -94,6 +95,8 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 - [Phase ?]: .gitignore refuses *.dbf/*.dbt/*.cdx/*.fpt/*.idx by default with a single negation for the committed synthetic fixture DbfToolsTests/sample.dbf, per TEST-11/D-09.
 - [Phase 01]: Empirically confirmed (not assumed) that DtDbfReader's non-exhaustive 'N' type inference re-adding an already-table-owned DataColumn throws System.ArgumentException, resolving RESEARCH.md's unverified prediction between DuplicateNameException and ArgumentException.
 - [Phase 01]: Pin 4's Memo ('M') field is built via DbfFileBuilder's normal 'C' encoder for deterministic bytes, then only the FieldDescriptor's type byte is patched to 'M' post-Build() -- the builder itself never encodes unsupported types, per D-03.
+- [Phase 01]: Kept Defect A/B tests in KnownDefectsTests.cs under the KnownDefects category as permanent regression guards after fixing (option a), rather than moving them to FieldTypeTests.cs and dropping the tag.
+- [Phase 01]: FieldTypeTests' TSTAMP column placed between ADATE and RATE (not at the end) so a wrong 8-byte T read would visibly corrupt downstream fields, proving exact byte consumption.
 
 ### Hard Gates (do not violate)
 
@@ -135,10 +138,10 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 
 ## Session Continuity
 
-**Stopped at:** Completed 01-07-PLAN.md
+**Stopped at:** Completed 01-08-PLAN.md
 **Resume file:** None
 
-**Last session:** 2026-07-13T18:36:43.450Z
+**Last session:** 2026-07-13T18:48:38.529Z
 research (SUMMARY/ARCHITECTURE/PITFALLS), ROADMAP.md (7 phases), STATE.md.
 
 **Next action:** `/gsd-plan-phase 1`

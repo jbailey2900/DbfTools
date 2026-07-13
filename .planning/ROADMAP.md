@@ -36,7 +36,7 @@ passes converged on the same sequence independently:
 
 ## Phases
 
-- [ ] **Phase 1: Characterization Test Harness** - Build the regression oracle: synthetic byte-level DBF fixtures asserting every field value
+- [x] **Phase 1: Characterization Test Harness** - Build the regression oracle: synthetic byte-level DBF fixtures asserting every field value (completed 2026-07-13)
 - [ ] **Phase 2: API Hardening** - Fix the parser contract: List<T>, propagating exceptions, bounds checks, dependency removal
 - [ ] **Phase 3: netstandard2.0 Retarget + net48 Runtime Proof (HARD GATE)** - Prove a net48 process loads and executes the library, in CI
 - [ ] **Phase 4: Consolidation & De-Obfuscation** - Delete DbfToolsNet and both .nrproj files — gated on Phase 3 green
@@ -61,7 +61,7 @@ passes converged on the same sequence independently:
   4. `dotnet test` passes on a machine that has no `d:\sample.dbf`, resolving the committed `DbfToolsTests/sample.dbf` relative to the test assembly.
   5. The real-Aloha integration tests are excluded from a CI-style run by category filter (not `Assert.Inconclusive`), the run is green, and `git status` on a clean clone shows no POS data tracked.
 
-**Plans**: 7/8 plans executed
+**Plans**: 8/8 plans complete
 
 Plans:
 **Wave 1**
@@ -79,7 +79,7 @@ Plans:
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
-- [ ] 01-08-PLAN.md — Fix Defect A ('T' case) + Defect B (unmapped-column cursor), then re-assert all six field types (D-05) [wave 3]
+- [x] 01-08-PLAN.md — Fix Defect A ('T' case) + Defect B (unmapped-column cursor), then re-assert all six field types (D-05) [wave 3]
 
 ### Phase 2: API Hardening
 
@@ -176,7 +176,7 @@ Plans:
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Characterization Test Harness | 7/8 | In Progress|  |
+| 1. Characterization Test Harness | 8/8 | Complete   | 2026-07-13 |
 | 2. API Hardening | 0/? | Not started | - |
 | 3. netstandard2.0 Retarget + net48 Runtime Proof | 0/? | Not started | - |
 | 4. Consolidation & De-Obfuscation | 0/? | Not started | - |
