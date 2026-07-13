@@ -22,10 +22,16 @@ namespace DbfToolsTests
     /// with its own gate. Pin 3's tests below were rewritten (same fixture bytes, corrected
     /// expectations, plus a new D-11 regression guard) to assert the CORRECT behavior.
     ///
-    /// Pin 4 is NOT fixed by this plan (deferred to a later Phase 2 plan) and remains unmodified,
-    /// still pinning current-wrong behavior. This file's whole hazard is that its category is a MIX
-    /// of pinned-bug and pinned-fix tests -- read the section banner above each test, not just the
-    /// class-level category, before trusting what a green run means.
+    /// Plan 02-04 has now also landed the Pin 4 fix (D-08): DbfReader.cs's field-type switch gained a
+    /// throwing default: arm, so a MAPPED property whose column carries an unsupported type byte now
+    /// throws DbfFormatException with Reason == UnsupportedFieldType instead of silently consuming
+    /// zero bytes and misaligning every subsequent field. Pin 4's test below was rewritten (same
+    /// fixture bytes, corrected expectation) to assert the CORRECT behavior.
+    ///
+    /// With Pin 4 fixed, EVERY test in this file now asserts CORRECT behavior. This file's former
+    /// standing hazard -- that its category was a MIX of pinned-bug and pinned-fix tests -- is now
+    /// resolved. A green run of this file's KnownDefects category means exactly what it says: known
+    /// defects, all fixed, all guarded against regression.
     /// </summary>
     [TestClass]
     public class KnownDefectsTests
@@ -289,34 +295,25 @@ namespace DbfToolsTests
         }
 
         // ================================================================================
-        // Pin 4 (harness discovery): a MAPPED property whose column carries an unsupported type byte
-        // still consumes zero bytes -- the residue Defect B's fix does NOT cover, because
-        // `property != null` here (the POCO DOES declare the property), so the
-        // `if (property == null) continue;` branch is never reached. Deferred to Phase 2 (API-04);
-        // adding actual Memo support is Out of Scope for this milestone.
+        // Pin 4: FIXED by plan 02-04 -- DbfReader.cs's field-type switch gained a throwing default:
+        // arm (D-08). A MAPPED property whose column carries an unsupported type byte no longer
+        // consumes zero bytes and misaligns every subsequent field; it throws DbfFormatException with
+        // Reason == UnsupportedFieldType instead. The test below now asserts the CORRECT behavior and
+        // is the permanent regression guard against this defect being reintroduced (same fixture
+        // bytes as before the fix -- only the expectation changed).
         // ================================================================================
 
         [TestMethod]
         [TestCategory("KnownDefects")]
-        public void Pin4_MappedPropertyWithUnsupportedTypeByte_ConsumesZeroBytes_MisalignsSubsequentField()
+        public void Pin4_Fixed_MappedPropertyWithUnsupportedTypeByte_ThrowsDbfFormatException()
         {
-            List<Pin4_UnsupportedTypeRecord> records = DbfReader.ReadDbf<Pin4_UnsupportedTypeRecord>(_pin4Path!);
+            // No switch arm matches 'M', and since Memofield IS a declared property, the unmapped-
+            // column read-and-discard guard is never reached either (D-09) -- this is exactly the
+            // condition the throwing default: arm exists to catch.
+            DbfFormatException ex = Assert.ThrowsExactly<DbfFormatException>(
+                () => DbfReader.ReadDbf<Pin4_UnsupportedTypeRecord>(_pin4Path!));
 
-            Assert.AreEqual(1, records.Count);
-            Assert.AreEqual("PRE1", records[0].Before);
-
-            // No switch arm matches 'M', and since Memofield IS a declared property, Defect B's
-            // `continue` is never reached either -- the field is simply skipped with zero bytes read,
-            // leaving Memofield at its never-assigned POCO default.
-            Assert.AreEqual(string.Empty, records[0].Memofield);
-
-            // AFTER reads MEMOFIELD's first 4 actual bytes ("1234") instead of its own written value
-            // "POST". Note (D-10): this is exactly why plan 02 removed Sample.ASD rather than leaving
-            // it declared -- an UNDECLARED column becomes unmapped, where plan 08's Defect B fix DOES
-            // correctly read-and-discard its bytes. A DECLARED-but-unsupported-type column like this
-            // one is not covered by that fix; the general remedy (a `default` arm that reads-and-
-            // discards field.fieldLen bytes for any unhandled type) is deferred to Phase 2 (API-04).
-            Assert.AreEqual("1234", records[0].After);
+            Assert.AreEqual(DbfFormatReason.UnsupportedFieldType, ex.Reason);
         }
     }
 }

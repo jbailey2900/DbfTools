@@ -47,6 +47,7 @@ namespace DbfToolsTests
 
         private static string? _emptyTablePath;
         private static string? _boundaryNumericPath;
+        private static string? _boundaryOverflowPath;
         private static string? _stringFieldPath;
         private static string? _invalidDatePath;
 
@@ -63,21 +64,30 @@ namespace DbfToolsTests
                 .WithField("ADATE", 'D', 8)
                 .BuildToTempFile();
 
-            // 2. BOUNDARY NUMERIC VALUES.
-            // Record 0: MAXFIT uses every digit position its 5-char field allows (99999 -- the maximum
-            // value that fits the declared fieldLen); NEG is a negative value. Both parse cleanly and
-            // record 0 completes and is added.
-            // Record 1: OVERFLOW is a valid 12-digit decimal string that overflows its int property --
-            // int.Parse throws OverflowException, which DbfReader's outer catch (DbfReader.cs:196)
-            // swallows, silently truncating the ENTIRE read (not just this record).
-            // Record 2: never reached -- the outer catch aborts the whole method, not just record 1.
+            // 2. BOUNDARY NUMERIC VALUES -- split into two fixtures (plan 02-04), because one fixture
+            // can no longer serve both the within-range and the overflow assertion.
+            //
+            // 2a. WITHIN RANGE: MAXFIT uses every digit position its 5-char field allows (99999 -- the
+            // maximum value that fits the declared fieldLen); NEG is a negative value. Both parse
+            // cleanly and the record completes and is added by value.
             _boundaryNumericPath = new DbfFileBuilder()
                 .WithField("MAXFIT", 'N', 5, 0)
                 .WithField("NEG", 'N', 6, 0)
                 .WithField("OVERFLOW", 'N', 12, 0)
                 .WithRecord(false, 99999, -500, 500)
+                .BuildToTempFile();
+
+            // 2b. OVERFLOW: OVERFLOW is a valid 12-digit decimal string that overflows its int
+            // property. This is the RESOLVED design decision from this plan's objective: int.Parse
+            // throws OverflowException, and it now PROPAGATES UNWRAPPED -- it is NOT wrapped in
+            // DbfFormatException, because the same bytes read into a wider property (e.g. long) would
+            // parse fine. The defect is in the caller's model class, not in the file's bytes (D-03,
+            // D-07).
+            _boundaryOverflowPath = new DbfFileBuilder()
+                .WithField("MAXFIT", 'N', 5, 0)
+                .WithField("NEG", 'N', 6, 0)
+                .WithField("OVERFLOW", 'N', 12, 0)
                 .WithRecord(false, 11111, 200, 999999999999L)
-                .WithRecord(false, 22222, 300, 400)
                 .BuildToTempFile();
 
             // 3. EMPTY AND PADDED STRING FIELDS. BLANK is an empty value (the builder pads the entire
@@ -110,7 +120,7 @@ namespace DbfToolsTests
         [ClassCleanup]
         public static void ClassCleanup()
         {
-            foreach (string? path in new[] { _emptyTablePath, _boundaryNumericPath, _stringFieldPath, _invalidDatePath })
+            foreach (string? path in new[] { _emptyTablePath, _boundaryNumericPath, _boundaryOverflowPath, _stringFieldPath, _invalidDatePath })
             {
                 if (path != null && File.Exists(path))
                 {
@@ -142,18 +152,23 @@ namespace DbfToolsTests
         }
 
         [TestMethod]
-        public void BoundaryNumerics_MaxFitAndNegativeParseCorrectly_OverflowSilentlyTruncatesTheRead()
+        public void BoundaryNumerics_ValuesWithinRange_ParseByValue()
         {
             List<BoundaryNumericRecord> records = DbfReader.ReadDbf<BoundaryNumericRecord>(_boundaryNumericPath!);
 
-            // DEFECT DISCOVERY (report for triage into plan 07's KnownDefects, D-02): int.Parse throws
-            // OverflowException on record 1's OVERFLOW field; DbfReader.cs's outer catch swallows it and
-            // returns whatever records completed before the throw, with no signal to the caller that the
-            // read was truncated. Record 1 (mid-processing) and record 2 (never reached) are both absent.
-            Assert.AreEqual(1, records.Count, "Only record 0 should have completed before the OverflowException silently aborted the read.");
-
+            Assert.AreEqual(1, records.Count);
             Assert.AreEqual(99999L, records[0].MaxFit);
             Assert.AreEqual(-500, records[0].Neg);
+        }
+
+        [TestMethod]
+        public void BoundaryNumerics_OverflowingValue_PropagatesUnwrappedOverflowException()
+        {
+            // Resolved design decision (this plan's objective): the overflow surfaces AS ITSELF, not
+            // wrapped in DbfFormatException. The same bytes read into a wider property would parse
+            // fine -- the defect is in the caller's model class, not the file's bytes (D-03, D-07).
+            Assert.ThrowsExactly<OverflowException>(
+                () => DbfReader.ReadDbf<BoundaryNumericRecord>(_boundaryOverflowPath!));
         }
 
         [TestMethod]
@@ -207,20 +222,17 @@ namespace DbfToolsTests
         }
 
         [TestMethod]
-        public void MissingFile_AllThreeReaders_ReturnEmptyResultsWithoutThrowing()
+        public void MissingFile_AllThreeReaders_ThrowFileNotFoundException()
         {
+            // A missing file throws the NATIVE FileNotFoundException from all three entry points --
+            // NOT DbfFormatException (D-02/D-03) -- because the parser never looked at a byte, so a
+            // format exception would be lying about what failed.
             string missingPath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}-missing.dbf");
             Assert.IsFalse(File.Exists(missingPath));
 
-            List<EmptyTableRecord> generic = DbfReader.ReadDbf<EmptyTableRecord>(missingPath);
-            Assert.AreEqual(0, generic.Count);
-
-            DataTable table = DbfReader.ReadDataTable(missingPath);
-            Assert.AreEqual(0, table.Rows.Count);
-            Assert.AreEqual(0, table.Columns.Count);
-
-            var fields = new DbfFieldReader().ReadDbf(missingPath);
-            Assert.AreEqual(0, fields.Count);
+            Assert.ThrowsExactly<FileNotFoundException>(() => DbfReader.ReadDbf<EmptyTableRecord>(missingPath));
+            Assert.ThrowsExactly<FileNotFoundException>(() => DbfReader.ReadDataTable(missingPath));
+            Assert.ThrowsExactly<FileNotFoundException>(() => new DbfFieldReader().ReadDbf(missingPath));
         }
     }
 }
