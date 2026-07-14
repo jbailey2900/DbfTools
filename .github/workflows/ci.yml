@@ -73,6 +73,55 @@ jobs:
           print("Anti-false-green gate passed.")
           PY
 
+      # .NET Reactor obfuscation runs as a POST-BUILD step on the produced DLL. Every test in
+      # this repo -- in BOTH required jobs -- runs against the PRE-obfuscation assembly. If
+      # Reactor (or the legacy DbfToolsNet fallback) were ever reintroduced, every existing gate
+      # would stay green -- both required checks, all tests, both anti-false-green floors --
+      # while the shipped package silently mis-mapped columns via the parser's
+      # reflection-by-name property mapping. This guard is the ONLY control able to see that
+      # class of regression.
+      #
+      # This step is landed BEFORE the DbfToolsNet/.nrproj deletion (Phase 4 plan 02), on
+      # purpose (D-06): it must go RED on the real, still-present files first, proving it
+      # actually detects the thing, then GREEN after the purge. A guard that has only ever been
+      # green is an untested guard.
+      #
+      # Detection is two independent checks:
+      #   (a) FILENAME check for *.nrproj -- the .nrproj files are UTF-16-encoded; `git grep`,
+      #       even with -a, cannot byte-match an ASCII pattern against UTF-16 content (NUL bytes
+      #       interleave every character), so content search structurally cannot see them.
+      #   (b) A scoped content grep for the remaining fallback/obfuscation literals, excluding
+      #       .planning/, .claude/, *.md (legitimate historical prose) and this file itself
+      #       (its own run: block necessarily contains the search literals).
+      - name: Guard against .NET Reactor / DbfToolsNet fallback recurrence (CONS-02)
+        shell: bash
+        run: |
+          # git ls-files always exits 0 regardless of whether the glob matched anything --
+          # presence must be tested on output-string emptiness, never on $?.
+          NRPROJ_FILES="$(git ls-files -- '*.nrproj')"
+          if [ -n "$NRPROJ_FILES" ]; then
+            echo "::error::Tracked .NET Reactor project file(s) found:"
+            echo "$NRPROJ_FILES"
+            exit 1
+          fi
+
+          # Content scan, scoped to tracked BUILD INPUTS only (D-05). Excludes:
+          #   .planning/, .claude/, *.md  -- prose legitimately discussing this history (D-08/D-09)
+          #   .github/workflows/ci.yml    -- THIS file: its own source must contain the search
+          #                                  literals below, or the guard self-matches forever.
+          # git grep exits 0 on MATCH, 1 on no-match -- inverted from a normal "0 = ok" check.
+          if git grep -n -I -E '_Secure|DbfToolsNet|\.NET Reactor' -- \
+               ':(exclude).planning/**' \
+               ':(exclude).claude/**' \
+               ':(exclude)*.md' \
+               ':(exclude).github/workflows/ci.yml'
+          then
+            echo "::error::Forbidden legacy-fallback/obfuscation reference(s) found above, outside .planning/.claude/*.md."
+            exit 1
+          fi
+
+          echo "Guard passed: no tracked .nrproj files; no DbfToolsNet/_Secure/.NET Reactor references in scoped build inputs."
+
   net48-smoke:
     runs-on: windows-latest
     steps:
