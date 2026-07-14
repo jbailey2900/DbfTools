@@ -160,6 +160,54 @@ jobs:
       - name: Assert central package management is intact (REPO-02/REPO-03)
         shell: bash
         run: |
+          # ---------------------------------------------------------------------------------
+          # WR-02: REGEX SENTINELS. Run FIRST, before any scan, and fail the job if a pattern has
+          # gone vacuous.
+          #
+          # Both REPO-02 and REPO-03 are NEGATIVE guards: they pass when their pattern matches
+          # NOTHING. That is a structurally dangerous shape, because "matches nothing" is also
+          # exactly what a typo'd regex does. Verified: the REPO-02 pattern matches ZERO lines
+          # anywhere in this repo today (it is meant to -- the violation it hunts does not exist),
+          # so a broken regex and a clean repo are INDISTINGUISHABLE from the exit code alone.
+          #
+          # The positive controls this step used to carry did not close that hole: they asserted
+          # that Directory.Packages.props exists, sets ManagePackageVersionsCentrally, and declares
+          # >=6 PackageVersion lines. All three are true regardless of whether the REPO-02 regex
+          # works. Mistype it and every one of them still passes, forever, green.
+          #
+          # The fix is the CONS-02 doctrine: make each pattern prove itself against a sentinel it
+          # MUST match, using the SAME $PATTERN variable the real scan uses. A pattern that cannot
+          # match its own known-positive sample is broken, and we refuse to report green on it.
+          #
+          # Each sentinel is checked in BOTH directions -- must-match a violating line, must-NOT-match
+          # a known-good line -- so that neither a typo (matches nothing) nor an over-broad edit
+          # (matches everything, e.g. dropping the Version= anchor) can slip through.
+          # ---------------------------------------------------------------------------------
+          INLINE_VERSION_PATTERN='PackageReference[^/]*Version='
+          PKGREF_PATTERN='PackageReference[^>]*Include=["'\'']DbfTools["'\'']'
+
+          sentinel() {
+            # $1 = human name, $2 = regex, $3 = must-match sample, $4 = must-NOT-match sample
+            if ! printf '%s\n' "$3" | grep -q -E "$2"; then
+              echo "::error::$1 pattern did NOT match its known-violating sentinel -- the regex is vacuous and this guard has been silently dead. Sample: $3"
+              exit 1
+            fi
+            if printf '%s\n' "$4" | grep -q -E "$2"; then
+              echo "::error::$1 pattern DID match its known-good sentinel -- the regex is over-broad and would fail CI on legal content. Sample: $4"
+              exit 1
+            fi
+          }
+
+          sentinel "REPO-02 (inline version)" "$INLINE_VERSION_PATTERN" \
+            '<PackageReference Include="Sentinel" Version="1.0.0" />' \
+            '<PackageReference Include="Sentinel" />'
+
+          sentinel "REPO-03 (DbfTools PackageReference)" "$PKGREF_PATTERN" \
+            '<PackageReference Include="DbfTools" />' \
+            '<ProjectReference Include="..\DbfTools\DbfTools.csproj" />'
+
+          echo "Regex sentinels passed: both REPO-02 and REPO-03 patterns match a known violation and reject a known-good line."
+
           # REPO-02: no .csproj may carry an inline package version -- Directory.Packages.props is
           # the single source of truth. Every git grep below is scoped to '*.csproj' only, so this
           # workflow file can never self-match and no self-exclusion pathspec is needed.
@@ -170,7 +218,7 @@ jobs:
           # required check that scanned nothing -- the exact false-green class the CONS-02 guard
           # above exists to prevent. Same idiom, verbatim in shape, used here.
           set +e
-          INLINE_VERSIONS="$(git grep -n -E 'PackageReference[^/]*Version=' -- '*.csproj')"
+          INLINE_VERSIONS="$(git grep -n -E "$INLINE_VERSION_PATTERN" -- '*.csproj')"
           RC=$?
           set -e
           case "$RC" in
@@ -196,8 +244,8 @@ jobs:
           #   <PackageReference Include='DbfTools' ... />          (single quotes)
           #   <PackageReference Version="1.0.0" Include="DbfTools" /> (attributes reordered)
           # Both are exactly what a hand-edit or a tool-write would plausibly produce. Match the
-          # element and the Include attribute independently, quote-agnostically.
-          PKGREF_PATTERN='PackageReference[^>]*Include=["'\'']DbfTools["'\'']'
+          # element and the Include attribute independently, quote-agnostically. ($PKGREF_PATTERN is
+          # defined and sentinel-checked at the top of this step.)
           set +e
           PACKAGE_REFS="$(git grep -n -E "$PKGREF_PATTERN" -- '*.csproj')"
           RC=$?
