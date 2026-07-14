@@ -1,6 +1,6 @@
 ---
 phase: 03-netstandard2-0-retarget-net48-runtime-proof-hard-gate
-verified: 2026-07-14T15:36:39Z
+verified: 2026-07-14T15:45:48Z
 status: passed
 score: 8/8 must-haves verified
 behavior_unverified: 0
@@ -16,7 +16,7 @@ ruleset_id: 18937828
 .NET Framework 4.8 process, and make that proof a permanent, blocking CI gate. This phase is the
 precondition for deleting the fallback.
 
-**Verified:** 2026-07-14T15:36:39Z
+**Verified:** 2026-07-14T15:45:48Z (ruleset apply re-verified live against GitHub)
 **Status:** passed
 **Re-verification:** No — initial verification
 
