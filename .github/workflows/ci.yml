@@ -356,6 +356,71 @@ jobs:
       - name: Build (full solution)
         run: dotnet build DbfTools.sln -c Release --no-restore
 
+      # WR-04: BanPublishTrimmed (Directory.Build.props) is the ONLY control standing between a
+      # trimmer and SILENT, exception-free DBF column mis-mapping -- DbfTools maps columns to CLR
+      # properties by name via reflection, and a trimmed-away property does not throw, it reads as a
+      # default value. Until now NOTHING in CI ever ran `dotnet publish` at all, so there was no
+      # evidence the target still fired. "A guard that has only ever been green is an untested
+      # guard" is applied rigorously to CONS-02/CONS-03/REPO-04 in this very file; the trim ban got
+      # none of it.
+      #
+      # Worse, the target's correctness rests on BeforeTargets="Publish;PrepareForPublish" continuing
+      # to precede PrepareForILLink/_RunILLink in the SDK's publish graph. That was empirically
+      # confirmed against ONE SDK version. An SDK upgrade that reorders those internal targets makes
+      # the guard vacuous, and nothing would notice, because the failure is silent BY CONSTRUCTION: a
+      # trimmed .exe is produced, exits 0, and writes a CSV whose columns quietly read as defaults.
+      #
+      # So this step asserts all THREE properties, for BOTH Exe projects, for BOTH trim-implying
+      # properties:
+      #   (1) publish exits NON-ZERO;
+      #   (2) it failed with OUR TOOLS-02 diagnostic -- the positive control. Without this, a publish
+      #       that failed for some unrelated reason would masquerade as a working guard. It also
+      #       pins the fact that OUR target fired, rather than the guard silently resting on
+      #       NETSDK1124 ("trimming requires .NET Core 3.0+"), which fires only because DbfTools is
+      #       netstandard2.0 today and would EVAPORATE the moment the library multi-targets;
+      #   (3) NO .exe was produced -- proves the Error fired early enough in the publish graph that
+      #       the trimmer never ran. This is the property BeforeTargets="Publish" alone does NOT
+      #       give you, and the reason PrepareForPublish is in that list.
+      #
+      # --no-restore is REQUIRED, and is not an optimisation. UndefineProperties on the
+      # ProjectReference is honoured by the BUILD graph but NOT by NuGet's RESTORE graph walk, so an
+      # implicit restore propagates PublishTrimmed into netstandard2.0 DbfTools and dies with
+      # NETSDK1124 BEFORE our target is reached. Still fail-closed, but it would prove the SDK's
+      # guard, not ours. The job restored the full solution above, so --no-restore is safe here.
+      - name: Assert PublishTrimmed/PublishAot are banned (TOOLS-02, fail-closed proof)
+        shell: pwsh
+        run: |
+          $failed = $false
+          foreach ($proj in @('DbfToCsv', 'Dbf2ClassGenerator')) {
+            foreach ($prop in @('PublishTrimmed', 'PublishAot')) {
+              $out = Join-Path $env:RUNNER_TEMP "trimguard-$proj-$prop"
+              if (Test-Path $out) { Remove-Item -Recurse -Force $out }
+
+              $log = & dotnet publish "$proj/$proj.csproj" -c Release --no-restore -p:"$prop=true" -o $out 2>&1 | Out-String
+              $code = $LASTEXITCODE
+
+              if ($code -eq 0) {
+                Write-Host "::error::dotnet publish $proj -p:$prop=true SUCCEEDED -- the trim ban did not fire. The guard is vacuous."
+                $failed = $true; continue
+              }
+              if ($log -notmatch 'TOOLS-02') {
+                Write-Host "::error::publish $proj -p:$prop=true failed (exit $code) but NOT with BanPublishTrimmed's TOOLS-02 diagnostic -- it failed for an unrelated reason, so the guard is UNPROVEN:`n$log"
+                $failed = $true; continue
+              }
+              $exe = Join-Path $out "$proj.exe"
+              if (Test-Path $exe) {
+                Write-Host "::error::$proj.exe was produced despite the trim ban -- the Error fired too late in the publish graph and a TRIMMED artifact is on disk. Check BeforeTargets still precedes PrepareForILLink."
+                $failed = $true; continue
+              }
+              Write-Host "  OK  $proj -p:$prop=true -> exit $code, TOOLS-02 diagnostic raised, no artifact produced."
+            }
+          }
+          if ($failed) {
+            Write-Error "Trim/AOT ban proof FAILED. See the errors above."
+            exit 1
+          }
+          Write-Host "Trim guard proven fail-closed for both Exe projects, for both PublishTrimmed and PublishAot."
+
       # Both console tools are proven to run END-TO-END as real .exe processes against a real DBF
       # file, asserting actual output CONTENT -- not merely a zero exit code (D-12, TOOLS-03).
       # `net48-smoke` is the only Windows job and already builds the full solution above, and both
