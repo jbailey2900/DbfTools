@@ -4,15 +4,15 @@ milestone: v1.0.0
 milestone_name: "**Goal**: v1.0.0 exists on GitHub Packages and is PROVEN restorable and runnable from a clean net48 consumer — the milestone's definition of done. The irreversible tag is only cut after a full dry run has exercised the entire pipeline."
 current_phase: 04
 current_phase_name: consolidation-de-obfuscation
-status: executing
-stopped_at: Completed 04-02-PLAN.md
-last_updated: "2026-07-14T17:18:32.511Z"
+status: verifying
+stopped_at: Completed 04-03-PLAN.md
+last_updated: "2026-07-14T17:30:42.523Z"
 progress:
   total_phases: 7
-  completed_phases: 3
+  completed_phases: 4
   total_plans: 20
-  completed_plans: 19
-  percent: 43
+  completed_plans: 20
+  percent: 57
 ---
 
 # Project State: DbfTools
@@ -39,9 +39,9 @@ different repo.
 
 **Phase:** 04 (consolidation-de-obfuscation) — EXECUTING
 **Plan:** 3 of 3
-**Status:** Ready to execute
+**Status:** Phase complete — ready for verification
 
-**Progress:** [██████████] 95%
+**Progress:** [██████████] 100%
 
 ---
 
@@ -73,6 +73,7 @@ different repo.
 | Phase 03 P04 | 8min | 2 tasks | 4 files |
 | Phase 04 P01 | 5min | 3 tasks | 1 files |
 | Phase 04 P02 | 6min | 3 tasks | 1 files |
+| Phase 04 P03 | 12min | 3 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -137,6 +138,9 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 - [Phase 04]: Removed DbfToolsNet from local disk with rm -rf after git rm -r per D-02 -- gitignored bin/obj/.vs survive git rm and were confirmed fully gone (test ! -e DbfToolsNet)
 - [Phase 04]: Deletion commit ae6ec18's body carries the full D-03 escape-hatch record (real parent SHA 6bb8b52, Defect A/B, DO NOT RESTORE THIS citing Phase 3 D-09, md5 7bc45e99994430fe0fdb45cd450e6941 binary hatch, .sln cosmetic note, Crossbow lockstep note) -- no git tag created, D-03's explicit prohibition honored
 - [Phase 04]: Both required CI checks (test, net48-smoke) turned GREEN on PR #3's deletion commit, closing the D-06 red-then-green loop against Plan 01's RED evidence
+- [Phase ?]: Used the deletion commit's real full SHA (ae6ec1827c423135da2fe6aeccbc325b7a651607) verified live via git rev-parse, not the SHA string in 04-02-SUMMARY.md's prose which does not match any commit
+- [Phase ?]: Corrected exactly the 7 enumerated CLAUDE.md lines via scoped Edit calls; verified grep -c DbfToolsNet == 1 post-edit to prove no over-scrub occurred
+- [Phase ?]: Added the PROJECT.md deletion-record row as a new table row rather than folding it into an existing row, keeping the D-03 record and D-04 supersession flips independently auditable
 
 ### Hard Gates (do not violate)
 
@@ -200,10 +204,10 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 
 ## Session Continuity
 
-**Stopped at:** Completed 04-02-PLAN.md
+**Stopped at:** Completed 04-03-PLAN.md
 **Resume file:** None
 
-**Last session:** 2026-07-14T17:18:32.503Z
+**Last session:** 2026-07-14T17:30:42.514Z
 
 **Next action:** `/gsd-discuss-phase 2`
 

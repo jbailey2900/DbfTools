@@ -39,7 +39,7 @@ passes converged on the same sequence independently:
 - [x] **Phase 1: Characterization Test Harness** - Build the regression oracle: synthetic byte-level DBF fixtures asserting every field value (completed 2026-07-13)
 - [x] **Phase 2: API Hardening** - Fix the parser contract: List<T>, propagating exceptions, bounds checks, dependency removal (completed 2026-07-13)
 - [x] **Phase 3: netstandard2.0 Retarget + net48 Runtime Proof (HARD GATE)** - Prove a net48 process loads and executes the library, in CI (completed 2026-07-14)
-- [ ] **Phase 4: Consolidation & De-Obfuscation** - Delete DbfToolsNet and both .nrproj files — gated on Phase 3 green
+- [x] **Phase 4: Consolidation & De-Obfuscation** - Delete DbfToolsNet and both .nrproj files — gated on Phase 3 green (completed 2026-07-14)
 - [ ] **Phase 5: Repo Restructure & Console Tool Modernization** - One packable project, centralized build config, tools on consistent TFMs
 - [ ] **Phase 6: Packaging & Private Feed Auth** - Produce a correct .nupkg, prove it installs from the private feed, wire the release workflow
 - [ ] **Phase 7: Release v1.0.0** - Prerelease dry run, then the irreversible tag; prove restore + execute from net48
@@ -162,7 +162,7 @@ Plans:
   4. Exactly one namespace (`DbfTools`) and one package id (`DbfTools`) exist; all Phase 1 fixture tests still pass by value after the rename (proving the reflection-by-name column mapping survived the consolidation).
      > ⚠️ *"after the rename" is a false premise* — the library's namespace is **already** `DbfTools` (confirmed in `04-CONTEXT.md`). There is no rename to perform. CONS-04 is satisfied **by the deletion itself** and is a *verification* task. Package id is not set anywhere yet — that is Phase 6.
 
-**Plans**: 2/3 plans executed
+**Plans**: 3/3 plans complete
 
 Plans:
 **Wave 1**
@@ -175,7 +175,7 @@ Plans:
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
-- [ ] 04-03-PLAN.md — Purge the 7 stale facts from `.claude/CLAUDE.md`; record the deletion in PROJECT.md Key Decisions; discharge CONS-04 by evidence
+- [x] 04-03-PLAN.md — Purge the 7 stale facts from `.claude/CLAUDE.md`; record the deletion in PROJECT.md Key Decisions; discharge CONS-04 by evidence
 
 ### Phase 5: Repo Restructure & Console Tool Modernization
 
@@ -231,7 +231,7 @@ Plans:
 | 1. Characterization Test Harness | 8/8 | Complete    | 2026-07-13 |
 | 2. API Hardening | 5/5 | Complete    | 2026-07-13 |
 | 3. netstandard2.0 Retarget + net48 Runtime Proof | 4/4 | Complete    | 2026-07-14 |
-| 4. Consolidation & De-Obfuscation | 2/3 | In Progress|  |
+| 4. Consolidation & De-Obfuscation | 3/3 | Complete   | 2026-07-14 |
 | 5. Repo Restructure & Console Tool Modernization | 0/? | Not started | - |
 | 6. Packaging & Private Feed Auth | 0/? | Not started | - |
 | 7. Release v1.0.0 | 0/? | Not started | - |

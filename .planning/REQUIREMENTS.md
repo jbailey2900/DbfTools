@@ -57,7 +57,7 @@ The crux of the milestone. Compiling to netstandard2.0 is NOT proof it loads und
 - [x] **CONS-01**: `DbfToolsNet` is deleted — but ONLY after COMPAT-02/COMPAT-03 are green. It is the fallback and must not be removed on the strength of a successful build alone.
 - [x] **CONS-02**: Both .NET Reactor projects (`DbfTools.nrproj`, `DbfToolsNet/DbfToolsNet.nrproj`) are deleted; no obfuscation remains anywhere in the build
 - [x] **CONS-03**: `DbfToolsNet` is cleanly removed from the solution (`dotnet sln remove`), and a clean clone builds with no dangling references
-- [ ] **CONS-04**: One library, one namespace (`DbfTools`), one package id (`DbfTools`) — a single source of truth for the parser
+- [x] **CONS-04**: One library, one namespace (`DbfTools`), one package id (`DbfTools`) — a single source of truth for the parser
 
 ### Repository Structure (REPO)
 
@@ -182,7 +182,7 @@ Populated during roadmap creation (2026-07-13). Phase names are in `.planning/RO
 | CONS-01 | Phase 4 | Complete |
 | CONS-02 | Phase 4 | Complete |
 | CONS-03 | Phase 4 | Complete |
-| CONS-04 | Phase 4 | Pending |
+| CONS-04 | Phase 4 | Complete |
 | REPO-01 | Phase 5 | Pending |
 | REPO-02 | Phase 5 | Pending |
 | REPO-03 | Phase 5 | Pending |
