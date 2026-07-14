@@ -21,10 +21,10 @@ namespace DbfToolsTests.Fixtures
 
         private sealed class FieldSpec
         {
-            public string Name { get; init; } = string.Empty;
-            public char Type { get; init; }
-            public byte Len { get; init; }
-            public byte DecimalCount { get; init; }
+            public string Name { get; set; } = string.Empty;
+            public char Type { get; set; }
+            public byte Len { get; set; }
+            public byte DecimalCount { get; set; }
         }
 
         private readonly List<FieldSpec> _fields = new();
