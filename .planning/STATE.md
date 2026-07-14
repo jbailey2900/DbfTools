@@ -6,12 +6,12 @@ current_phase: 05
 current_phase_name: repo-restructure-console-tool-modernization
 status: executing
 stopped_at: Completed 05-01-PLAN.md
-last_updated: "2026-07-14T19:25:07.364Z"
+last_updated: "2026-07-14T19:34:29.607Z"
 progress:
   total_phases: 7
   completed_phases: 4
   total_plans: 25
-  completed_plans: 22
+  completed_plans: 23
   percent: 57
 ---
 
@@ -38,10 +38,10 @@ different repo.
 ## Current Position
 
 **Phase:** 05 (repo-restructure-console-tool-modernization) — EXECUTING
-**Plan:** 3 of 5
+**Plan:** 4 of 5
 **Status:** Ready to execute
 
-**Progress:** [█████████░] 88%
+**Progress:** [█████████░] 92%
 
 ---
 
@@ -76,6 +76,7 @@ different repo.
 | Phase 04 P03 | 12min | 3 tasks | 2 files |
 | Phase 05 P01 | 10min | 2 tasks | 1 files |
 | Phase 05 P02 | 15min | 3 tasks | 6 files |
+| Phase 05 P03 | 6min | 3 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -147,6 +148,8 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 - [Phase ?]: Hoisted only ImplicitUsings, Nullable, and LangVersion into Directory.Build.props -- all three were identically duplicated or missing-but-consistent across all four projects; TargetFramework(s) deliberately left untouched (net8.0 -> net10.0 ripple belongs to plan 05-03).
 - [Phase ?]: IsPackable default-deny implemented as a Condition-guarded property in Directory.Build.props (not a per-project opt-out); DbfTools.csproj opts back in with an explicit IsPackable=true adjacent to IncludeSymbols/SymbolPackageFormat.
 - [Phase ?]: coverlet.collector's net8.0 TFM Condition literal left untouched in this plan -- CPM relocates only the Version= attribute; the net8.0->net10.0 ripple is owned by plan 05-03.
+- [Phase ?]: [Phase 05-03]: Removed the unused 8.0.x setup-dotnet entry from both CI jobs -- nothing in the solution targets net8.0 after Dbf2ClassGenerator/DbfToolsTests moved to net10.0.
+- [Phase ?]: [Phase 05-03]: coverlet.collector 10.0.1 empirically confirmed to restore and collect coverage on net10.0 (75/75 net10.0 leg passed), closing D-09's should-verify item.
 
 ### Hard Gates (do not violate)
 
@@ -213,7 +216,7 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 **Stopped at:** Completed 05-01-PLAN.md
 **Resume file:** None
 
-**Last session:** 2026-07-14T19:23:51.926Z
+**Last session:** 2026-07-14T19:33:43.794Z
 
 **Next action:** `/gsd-discuss-phase 2`
 
