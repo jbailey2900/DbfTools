@@ -202,6 +202,39 @@ jobs:
       - name: Build (full solution)
         run: dotnet build DbfTools.sln -c Release --no-restore
 
+      # `dotnet pack DbfTools.sln` packs EVERY project whose IsPackable resolves true. Today
+      # (this commit) that is THREE projects -- DbfTools plus both console Exe apps, which are
+      # packable by default -- because no Directory.Build.props / IsPackable default-deny exists
+      # yet. This step is landed RED-FIRST, on purpose (D-05, Phase 4 doctrine): it is proven to
+      # fail against the real, currently-broken three-package state BEFORE the fix
+      # (Directory.Build.props default-deny IsPackable) lands in the next plan. A guard that has
+      # only ever been green is an untested guard.
+      #
+      # The count check alone is not enough -- a bare count==1 assertion would still pass if the
+      # IsPackable flag were later flipped onto the wrong project (e.g. DbfToCsv instead of
+      # DbfTools). The package NAME assertion below is the positive control, mirroring the
+      # $mustRemain doctrine already established in this same job's CONS-03 step.
+      #
+      # Packs into a clean dedicated directory (artifacts/packguard), not the default per-project
+      # bin/Release/, which `dotnet build` does not clean -- a stale .nupkg there would silently
+      # inflate the count. Uses --no-build, so it must run after "Build (full solution)" above, in
+      # the same -c Release configuration.
+      - name: Assert exactly one packable project (REPO-04)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path artifacts/packguard | Out-Null
+          dotnet pack DbfTools.sln -c Release --no-build -o artifacts/packguard
+          $nupkgs = Get-ChildItem artifacts/packguard -Filter *.nupkg
+          if ($nupkgs.Count -ne 1) {
+            Write-Error "Expected exactly 1 .nupkg, found $($nupkgs.Count): $($nupkgs.Name -join ', ')"
+            exit 1
+          }
+          if ($nupkgs[0].Name -notmatch '^DbfTools\.\d') {
+            Write-Error "The single .nupkg is '$($nupkgs[0].Name)', expected DbfTools.*.nupkg"
+            exit 1
+          }
+          Write-Host "Pack guard passed: exactly one nupkg, $($nupkgs[0].Name)"
+
       - name: Test (net48 runtime proof)
         run: dotnet test DbfToolsTests/DbfToolsTests.csproj -c Release --no-build -f net48 --filter "TestCategory!=Integration" --logger "trx;LogFileName=net48.trx" --results-directory TestResults
 
