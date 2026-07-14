@@ -109,14 +109,43 @@ jobs:
           #   .planning/, .claude/, *.md  -- prose legitimately discussing this history (D-08/D-09)
           #   .github/workflows/ci.yml    -- THIS file: its own source must contain the search
           #                                  literals below, or the guard self-matches forever.
-          # git grep exits 0 on MATCH, 1 on no-match -- inverted from a normal "0 = ok" check.
-          if git grep -n -I -E '_Secure|DbfToolsNet|\.NET Reactor' -- \
-               ':(exclude).planning/**' \
-               ':(exclude).claude/**' \
-               ':(exclude)*.md' \
-               ':(exclude).github/workflows/ci.yml'
-          then
-            echo "::error::Forbidden legacy-fallback/obfuscation reference(s) found above, outside .planning/.claude/*.md."
+          #
+          # git grep is TRI-state, not binary: 0 = matched, 1 = no match, >=2 = git itself
+          # errored (bad pathspec, bad regex, git version change on the runner image).
+          # An `if git grep ...; then fail; fi` collapses >=2 into the pass branch, yielding a
+          # green required check that scanned nothing -- the exact false-green class this guard
+          # exists to prevent. Capture the code and branch on all three explicitly.
+          PATTERN='_Secure|DbfToolsNet|\.NET Reactor|dotNET_Reactor'
+          set +e
+          HITS="$(git grep -n -I -E "$PATTERN" -- \
+                    ':(exclude).planning/**' \
+                    ':(exclude).claude/**' \
+                    ':(exclude)*.md' \
+                    ':(exclude).github/workflows/ci.yml')"
+          RC=$?
+          set -e
+          case "$RC" in
+            0)
+              echo "::error::Forbidden legacy-fallback/obfuscation reference(s) found, outside .planning/.claude/*.md:"
+              echo "$HITS"
+              exit 1
+              ;;
+            1)
+              : # no match -- clean
+              ;;
+            *)
+              echo "::error::git grep failed (exit $RC) -- the content guard did NOT run. Refusing to report green."
+              exit 1
+              ;;
+          esac
+
+          # Positive control: the pattern MUST still match a known-present sentinel, or it has
+          # silently become vacuous (a typo'd regex matches nothing and 'passes' forever). This
+          # file is excluded from the scan above but is guaranteed to contain 'DbfToolsNet' in
+          # the pattern literal itself, so it is a stable canary. Mirrors the $mustRemain control
+          # already present in the net48-smoke assertion below.
+          if ! git grep -q -I -E "$PATTERN" -- .github/workflows/ci.yml; then
+            echo "::error::Guard pattern matched nothing even in its own sentinel file -- the pattern is vacuous. Fix the regex."
             exit 1
           fi
 
