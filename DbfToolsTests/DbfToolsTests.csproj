@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFrameworks>net8.0;net48</TargetFrameworks>
+    <TargetFrameworks>net10.0;net48</TargetFrameworks>
 
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
@@ -18,24 +18,25 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="MSTest.TestAdapter" />
     <PackageReference Include="MSTest.TestFramework" />
-    <!-- This coverage-collector package ships build assets for net8.0/net9.0/net10.0 only, not
-         net462 and not netstandard2.0. Unconditioned, it hard-fails net48 RESTORE with NU1202 (D-02a). -->
-    <PackageReference Include="coverlet.collector" Condition="'$(TargetFramework)'=='net8.0'" />
+    <!-- This coverage-collector package ships build assets for modern .NET TFMs (e.g. net10.0)
+         only, not net462 and not netstandard2.0. Unconditioned, it hard-fails net48 RESTORE with
+         NU1202 (D-02a). -->
+    <PackageReference Include="coverlet.collector" Condition="'$(TargetFramework)'=='net10.0'" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\DbfTools\DbfTools.csproj" />
     <!-- Lets GeneratorRoundTripTests assert that Dbf2ClassGenerator's OUTPUT is actually readable by
          DbfReader. The two were allowed to drift out of contract with each other (CR-04).
-         Dbf2ClassGenerator is net8.0-only and cannot be referenced from the net48 leg (D-02d). -->
-    <ProjectReference Include="..\Dbf2ClassGenerator\Dbf2ClassGenerator.csproj" Condition="'$(TargetFramework)'=='net8.0'" />
+         Dbf2ClassGenerator is net10.0-only and cannot be referenced from the net48 leg (D-02d). -->
+    <ProjectReference Include="..\Dbf2ClassGenerator\Dbf2ClassGenerator.csproj" Condition="'$(TargetFramework)'=='net10.0'" />
   </ItemGroup>
 
   <ItemGroup>
     <!-- GeneratorRoundTripTests.cs references Dbf2ClassGenerator, which is not referenced on the
          net48 leg (D-02d). Both the reference condition above and this Compile Remove are required
          together. -->
-    <Compile Remove="GeneratorRoundTripTests.cs" Condition="'$(TargetFramework)'!='net8.0'" />
+    <Compile Remove="GeneratorRoundTripTests.cs" Condition="'$(TargetFramework)'!='net10.0'" />
   </ItemGroup>
 
   <ItemGroup>
