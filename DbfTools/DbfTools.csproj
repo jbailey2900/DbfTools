@@ -2,9 +2,38 @@
 
   <PropertyGroup>
     <TargetFramework>netstandard2.0</TargetFramework>
-    <AssemblyVersion>1.0.0716.2252</AssemblyVersion>
-    <FileVersion>1.0.0716.2252</FileVersion>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
+
+    <!--
+      WR-06: package identity, declared explicitly.
+
+      Before this, the project was IsPackable=true with NO metadata at all, and CI packed it on every
+      run. `dotnet pack` therefore emitted DbfTools.1.0.0.nupkg using the SDK's DEFAULT Version, while
+      AssemblyVersion/FileVersion said 1.0.0716.2252. The package version and the assembly identity
+      INSIDE that package were already inconsistent, on a milestone whose Core Value is shipping "a
+      properly versioned NuGet package".
+
+      Version is now the single source of truth: AssemblyVersion and FileVersion are DELIBERATELY not
+      set, so the SDK derives both from Version and the two cannot drift apart again. The old
+      1.0.0716.2252 literal was a date-stamped (0716 = a build date) obfuscation-era leftover, not a
+      semantic version, and is removed.
+
+      The REPO-04 pack guard in CI now reads this Version and asserts the produced .nupkg is named
+      DbfTools.<Version>.nupkg, so an accidental default can no longer pass as intentional.
+
+      NOTE: PackageLicenseExpression is deliberately NOT set. This repo has no LICENSE file, and
+      asserting a license the project does not actually carry would be worse than omitting it. Add
+      both together when the license is decided.
+    -->
+    <PackageId>DbfTools</PackageId>
+    <Version>1.0.0</Version>
+    <Authors>Jon Bailey</Authors>
+    <Company>Jon Bailey</Company>
+    <Description>Reads legacy dBASE/DBF files into typed objects or an ADO.NET DataTable. Targets netstandard2.0 and is consumable from .NET Framework 4.8 as well as modern .NET. Malformed input throws DbfFormatException rather than being silently swallowed.</Description>
+    <PackageTags>dbf;dbase;xbase;foxpro;parser;datatable</PackageTags>
+    <RepositoryUrl>https://github.com/jbailey2900/DbfTools</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
 
     <!--
       WR-10: PlatformTarget x64 was REMOVED. Nothing in this library requires a bitness: the struct
@@ -23,5 +52,10 @@
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
     <IsPackable>true</IsPackable>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- WR-06: PackageReadmeFile above requires the file to actually be packed. -->
+    <None Include="..\README.md" Pack="true" PackagePath="\" Visible="false" />
+  </ItemGroup>
 
 </Project>
