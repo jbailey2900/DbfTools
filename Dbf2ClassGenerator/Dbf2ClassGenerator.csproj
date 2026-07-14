@@ -8,8 +8,16 @@
 		<SelfContained>false</SelfContained>
 		<PublishSingleFile>true</PublishSingleFile>
 		<PublishReadyToRun>false</PublishReadyToRun>
-		<DebugType>none</DebugType>
-		<DebugSymbols>false</DebugSymbols>
+
+		<!--
+			WR-05: DebugType none becomes portable, matching DbfToCsv and DbfTools. Without a PDB, a
+			production stack trace from this app carries no file or line numbers. That rationale was
+			applied to DbfToCsv this phase and simply not carried across to the other console tool,
+			the one whose exception path (Environment.Exit from SingleRun/BatchRun, plus a
+			DbfFormatException escaping Process) is MORE likely to surface a raw stack trace to a user.
+			The now-redundant DebugSymbols=false is dropped; portable implies symbols are emitted.
+		-->
+		<DebugType>portable</DebugType>
 	</PropertyGroup>
 
 	<ItemGroup>
