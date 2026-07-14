@@ -151,8 +151,7 @@ any directory moves.
 
 ### Publish profile & trimming (TOOLS-02)
 
-- **D-10: FULL cleanup of `DbfToCsv/Properties/PublishProfiles/FolderProfile.pubxml`,
-  plus a fail-closed MSBuild guard.**
+- **D-10: FULL cleanup of `DbfToCsv/Properties/PublishProfiles/FolderProfile.pubxml`, plus a fail-closed MSBuild guard.** — Set `PublishTrimmed=false`, document the reflection hazard in the file, de-machine-pin `PublishDir`, drop the `SelfContained` override, and delete the orphaned `FodyWeavers.xml`.
 
   **CRITICAL CORRECTION — the trimming is LIVE, not inert.** Publish-profile properties
   are imported *after* the csproj `PropertyGroup` and **win**. The pubxml's
@@ -181,7 +180,8 @@ any directory moves.
   which requires `PublishTrimmed=false` and the hazard note to live *inside* that file —
   a deleted file can host neither. It would also cost the VS one-click publish flow.
 
-- **D-11 (add-on to D-10): Add a fail-closed MSBuild guard to `DbfToCsv.csproj`:**
+- **D-11 (add-on to D-10): Add a fail-closed MSBuild guard to `DbfToCsv.csproj`.** — A `BanPublishTrimmed` `<Target>` that errors the build whenever `PublishTrimmed` is `true`, proven RED-first:
+
   ```xml
   <Target Name="BanPublishTrimmed" BeforeTargets="Publish" Condition="'$(PublishTrimmed)' == 'true'">
     <Error Text="PublishTrimmed is incompatible with DbfTools' reflection-by-name property mapping. Trimming silently mis-maps DBF columns instead of failing loudly. See TOOLS-02." />

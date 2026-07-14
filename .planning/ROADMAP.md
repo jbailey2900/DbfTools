@@ -193,10 +193,21 @@ Plans:
 **Plans**: 5 plans
 
 Plans:
+**Wave 1**
+
 - [ ] 05-01-PLAN.md — Land the REPO-04 solution-pack guard in CI, RED-first against the real three-nupkg state
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
 - [ ] 05-02-PLAN.md — Directory.Build.props + Directory.Packages.props (CPM) + default-deny IsPackable; turns the pack guard GREEN
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
 - [ ] 05-03-PLAN.md — Converge both console tools on net10.0 and absorb the forced test-project/CI ripple
 - [ ] 05-04-PLAN.md — Fail-closed BanPublishTrimmed guard (RED-first) + FolderProfile.pubxml cleanup
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
 - [ ] 05-05-PLAN.md — End-to-end EXE smoke for both tools + memo-free fixture + REPO-02/REPO-03 CI guards
 
 ### Phase 6: Packaging & Private Feed Auth

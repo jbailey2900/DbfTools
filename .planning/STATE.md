@@ -4,9 +4,9 @@ milestone: v1.0.0
 milestone_name: "**Goal**: v1.0.0 exists on GitHub Packages and is PROVEN restorable and runnable from a clean net48 consumer — the milestone's definition of done. The irreversible tag is only cut after a full dry run has exercised the entire pipeline."
 current_phase: 5
 current_phase_name: Repo Restructure & Console Tool Modernization
-status: planning
+status: executing
 stopped_at: Phase 5 context gathered
-last_updated: "2026-07-14T18:28:41.112Z"
+last_updated: "2026-07-14T19:07:12.526Z"
 progress:
   total_phases: 7
   completed_phases: 4
@@ -39,7 +39,7 @@ different repo.
 
 **Phase:** 5 — Repo Restructure & Console Tool Modernization
 **Plan:** Not started
-**Status:** Ready to plan
+**Status:** Ready to execute
 
 **Progress:** [██████████] 100%
 
