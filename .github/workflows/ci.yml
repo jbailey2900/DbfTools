@@ -558,11 +558,25 @@ jobs:
             Write-Error "Expected exactly 1 .nupkg, found $($nupkgs.Count): $($nupkgs.Name -join ', ')"
             exit 1
           }
-          if ($nupkgs[0].Name -notmatch '^DbfTools\.\d') {
-            Write-Error "The single .nupkg is '$($nupkgs[0].Name)', expected DbfTools.*.nupkg"
+
+          # WR-06: the assertion used to be `-notmatch '^DbfTools\.\d'`, which happily accepted the
+          # SDK's ACCIDENTAL default version. DbfTools declared no <Version> at all, so pack emitted
+          # DbfTools.1.0.0.nupkg while the assembly inside said 1.0.0716.2252 -- and this guard
+          # confirmed only that *a* package existed, not that it was the one anyone intended to ship.
+          # Read the DECLARED version out of the csproj and require the artifact to match it exactly.
+          # No magic constant here: bumping <Version> in the csproj is all that is ever needed.
+          $declaredVersion = ([xml](Get-Content DbfTools/DbfTools.csproj)).Project.PropertyGroup.Version |
+                              Where-Object { $_ } | Select-Object -First 1
+          if (-not $declaredVersion) {
+            Write-Error "DbfTools.csproj declares no <Version> -- pack would fall back to the SDK default and the shipped package version would be an accident."
             exit 1
           }
-          Write-Host "Pack guard passed: exactly one nupkg, $($nupkgs[0].Name)"
+          $expected = "DbfTools.$declaredVersion.nupkg"
+          if ($nupkgs[0].Name -ne $expected) {
+            Write-Error "The single .nupkg is '$($nupkgs[0].Name)', expected '$expected' (from DbfTools.csproj <Version>$declaredVersion</Version>). Package identity and declared version have drifted."
+            exit 1
+          }
+          Write-Host "Pack guard passed: exactly one nupkg, $($nupkgs[0].Name), matching the declared <Version> $declaredVersion."
 
       - name: Test (net48 runtime proof)
         run: dotnet test DbfToolsTests/DbfToolsTests.csproj -c Release --no-build -f net48 --filter "TestCategory!=Integration" --logger "trx;LogFileName=net48.trx" --results-directory TestResults
