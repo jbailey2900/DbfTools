@@ -6,12 +6,12 @@ current_phase: 03
 current_phase_name: netstandard2-0-retarget-net48-runtime-proof-hard-gate
 status: executing
 stopped_at: Completed 03-01-PLAN.md
-last_updated: "2026-07-14T14:58:43.223Z"
+last_updated: "2026-07-14T15:10:29.230Z"
 progress:
   total_phases: 7
   completed_phases: 2
   total_plans: 17
-  completed_plans: 15
+  completed_plans: 16
   percent: 29
 ---
 
@@ -38,10 +38,10 @@ different repo.
 ## Current Position
 
 **Phase:** 03 (netstandard2-0-retarget-net48-runtime-proof-hard-gate) — EXECUTING
-**Plan:** 3 of 4
+**Plan:** 4 of 4
 **Status:** Ready to execute
 
-**Progress:** [█████████░] 88%
+**Progress:** [█████████░] 94%
 
 ---
 
@@ -69,6 +69,7 @@ different repo.
 | Phase 02 P05 | 6min | 2 tasks | 7 files |
 | Phase 03 P01 | 5min | 2 tasks | 1 files |
 | Phase 03 P02 | 15min | 3 tasks | 2 files |
+| Phase 03 P03 | 8min | 3 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -118,6 +119,11 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 - [Phase 03]: FieldSpec's init accessors changed to set rather than adding an IsExternalInit shim -- FieldSpec is a private nested class, so this is a zero-API-impact change (D-02c).
 - [Phase 03]: coverlet.collector, the Dbf2ClassGenerator ProjectReference, and GeneratorRoundTripTests.cs are all TFM-conditioned/excluded on net48 -- none ship net462/netstandard2.0-compatible assets or targets for that leg (D-02a, D-02d).
 - [Phase 03]: MSTest.TestFramework/TestAdapter 4.3.2 and Microsoft.NET.Test.Sdk 18.7.0 left unconditioned and unchanged for the multi-target -- all three already ship net462 assets, verified against the restored package cache (D-03).
+- [Phase ?]: Job ids are the literal strings test and net48-smoke with no name: override -- matches rulesets/master.json's required_status_checks verbatim (T-03-08).
+- [Phase ?]: Anti-false-green floor set to 40 passed tests (D-04) -- below the local 69-passed net48 baseline, far above zero.
+- [Phase ?]: actions/checkout, actions/setup-dotnet, actions/upload-artifact all pinned to full 40-char commit SHAs resolved via gh api at authoring time (T-03-06).
+- [Phase ?]: No needs: between test and net48-smoke -- they run independently/in parallel per D-04; needs: reserved for Phase 6's release job.
+- [Phase ?]: DbfToolsNet deliberately excluded from both CI jobs' test scope (D-09) -- full-solution build compiles it but no test step targets it.
 
 ### Hard Gates (do not violate)
 
@@ -182,7 +188,7 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 **Stopped at:** Completed 03-01-PLAN.md
 **Resume file:** None
 
-**Last session:** 2026-07-14T14:57:10.811Z
+**Last session:** 2026-07-14T15:09:03.526Z
 
 **Next action:** `/gsd-discuss-phase 2`
 

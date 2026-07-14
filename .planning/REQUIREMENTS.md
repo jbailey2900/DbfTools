@@ -77,9 +77,9 @@ The crux of the milestone. Compiling to netstandard2.0 is NOT proof it loads und
 
 ### CI/CD (CI)
 
-- [ ] **CI-01**: A build+test workflow runs on push and PR
-- [ ] **CI-02**: The workflow builds and tests the library on `ubuntu-latest`
-- [ ] **CI-03**: The net48 smoke test runs on `windows-latest` as a required gate
+- [x] **CI-01**: A build+test workflow runs on push and PR
+- [x] **CI-02**: The workflow builds and tests the library on `ubuntu-latest`
+- [x] **CI-03**: The net48 smoke test runs on `windows-latest` as a required gate
 - [ ] **CI-04**: A release workflow triggers on a version tag: build → test → pack → publish to GitHub Packages
 - [ ] **CI-05**: `nuget push` is gated on tests passing — a red test suite cannot publish
 - [ ] **CI-06**: The release workflow grants `permissions: packages: write` and authenticates with `GITHUB_TOKEN` for same-repo publish
@@ -176,9 +176,9 @@ Populated during roadmap creation (2026-07-13). Phase names are in `.planning/RO
 | COMPAT-02 | Phase 3 | Complete |
 | COMPAT-03 | Phase 3 | Pending |
 | COMPAT-05 | Phase 3 | Complete |
-| CI-01 | Phase 3 | Pending |
-| CI-02 | Phase 3 | Pending |
-| CI-03 | Phase 3 | Pending |
+| CI-01 | Phase 3 | Complete |
+| CI-02 | Phase 3 | Complete |
+| CI-03 | Phase 3 | Complete |
 | CONS-01 | Phase 4 | Pending |
 | CONS-02 | Phase 4 | Pending |
 | CONS-03 | Phase 4 | Pending |
