@@ -29,42 +29,21 @@
   </ItemGroup>
 
   <!--
-    WR-11 / TOOLS-02: UndefineProperties strips PublishTrimmed before it reaches DbfTools.csproj.
-    Without this, `dotnet publish -p:PublishTrimmed=true` sets a GLOBAL MSBuild property that
-    propagates through this ProjectReference into the netstandard2.0 library, and the .NET SDK's
-    OWN framework-reference check (NETSDK1124, "Trimming assemblies requires .NET Core 3.0 or
-    higher") fails the referenced project's build before DbfToCsv's own BanPublishTrimmed target
-    ever runs, masking our diagnostic message with an unrelated one about a project that was
-    never meant to be trimmed in the first place (it is a library reference, not the published
-    app). Undefining it here lets DbfTools.csproj build normally so control reaches DbfToCsv's own
-    publish pipeline, where BanPublishTrimmed is the error the developer actually sees.
+    CR-01 / TOOLS-02: UndefineProperties strips PublishTrimmed/PublishAot before they reach
+    DbfTools.csproj. Without this, `dotnet publish -p:PublishTrimmed=true` sets a GLOBAL MSBuild
+    property that propagates through this ProjectReference into the netstandard2.0 library, and the
+    .NET SDK's OWN framework-reference check (NETSDK1124, "Trimming assemblies requires .NET Core
+    3.0 or higher") fails the referenced project's build before the BanPublishTrimmed target ever
+    runs, masking our diagnostic with an unrelated one about a project that was never meant to be
+    trimmed in the first place (it is a library reference, not the published app). Undefining them
+    here lets DbfTools.csproj build normally so control reaches this app's own publish pipeline,
+    where BanPublishTrimmed is the error the developer actually sees.
+
+    The BanPublishTrimmed target itself now lives in Directory.Build.props (repo-wide default-deny),
+    NOT here. Do not re-add a local copy.
   -->
   <ItemGroup>
-    <ProjectReference Include="..\DbfTools\DbfTools.csproj" UndefineProperties="PublishTrimmed" />
+    <ProjectReference Include="..\DbfTools\DbfTools.csproj" UndefineProperties="PublishTrimmed;PublishAot" />
   </ItemGroup>
-
-  <!--
-    WR-11 / TOOLS-02: PublishTrimmed is banned outright, not merely defaulted off. A code comment
-    cannot fail a build, so this is an MSBuild Target, not prose. DbfTools maps DBF columns to CLR
-    properties BY NAME via reflection; the trimmer treats an unreferenced property as dead and
-    removes it. That is not a crash: ReadDbf T's reflection loop just finds nothing to write to,
-    and the column silently reads as its default value. DbfToCsv is safe today only because it
-    uses the non-generic DataTable path instead of ReadDbf T, one refactor away from silent,
-    exception-free data loss. This guard is fail-closed across all three ways PublishTrimmed can be
-    set true: FolderProfile.pubxml, dotnet publish -p:PublishTrimmed=true, and the VS Publish
-    button all route through the Publish target this hooks.
-
-    BeforeTargets is "Publish;PrepareForPublish", not just "Publish". Empirically confirmed (via
-    a -v:diag target-id ordering trace) that "Publish" itself is the LAST target MSBuild's publish
-    pipeline runs: PrepareForPublish, PrepareForILLink, _RunILLink, ILLink (the actual trimmer),
-    ComputeFilesToPublish, and CopyFilesToPublishDirectory all run first. A guard hooked only to
-    "Publish" still lets the SDK trim the assemblies and copy a trimmed DbfToCsv.exe into the
-    publish directory before the Error fires, so the corrupt artifact gets produced anyway, on
-    disk, even though the command exits non-zero. Hooking PrepareForPublish, which runs before
-    PrepareForILLink, stops the trimmer from running at all.
-  -->
-  <Target Name="BanPublishTrimmed" BeforeTargets="Publish;PrepareForPublish" Condition="'$(PublishTrimmed)' == 'true'">
-    <Error Text="PublishTrimmed is incompatible with DbfTools' reflection-by-name property mapping. Trimming silently mis-maps DBF columns instead of failing loudly. See TOOLS-02." />
-  </Target>
 
 </Project>
