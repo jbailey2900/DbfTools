@@ -53,13 +53,14 @@ machine and cannot be reproduced by CI.
 
 ## Languages
 
-- C# 12+ (.NET 8.0, .NET 10.0) — Core library and console applications
+- C# — the library targets netstandard2.0; the console apps target .NET 8.0 / .NET 10.0 and may use newer language features
 
 ## Runtime
 
-- .NET 8.0 — `DbfTools`, `Dbf2ClassGenerator`, `DbfToolsTests`
+- netstandard2.0 — `DbfTools` (the library; consumable from .NET Framework 4.8 and modern .NET)
+- .NET 8.0 — `Dbf2ClassGenerator`
 - .NET 10.0 — `DbfToCsv` (latest stable)
-- netstandard2.0 — `DbfTools` (consumable from .NET Framework 4.8 and modern .NET)
+- `DbfToolsTests` multi-targets net48 + net8.0 — the net48 leg is what proves the net48-consumable constraint
 - x64 primary (specified in most projects)
 - Windows-specific (console applications)
 - NuGet
@@ -107,7 +108,7 @@ machine and cannot be reproduced by CI.
 
 ## Naming Patterns
 
-- PascalCase for all class files: `DbfReader.cs`, `DbfFieldReader.cs`, `Options.cs`
+- PascalCase for all class files: `DbfReader.cs`, `DbfFieldReader.cs`, `DbfPrologue.cs`
 - Task/logic files: `SingleRun.cs`, `BatchRun.cs`
 - Test files: `[ComponentName]Tests.cs` (e.g., `DbfToolTests.cs`)
 - Test data fixtures: `sample.cs`
@@ -121,8 +122,8 @@ machine and cannot be reproduced by CI.
 - Local variables: camelCase (`dbfFile`, `buffer`, `record`, `handle`, `br`, `fieldDescriptors`)
 - Properties: PascalCase (`Input`, `Output`, `InputFile`, `OutputFile`, `MaxValues`, `MinValues`)
 - Struct fields: camelCase in struct definitions (e.g., `fieldName`, `fieldType`, `fieldLen`, `headerLen`, `numRecords`)
-- Backing fields: auto-properties preferred (see `DbfTools/Options.cs`, `Dbf2ClassGenerator/Options/SingleOption.cs`)
-- Auto-properties with initialization: `public string Input { get; set; } = string.Empty;` (see `DbfTools/Options.cs`)
+- Backing fields: auto-properties preferred (see `Dbf2ClassGenerator/Options/SingleOption.cs`)
+- Auto-properties with initialization: `public string Input { get; set; } = string.Empty;`
 - Some properties without initialization: `public string InputFile { get; set; }` (see `Dbf2ClassGenerator/Options/SingleOption.cs`)
 - Private setters used: `public Dictionary<string, long> MaxValues { get; private set; }` (see `DbfTools/DbfFieldReader.cs`)
 
@@ -135,7 +136,7 @@ machine and cannot be reproduced by CI.
 - String properties often initialized with `= string.Empty` to prevent nullability warnings
 - Some properties left nullable intentionally (no initialization in option classes)
 - Mixed approach: explicit types in older/lower-level code (`BinaryReader br`, `FileStream fs`)
-- `var` used liberally in modern code: `var fields = new ArrayList()`, `var dbfReader = new DbfFieldReader()`
+- `var` used liberally in modern code: `var dbfReader = new DbfFieldReader()`
 - Pattern varies by file age and context
 - Enabled in all projects: `<ImplicitUsings>enable</ImplicitUsings>`
 - Global using for test projects: `global using Microsoft.VisualStudio.TestTools.UnitTesting;` (see `DbfToolsTests/GlobalUsings.cs`)
@@ -146,7 +147,6 @@ machine and cannot be reproduced by CI.
 
 - Attribute-based configuration: `[Option('i', "input", Required = true, HelpText = "...")]`
 - Properties use PascalCase naming: `public string Input { get; set; }`
-- Example from `DbfTools/Options.cs`:
 - Use `[Verb("name", HelpText = "...")]` attribute on option classes
 - Parser configured with `ParseArguments<Option1, Option2>(args)` — see `Dbf2ClassGenerator/Program.cs`
 - Handler methods registered with `.WithParsed<T>()` chaining
@@ -163,12 +163,23 @@ machine and cannot be reproduced by CI.
 
 ## Error Handling
 
-- Broad exception catching: `catch (Exception ex)`
-- Try-catch-finally blocks used for resource cleanup
-- Example from `DbfTools/DbfFieldReader.cs`:
+**In the library (`DbfTools/`) — malformed input throws; it is never swallowed.**
+
+- A malformed DBF raises `DbfFormatException` (see `DbfTools/DbfFormatException.cs`), carrying a
+  `DbfFormatReason` and the byte `Offset` at which the defect was found. It derives from `Exception`,
+  not `IOException`, so a caller catching I/O errors cannot accidentally swallow a format defect.
+- Reasons currently modelled: `FileTooShortForHeader`, `InvalidHeaderLength`, `InvalidRecordLength`,
+  `InvalidRecordCount`, `MissingFieldDescriptorTerminator`, `TruncatedFieldDescriptor`,
+  `TruncatedRecordData`, `UnsupportedFieldType`.
+- Do NOT add broad `catch (Exception ex)` handlers to the library, and do NOT return an empty
+  collection to signal failure. Both hide data corruption — the exact defect class this library was
+  hardened against. There are currently **zero** broad catches in `DbfTools/`; keep it that way.
+- Header and field-descriptor validation lives in `DbfTools/DbfPrologue.cs` and runs before any
+  record is read.
+
+**In the consumer apps (`DbfToCsv/`, `Dbf2ClassGenerator/`):**
+
 - Check before operations: `if (!File.Exists(file))` or `if (!Directory.Exists(path))`
-- Return empty collections on validation failure: `return new ArrayList()` or `return new List<T>()`
-- Example from `DbfTools/DbfFieldReader.cs`:
 - Use `Environment.Exit(exitCode)` for application-level errors — see `Dbf2ClassGenerator/Tasks/SingleRun.cs`
 - Exit codes: 0 = success, 1 = critical error, 2 = data validation error
 - Example:
@@ -197,8 +208,8 @@ machine and cannot be reproduced by CI.
 - Options objects passed as parameters: `Process(SingleOption option)`, `Process(BatchOption option)`
 - Generic type parameters used: `ReadDbf<T>() where T : new()`
 - Explicit types preferred over overloads
-- Collections returned (List<T>, ArrayList, DataTable)
-- Empty collections on error: `return new ArrayList()` instead of null
+- Collections returned (`List<T>`, `DataTable`). The library does not use `ArrayList`.
+- The library does NOT return an empty collection to signal an error — it throws `DbfFormatException`
 - Void for entry point methods (Task methods)
 - Int for return codes in top-level methods
 
@@ -317,35 +328,48 @@ machine and cannot be reproduced by CI.
 - **Circular imports:** None detected. Dependency direction is acyclic: consumers depend on DbfTools, DbfTools depends only on .NET BCL.
 - **Binary marshaling:** Struct layouts must exactly match DBF file format specification. Any change to struct field order/size breaks file reading. Use `[StructLayout(LayoutKind.Sequential, Pack = 1)]` to ensure no padding.
 - **Encoding:** All string fields use ASCII encoding (UTF-8 would break binary field reading due to variable byte widths). Assumption embedded in all field parsing.
-- **File format:** DBF 3.0 format assumed. Detection is rudimentary (first byte = version, no validation). Unknown DBF versions may silently parse incorrectly.
+- **File format:** DBF 3.0 format assumed. The header and field-descriptor block ARE validated before any record is read (`DbfTools/DbfPrologue.cs`), and a malformed file throws `DbfFormatException` rather than parsing incorrectly.
 
 ## Anti-Patterns
 
-### ArrayList Usage in DbfFieldReader.ReadDbf()
+These are the traps for THIS codebase. They are not descriptions of current code — they are the
+things that must not be reintroduced.
 
-### Hardcoded File Path in Tests
+### Reintroducing obfuscation
 
-### Exception Swallowing in DbfReader.ReadDbf<T>()
+Obfuscation is a POST-BUILD step, so it is invisible to the test suite: every test runs against the
+pre-obfuscation assembly and would stay green. Because the parser maps DBF columns to properties by
+name via reflection, any symbol renaming silently mis-maps POS data downstream instead of failing
+loudly. The CI guard in the `test` job (`git ls-files -- '*.nrproj'` plus a scoped content grep) is
+the only control in the repo that can see this class of regression. Do not weaken it.
 
-### No Validation of DBF Format
+### Swallowing a malformed DBF
+
+Returning an empty collection, or catching broadly and logging, converts data corruption into a
+silent wrong answer. The library throws `DbfFormatException` instead. Do not add `catch (Exception)`
+to `DbfTools/`.
+
+### Restoring the deleted `DbfToolsNet` parser
+
+It was deleted deliberately and is known to corrupt data (`'T'`-field misalignment; unmapped-column
+cursor desync). See the deletion commit and `.planning/PROJECT.md` Key Decisions. **Do not restore it.**
 
 ## Error Handling
 
-- DbfReader.ReadDbf<T>(): Catches all exceptions, logs to Console.WriteLine, returns empty list (masks errors)
-- DbfReader.ReadDbf(): Catches nothing, rethrows on error
-- DbfFieldReader.ReadDbf(): Closes file in finally, swallows all exceptions silently
-- Consumer apps (DbfToCsv, Dbf2ClassGenerator): Validate input file exists, exit with error code on exception
-- No use of result/Option types, validation, or structured error codes
+- `DbfReader.ReadDbf<T>()` / `DbfReader.ReadDataTable()` / `DbfFieldReader.ReadDbf()`: validate the
+  header and field descriptors up front (`DbfTools/DbfPrologue.cs`) and throw `DbfFormatException`
+  on any malformed input. Nothing is swallowed; no empty-collection-as-error signalling.
+- `DbfFormatException` carries a `DbfFormatReason` and the byte `Offset` of the defect, so a failure
+  says *what* was wrong and *where*.
+- Consumer apps (`DbfToCsv`, `Dbf2ClassGenerator`): validate input file exists, exit with an error code
+  on exception.
 
 ## Cross-Cutting Concerns
 
-- DbfToCsv: Console.WriteLine for errors
-- Dbf2ClassGenerator: Custom Logger class (`Dbf2ClassGenerator/Logger.cs`) with timestamp and log level
-- DbfTools: No logging; errors caught broadly with Console.WriteLine
-- Inconsistent approach across projects
-- File existence checked in consumer apps before passing to DbfReader
-- No validation inside DbfReader for DBF format correctness
-- No input sanitization for numeric field parsing (relies on TryParse)
+- `DbfToCsv`: `Console.Error.WriteLine` for errors
+- `Dbf2ClassGenerator`: custom `Logger` class (`Dbf2ClassGenerator/Logger.cs`) with timestamp and log level
+- `DbfTools` (library): no logging — it throws rather than reports. Logging is the caller's business.
+- File existence is checked in the consumer apps before the path reaches `DbfReader`
 
 <!-- GSD:architecture-end -->
 
