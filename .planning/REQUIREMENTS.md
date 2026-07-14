@@ -48,7 +48,7 @@ The crux of the milestone. Compiling to netstandard2.0 is NOT proof it loads und
 
 - [x] **COMPAT-01**: The library targets `netstandard2.0` and builds clean
 - [x] **COMPAT-02**: A .NET Framework 4.8 test project references the library and EXECUTES real parse operations against it — proving runtime load, not just compilation
-- [ ] **COMPAT-03**: The net48 smoke test runs in CI as a required, blocking gate
+- [x] **COMPAT-03**: The net48 smoke test runs in CI as a required, blocking gate
 - [ ] **COMPAT-04**: A pack-time smoke test consumes the actual built `.nupkg` from a throwaway local feed and runs against it — catching packaging defects that a `ProjectReference` test structurally cannot see
 - [x] **COMPAT-05**: `System.Data.DataTable` usage in `DtDbfReader` is confirmed working under netstandard2.0 (research says yes; this verifies it)
 
@@ -174,7 +174,7 @@ Populated during roadmap creation (2026-07-13). Phase names are in `.planning/RO
 | API-08 | Phase 2 | Complete |
 | COMPAT-01 | Phase 3 | Complete |
 | COMPAT-02 | Phase 3 | Complete |
-| COMPAT-03 | Phase 3 | Pending |
+| COMPAT-03 | Phase 3 | Complete |
 | COMPAT-05 | Phase 3 | Complete |
 | CI-01 | Phase 3 | Complete |
 | CI-02 | Phase 3 | Complete |

@@ -38,7 +38,7 @@ passes converged on the same sequence independently:
 
 - [x] **Phase 1: Characterization Test Harness** - Build the regression oracle: synthetic byte-level DBF fixtures asserting every field value (completed 2026-07-13)
 - [x] **Phase 2: API Hardening** - Fix the parser contract: List<T>, propagating exceptions, bounds checks, dependency removal (completed 2026-07-13)
-- [ ] **Phase 3: netstandard2.0 Retarget + net48 Runtime Proof (HARD GATE)** - Prove a net48 process loads and executes the library, in CI
+- [x] **Phase 3: netstandard2.0 Retarget + net48 Runtime Proof (HARD GATE)** - Prove a net48 process loads and executes the library, in CI (completed 2026-07-14)
 - [ ] **Phase 4: Consolidation & De-Obfuscation** - Delete DbfToolsNet and both .nrproj files — gated on Phase 3 green
 - [ ] **Phase 5: Repo Restructure & Console Tool Modernization** - One packable project, centralized build config, tools on consistent TFMs
 - [ ] **Phase 6: Packaging & Private Feed Auth** - Produce a correct .nupkg, prove it installs from the private feed, wire the release workflow
@@ -147,7 +147,7 @@ Plans:
 
 **Wave 4** *(blocked on Wave 3)*
 
-- [ ] 03-04-PLAN.md — Commit `rulesets/master.json`, flip `branching_strategy` to phase-branch (D-08), amend criterion #5 (D-09), then APPLY the ruleset — the blocking gate (COMPAT-03, CI-03) [wave 4]
+- [x] 03-04-PLAN.md — Commit `rulesets/master.json`, flip `branching_strategy` to phase-branch (D-08), amend criterion #5 (D-09), then APPLY the ruleset — the blocking gate (COMPAT-03, CI-03) [wave 4]
 
 ### Phase 4: Consolidation & De-Obfuscation
 
@@ -216,7 +216,7 @@ Plans:
 |-------|----------------|--------|-----------|
 | 1. Characterization Test Harness | 8/8 | Complete    | 2026-07-13 |
 | 2. API Hardening | 5/5 | Complete    | 2026-07-13 |
-| 3. netstandard2.0 Retarget + net48 Runtime Proof | 3/4 | In Progress|  |
+| 3. netstandard2.0 Retarget + net48 Runtime Proof | 4/4 | Complete    | 2026-07-14 |
 | 4. Consolidation & De-Obfuscation | 0/? | Not started | - |
 | 5. Repo Restructure & Console Tool Modernization | 0/? | Not started | - |
 | 6. Packaging & Private Feed Auth | 0/? | Not started | - |
