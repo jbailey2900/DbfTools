@@ -150,6 +150,90 @@ jobs:
 
           echo "Guard passed: no tracked .nrproj files; no DbfToolsNet/_Secure/.NET Reactor references in scoped build inputs."
 
+      # Central Package Management (Directory.Packages.props) and in-repo project linkage
+      # (ProjectReference, never PackageReference, to DbfTools.csproj) are both true today but
+      # nothing continuously enforces either invariant. This guard makes them enforced facts,
+      # not just facts (REPO-02, REPO-03).
+      - name: Assert central package management is intact (REPO-02/REPO-03)
+        shell: bash
+        run: |
+          # REPO-02: no .csproj may carry an inline package version -- Directory.Packages.props is
+          # the single source of truth. Every git grep below is scoped to '*.csproj' only, so this
+          # workflow file can never self-match and no self-exclusion pathspec is needed.
+          #
+          # git grep is TRI-state, not binary: 0 = matched, 1 = no match, >=2 = git itself errored
+          # (bad pathspec, bad regex, git version change on the runner image). An
+          # `if git grep ...; then fail; fi` collapses >=2 into the pass branch, yielding a green
+          # required check that scanned nothing -- the exact false-green class the CONS-02 guard
+          # above exists to prevent. Same idiom, verbatim in shape, used here.
+          set +e
+          INLINE_VERSIONS="$(git grep -n -E 'PackageReference[^/]*Version=' -- '*.csproj')"
+          RC=$?
+          set -e
+          case "$RC" in
+            0)
+              echo "::error::Inline PackageReference version(s) found in a .csproj -- Directory.Packages.props must be the sole source of truth (REPO-02):"
+              echo "$INLINE_VERSIONS"
+              exit 1
+              ;;
+            1)
+              : # no match -- clean
+              ;;
+            *)
+              echo "::error::git grep failed (exit $RC) while scanning for inline PackageReference versions -- the REPO-02 guard did NOT run. Refusing to report green."
+              exit 1
+              ;;
+          esac
+
+          # REPO-03: no project may reference DbfTools as a PACKAGE -- only ProjectReference is
+          # legitimate for an in-repo library.
+          set +e
+          PACKAGE_REFS="$(git grep -n -E 'PackageReference Include="DbfTools"' -- '*.csproj')"
+          RC=$?
+          set -e
+          case "$RC" in
+            0)
+              echo "::error::A .csproj references DbfTools as a PackageReference instead of a ProjectReference (REPO-03):"
+              echo "$PACKAGE_REFS"
+              exit 1
+              ;;
+            1)
+              : # no match -- clean
+              ;;
+            *)
+              echo "::error::git grep failed (exit $RC) while scanning for a DbfTools PackageReference -- the REPO-03 guard did NOT run. Refusing to report green."
+              exit 1
+              ;;
+          esac
+
+          # Positive controls (D-05/D-06 doctrine): a negative-only guard goes vacuous the moment
+          # its pattern is typo'd. Assert known-present content, not just the absence of a pattern.
+          if [ ! -f Directory.Packages.props ]; then
+            echo "::error::Directory.Packages.props not found -- Central Package Management is not active."
+            exit 1
+          fi
+          if ! grep -q 'ManagePackageVersionsCentrally>true<' Directory.Packages.props; then
+            echo "::error::Directory.Packages.props does not set ManagePackageVersionsCentrally to true -- CPM is not active."
+            exit 1
+          fi
+          PV_COUNT="$(grep -c '<PackageVersion ' Directory.Packages.props)"
+          if [ "$PV_COUNT" -lt 6 ]; then
+            echo "::error::Directory.Packages.props declares only $PV_COUNT PackageVersion entries, expected at least 6 -- the REPO-02 guard's positive control would itself be vacuous."
+            exit 1
+          fi
+
+          # REPO-03's positive half: the linkage must actually EXIST, as a ProjectReference, in
+          # exactly the 3 consuming projects (DbfToCsv, Dbf2ClassGenerator, DbfToolsTests) --
+          # proves the grep machinery above is matching real content, not scanning nothing.
+          PROJECT_REF_FILES="$(git grep -c -F 'ProjectReference Include="..\DbfTools\DbfTools.csproj"' -- '*.csproj' | wc -l)"
+          if [ "$PROJECT_REF_FILES" -ne 3 ]; then
+            echo "::error::Expected exactly 3 .csproj files with a ProjectReference to DbfTools.csproj, found $PROJECT_REF_FILES -- REPO-03's positive control failed."
+            git grep -F 'ProjectReference Include="..\DbfTools\DbfTools.csproj"' -- '*.csproj' || true
+            exit 1
+          fi
+
+          echo "Guard passed: $PV_COUNT PackageVersion entries under CPM, no inline .csproj versions, no DbfTools PackageReference, 3 ProjectReference(s) to DbfTools.csproj confirmed."
+
   net48-smoke:
     runs-on: windows-latest
     steps:
