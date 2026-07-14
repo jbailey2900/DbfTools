@@ -71,16 +71,24 @@ machine and cannot be reproduced by CI.
 - .NET SDK (Microsoft.NET.Sdk) — Modern build system for C# projects
 - System.Data — DataTable support for DBF-to-relational mapping
 - System.Runtime.InteropServices — P/Invoke for memory marshalling (GCHandle, Marshal operations)
-- MSTest 2.2.10 — Unit testing framework
-- Microsoft.NET.Test.Sdk 17.5.0 — Test infrastructure
-- coverlet.collector 3.2.0 — Code coverage collection
-- Costura.Fody 6.2.0 — IL weaving for embedding dependencies in DbfToCsv output
+- MSTest 4.3.2 (`MSTest.TestFramework` + `MSTest.TestAdapter`) — Unit testing framework
+- Microsoft.NET.Test.Sdk 18.7.0 — Test infrastructure
+- coverlet.collector 10.0.1 — Code coverage collection
 
 ## Key Dependencies
 
-- `CommandLineParser` 2.9.1 — Command-line argument parsing for all console applications (`DbfTools`, `Dbf2ClassGenerator`, `DbfToCsv`)
-- `CsvHelper` 33.1.0 — CSV file writing for `DbfToCsv` application
-- `Costura.Fody` 6.2.0 — Embeds dependencies into single executable for `DbfToCsv`
+**The `DbfTools` library has ZERO package dependencies** — it is a pure netstandard2.0 assembly over
+the BCL. Keep it that way: every dependency added here becomes a transitive dependency Crossbow (net48)
+must resolve from the private feed.
+
+Console apps only:
+
+- `CommandLineParser` 2.9.1 — Command-line argument parsing (`Dbf2ClassGenerator`, `DbfToCsv`)
+- `CsvHelper` 33.1.0 — CSV file writing (`DbfToCsv`)
+
+Costura.Fody was REMOVED from `DbfToCsv` (an IL-weaving assembly embedder; it was the source of the
+build's only remaining Fody warning). A stale `DbfToCsv/FodyWeavers.xml` still exists on disk but is
+inert — no `Costura.Fody` PackageReference remains.
 
 ## Configuration
 
