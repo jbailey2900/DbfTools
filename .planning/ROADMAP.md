@@ -190,7 +190,14 @@ Plans:
   4. `PublishTrimmed` is `false` for `DbfToCsv` in `FolderProfile.pubxml`, with the reflection-mapping hazard documented in the file so it is not silently reintroduced.
   5. Every test from Phases 1–3 (including the net48 smoke test in CI) is still green from the new paths.
 
-**Plans**: TBD
+**Plans**: 5 plans
+
+Plans:
+- [ ] 05-01-PLAN.md — Land the REPO-04 solution-pack guard in CI, RED-first against the real three-nupkg state
+- [ ] 05-02-PLAN.md — Directory.Build.props + Directory.Packages.props (CPM) + default-deny IsPackable; turns the pack guard GREEN
+- [ ] 05-03-PLAN.md — Converge both console tools on net10.0 and absorb the forced test-project/CI ripple
+- [ ] 05-04-PLAN.md — Fail-closed BanPublishTrimmed guard (RED-first) + FolderProfile.pubxml cleanup
+- [ ] 05-05-PLAN.md — End-to-end EXE smoke for both tools + memo-free fixture + REPO-02/REPO-03 CI guards
 
 ### Phase 6: Packaging & Private Feed Auth
 
