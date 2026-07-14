@@ -63,7 +63,7 @@ The crux of the milestone. Compiling to netstandard2.0 is NOT proof it loads und
 
 - [x] **REPO-01**: `Directory.Build.props` centralizes shared MSBuild properties across projects
 - [x] **REPO-02**: `Directory.Packages.props` (Central Package Management) eliminates the version drift currently present across projects
-- [ ] **REPO-03**: Console apps reference the library via `ProjectReference` in-repo (never `PackageReference` internally)
+- [x] **REPO-03**: Console apps reference the library via `ProjectReference` in-repo (never `PackageReference` internally)
 - [x] **REPO-04**: Exactly ONE project is packable; CI packs it by explicit path, never the solution
 
 ### Packaging (PKG)
@@ -95,7 +95,7 @@ The crux of the milestone. Compiling to netstandard2.0 is NOT proof it loads und
 
 - [x] **TOOLS-01**: `DbfToCsv` and `Dbf2ClassGenerator` build against the consolidated library on consistent, current target frameworks
 - [x] **TOOLS-02**: `PublishTrimmed` is disabled for `DbfToCsv` (in `FolderProfile.pubxml`). Trimming is fundamentally incompatible with the parser's reflection-by-name property mapping. It is dormant today only because `DbfToCsv` uses the non-generic `DataTable` path — one refactor away from silent, exception-free data loss.
-- [ ] **TOOLS-03**: Both tools are verified to still work end-to-end after consolidation
+- [x] **TOOLS-03**: Both tools are verified to still work end-to-end after consolidation
 
 ### Release (REL)
 
@@ -185,11 +185,11 @@ Populated during roadmap creation (2026-07-13). Phase names are in `.planning/RO
 | CONS-04 | Phase 4 | Complete |
 | REPO-01 | Phase 5 | Complete |
 | REPO-02 | Phase 5 | Complete |
-| REPO-03 | Phase 5 | Pending |
+| REPO-03 | Phase 5 | Complete |
 | REPO-04 | Phase 5 | Complete |
 | TOOLS-01 | Phase 5 | Complete |
 | TOOLS-02 | Phase 5 | Complete |
-| TOOLS-03 | Phase 5 | Pending |
+| TOOLS-03 | Phase 5 | Complete |
 | PKG-01 | Phase 6 | Pending |
 | PKG-02 | Phase 6 | Pending |
 | PKG-03 | Phase 6 | Pending |

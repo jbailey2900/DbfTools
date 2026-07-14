@@ -40,7 +40,7 @@ passes converged on the same sequence independently:
 - [x] **Phase 2: API Hardening** - Fix the parser contract: List<T>, propagating exceptions, bounds checks, dependency removal (completed 2026-07-13)
 - [x] **Phase 3: netstandard2.0 Retarget + net48 Runtime Proof (HARD GATE)** - Prove a net48 process loads and executes the library, in CI (completed 2026-07-14)
 - [x] **Phase 4: Consolidation & De-Obfuscation** - Delete DbfToolsNet and both .nrproj files — gated on Phase 3 green (completed 2026-07-14)
-- [ ] **Phase 5: Repo Restructure & Console Tool Modernization** - One packable project, centralized build config, tools on consistent TFMs
+- [x] **Phase 5: Repo Restructure & Console Tool Modernization** - One packable project, centralized build config, tools on consistent TFMs (completed 2026-07-14)
 - [ ] **Phase 6: Packaging & Private Feed Auth** - Produce a correct .nupkg, prove it installs from the private feed, wire the release workflow
 - [ ] **Phase 7: Release v1.0.0** - Prerelease dry run, then the irreversible tag; prove restore + execute from net48
 
@@ -190,7 +190,7 @@ Plans:
   4. `PublishTrimmed` is `false` for `DbfToCsv` in `FolderProfile.pubxml`, with the reflection-mapping hazard documented in the file so it is not silently reintroduced.
   5. Every test from Phases 1–3 (including the net48 smoke test in CI) is still green from the new paths.
 
-**Plans**: 4/5 plans executed
+**Plans**: 5/5 plans complete
 
 Plans:
 **Wave 1**
@@ -208,7 +208,7 @@ Plans:
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
-- [ ] 05-05-PLAN.md — End-to-end EXE smoke for both tools + memo-free fixture + REPO-02/REPO-03 CI guards
+- [x] 05-05-PLAN.md — End-to-end EXE smoke for both tools + memo-free fixture + REPO-02/REPO-03 CI guards
 
 ### Phase 6: Packaging & Private Feed Auth
 
@@ -250,7 +250,7 @@ Plans:
 | 2. API Hardening | 5/5 | Complete    | 2026-07-13 |
 | 3. netstandard2.0 Retarget + net48 Runtime Proof | 4/4 | Complete    | 2026-07-14 |
 | 4. Consolidation & De-Obfuscation | 3/3 | Complete    | 2026-07-14 |
-| 5. Repo Restructure & Console Tool Modernization | 4/5 | In Progress|  |
+| 5. Repo Restructure & Console Tool Modernization | 5/5 | Complete   | 2026-07-14 |
 | 6. Packaging & Private Feed Auth | 0/? | Not started | - |
 | 7. Release v1.0.0 | 0/? | Not started | - |
 

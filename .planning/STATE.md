@@ -4,15 +4,15 @@ milestone: v1.0.0
 milestone_name: "**Goal**: v1.0.0 exists on GitHub Packages and is PROVEN restorable and runnable from a clean net48 consumer — the milestone's definition of done. The irreversible tag is only cut after a full dry run has exercised the entire pipeline."
 current_phase: 05
 current_phase_name: repo-restructure-console-tool-modernization
-status: executing
-stopped_at: Completed 05-01-PLAN.md
-last_updated: "2026-07-14T19:55:43.468Z"
+status: verifying
+stopped_at: Completed 05-05-PLAN.md
+last_updated: "2026-07-14T20:13:12.664Z"
 progress:
   total_phases: 7
-  completed_phases: 4
+  completed_phases: 5
   total_plans: 25
-  completed_plans: 24
-  percent: 57
+  completed_plans: 25
+  percent: 71
 ---
 
 # Project State: DbfTools
@@ -39,9 +39,9 @@ different repo.
 
 **Phase:** 05 (repo-restructure-console-tool-modernization) — EXECUTING
 **Plan:** 5 of 5
-**Status:** Ready to execute
+**Status:** Phase complete — ready for verification
 
-**Progress:** [██████████] 96%
+**Progress:** [██████████] 100%
 
 ---
 
@@ -78,6 +78,7 @@ different repo.
 | Phase 05 P02 | 15min | 3 tasks | 6 files |
 | Phase 05 P03 | 6min | 3 tasks | 4 files |
 | Phase 05 P04 | 16min | 3 tasks | 4 files |
+| Phase 05 P05 | 22min | 3 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -155,6 +156,8 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 - [Phase ?]: [Phase 05-04]: ProjectReference to DbfTools.csproj carries UndefineProperties="PublishTrimmed" so a CLI -p:PublishTrimmed=true global override doesn't trip the SDK's own NETSDK1124 on the referenced netstandard2.0 library before BanPublishTrimmed runs; effective at build time, not at NuGet's restore-time graph walk (documented residual nuance in 05-04-SUMMARY.md).
 - [Phase ?]: [Phase 05-04]: FolderProfile.pubxml had never been tracked by git -- the blanket *.pubxml gitignore rule (written for ASP.NET web-deploy secrets) was silently swallowing it. Added a scoped negation rather than narrowing the blanket rule.
 - [Phase ?]: [Phase 05-04]: New /Publish/ gitignore rule placed AFTER the pre-existing lowercase publish/ rule (last-match-wins) so git check-ignore -v reports the explicit rule, not the core.ignorecase-dependent accidental match.
+- [Phase ?]: [Phase 05-05]: Used a synthetic DbfToolsTests/smoke.dbf (not sample.dbf) as DbfToCsv's EXE-smoke input -- sample.dbf's ASD Memo column makes ReadDataTable correctly throw DbfFormatException(UnsupportedFieldType).
+- [Phase ?]: [Phase 05-05]: REPO-02/REPO-03 CI guard reuses the CONS-02 tri-state git-grep idiom verbatim in shape; proven non-vacuous by observing it fail on two deliberate violations (inline version, DbfTools PackageReference) before trusting it green.
 
 ### Hard Gates (do not violate)
 
@@ -218,10 +221,10 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 
 ## Session Continuity
 
-**Stopped at:** Completed 05-01-PLAN.md
+**Stopped at:** Completed 05-05-PLAN.md
 **Resume file:** None
 
-**Last session:** 2026-07-14T19:53:47.783Z
+**Last session:** 2026-07-14T20:13:12.655Z
 
 **Next action:** `/gsd-discuss-phase 2`
 
