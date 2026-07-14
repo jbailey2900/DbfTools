@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.0.0
 milestone_name: "**Goal**: v1.0.0 exists on GitHub Packages and is PROVEN restorable and runnable from a clean net48 consumer — the milestone's definition of done. The irreversible tag is only cut after a full dry run has exercised the entire pipeline."
-current_phase: 5
-current_phase_name: Repo Restructure & Console Tool Modernization
+current_phase: 05
+current_phase_name: repo-restructure-console-tool-modernization
 status: executing
-stopped_at: Phase 5 context gathered
-last_updated: "2026-07-14T19:07:12.526Z"
+stopped_at: Completed 05-01-PLAN.md
+last_updated: "2026-07-14T19:17:18.819Z"
 progress:
   total_phases: 7
   completed_phases: 4
-  total_plans: 20
-  completed_plans: 20
+  total_plans: 25
+  completed_plans: 21
   percent: 57
 ---
 
@@ -31,17 +31,17 @@ progress:
 AND runnable from a .NET Framework 4.8 consumer. The Crossbow cutover is a separate effort in a
 different repo.
 
-**Current focus:** Phase 04 — consolidation-de-obfuscation
+**Current focus:** Phase 05 — repo-restructure-console-tool-modernization
 
 ---
 
 ## Current Position
 
-**Phase:** 5 — Repo Restructure & Console Tool Modernization
-**Plan:** Not started
+**Phase:** 05 (repo-restructure-console-tool-modernization) — EXECUTING
+**Plan:** 2 of 5
 **Status:** Ready to execute
 
-**Progress:** [██████████] 100%
+**Progress:** [████████░░] 84%
 
 ---
 
@@ -74,6 +74,7 @@ different repo.
 | Phase 04 P01 | 5min | 3 tasks | 1 files |
 | Phase 04 P02 | 6min | 3 tasks | 1 files |
 | Phase 04 P03 | 12min | 3 tasks | 2 files |
+| Phase 05 P01 | 10min | 2 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -141,6 +142,7 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 - [Phase ?]: Used the deletion commit's real full SHA (ae6ec1827c423135da2fe6aeccbc325b7a651607) verified live via git rev-parse, not the SHA string in 04-02-SUMMARY.md's prose which does not match any commit
 - [Phase ?]: Corrected exactly the 7 enumerated CLAUDE.md lines via scoped Edit calls; verified grep -c DbfToolsNet == 1 post-edit to prove no over-scrub occurred
 - [Phase ?]: Added the PROJECT.md deletion-record row as a new table row rather than folding it into an existing row, keeping the D-03 record and D-04 supersession flips independently auditable
+- [Phase ?]: Used the RESEARCH.md-drafted pwsh block verbatim for the pack-guard (Get-ChildItem -Filter *.nupkg); Task 1 empirically confirmed it does not over-match the .snupkg against this repo's real pack output.
 
 ### Hard Gates (do not violate)
 
@@ -204,10 +206,10 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 
 ## Session Continuity
 
-**Stopped at:** Phase 5 context gathered
-**Resume file:** .planning/phases/05-repo-restructure-console-tool-modernization/05-CONTEXT.md
+**Stopped at:** Completed 05-01-PLAN.md
+**Resume file:** None
 
-**Last session:** 2026-07-14T18:28:41.100Z
+**Last session:** 2026-07-14T19:17:18.810Z
 
 **Next action:** `/gsd-discuss-phase 2`
 

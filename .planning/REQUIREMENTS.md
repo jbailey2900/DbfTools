@@ -64,7 +64,7 @@ The crux of the milestone. Compiling to netstandard2.0 is NOT proof it loads und
 - [ ] **REPO-01**: `Directory.Build.props` centralizes shared MSBuild properties across projects
 - [ ] **REPO-02**: `Directory.Packages.props` (Central Package Management) eliminates the version drift currently present across projects
 - [ ] **REPO-03**: Console apps reference the library via `ProjectReference` in-repo (never `PackageReference` internally)
-- [ ] **REPO-04**: Exactly ONE project is packable; CI packs it by explicit path, never the solution
+- [x] **REPO-04**: Exactly ONE project is packable; CI packs it by explicit path, never the solution
 
 ### Packaging (PKG)
 
@@ -186,7 +186,7 @@ Populated during roadmap creation (2026-07-13). Phase names are in `.planning/RO
 | REPO-01 | Phase 5 | Pending |
 | REPO-02 | Phase 5 | Pending |
 | REPO-03 | Phase 5 | Pending |
-| REPO-04 | Phase 5 | Pending |
+| REPO-04 | Phase 5 | Complete |
 | TOOLS-01 | Phase 5 | Pending |
 | TOOLS-02 | Phase 5 | Pending |
 | TOOLS-03 | Phase 5 | Pending |
