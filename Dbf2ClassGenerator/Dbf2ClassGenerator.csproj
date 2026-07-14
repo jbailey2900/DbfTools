@@ -16,8 +16,15 @@
 		<PackageReference Include="CommandLineParser" />
 	</ItemGroup>
 
+	<!--
+		CR-01 / TOOLS-02: UndefineProperties strips PublishTrimmed/PublishAot before they reach
+		DbfTools.csproj, so that Directory.Build.props' repo-wide BanPublishTrimmed target is the
+		error the developer actually sees, rather than NETSDK1124 fired against the netstandard2.0
+		library (which was never the project being published). See Directory.Build.props for the ban
+		itself and the reflection-by-name rationale behind it.
+	-->
 	<ItemGroup>
-		<ProjectReference Include="..\DbfTools\DbfTools.csproj" />
+		<ProjectReference Include="..\DbfTools\DbfTools.csproj" UndefineProperties="PublishTrimmed;PublishAot" />
 	</ItemGroup>
 
 </Project>

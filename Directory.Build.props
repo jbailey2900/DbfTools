@@ -21,4 +21,55 @@
     <IsPackable Condition="'$(IsPackable)' == ''">false</IsPackable>
   </PropertyGroup>
 
+  <!--
+    CR-01 / TOOLS-02: trimming and AOT are banned REPO-WIDE, not per-project. A code comment cannot
+    fail a build, so this is an MSBuild Target, not prose.
+
+    WHY: DbfTools maps DBF columns to CLR properties BY NAME via reflection (PropertyInfo.SetValue).
+    The trimmer treats an unreferenced property as dead code and removes it. That is not a crash:
+    ReadDbf<T>'s reflection loop simply finds nothing to write to, and the column silently reads as
+    its default value. Silent, exception-free mis-mapping of POS data is the worst failure mode this
+    repo has. PublishAot implies trimming and carries the identical hazard.
+
+    WHY HERE, AND NOT IN EACH .csproj: this is a default-DENY, exactly like IsPackable above, and for
+    exactly the same reason. Under a per-project opt-in, the NEXT Exe someone adds to this repo is
+    trimmable by birth and nobody notices, which is precisely how Dbf2ClassGenerator ended up with
+    no ban at all while DbfToCsv had one. Hoisting makes the ban a property of the REPOSITORY.
+
+    BeforeTargets is "Publish;PrepareForPublish", not just "Publish". Empirically confirmed (via a
+    -v:diag target-id ordering trace) that "Publish" itself is the LAST target MSBuild's publish
+    pipeline runs: PrepareForPublish, PrepareForILLink, _RunILLink, ILLink (the actual trimmer),
+    ComputeFilesToPublish and CopyFilesToPublishDirectory all run first. A guard hooked only to
+    "Publish" still lets the SDK trim the assemblies and copy a trimmed .exe into the publish
+    directory before the Error fires: the corrupt artifact gets produced anyway, on disk, even
+    though the command exits non-zero. Hooking PrepareForPublish, which runs before PrepareForILLink,
+    stops the trimmer from running at all. Do NOT "simplify" this to BeforeTargets="Publish".
+
+    Fail-closed proof lives in CI (.github/workflows/ci.yml, net48-smoke): it publishes BOTH console
+    projects with -p:PublishTrimmed=true and -p:PublishAot=true and asserts a non-zero exit, the
+    TOOLS-02 diagnostic, and the ABSENCE of a produced .exe. A guard that has only ever been green is
+    an untested guard.
+
+    Note the companion UndefineProperties="PublishTrimmed;PublishAot" on every ProjectReference to
+    DbfTools.csproj: without it, the global property propagates into the netstandard2.0 library and
+    the SDK's own framework check (NETSDK1124) fails DbfTools' build FIRST, masking this diagnostic
+    with an unrelated one about a project that was never being published in the first place.
+
+    CAVEAT, measured, do not be surprised by it: UndefineProperties is honoured by the BUILD graph
+    but NOT by NuGet's RESTORE graph walk. So a bare `dotnet publish -p:PublishTrimmed=true` (which
+    restores implicitly) still dies inside the implicit restore with NETSDK1124/NETSDK1207 against
+    DbfTools, before this target is ever reached. That is still FAIL-CLOSED (non-zero exit, and no
+    .exe is produced, both verified), but the diagnostic is the SDK's, not ours. Run
+    `dotnet restore` first, then publish with the no-restore flag, to see the TOOLS-02 message. The
+    CI proof step does exactly that, deliberately: asserting on TOOLS-02 is what proves THIS target
+    fired,
+    rather than silently resting on NETSDK1124, which is an accident of DbfTools being
+    netstandard2.0 today and would evaporate the moment the library multi-targets a modern TFM.
+  -->
+  <Target Name="BanPublishTrimmed"
+          BeforeTargets="Publish;PrepareForPublish"
+          Condition="'$(PublishTrimmed)' == 'true' or '$(PublishAot)' == 'true'">
+    <Error Text="PublishTrimmed/PublishAot is incompatible with DbfTools' reflection-by-name property mapping. Trimming silently mis-maps DBF columns instead of failing loudly. See TOOLS-02." />
+  </Target>
+
 </Project>
