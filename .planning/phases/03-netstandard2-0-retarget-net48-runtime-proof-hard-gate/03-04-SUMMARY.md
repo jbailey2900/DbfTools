@@ -338,3 +338,36 @@ already authenticated with sufficient scope per Task 2's finding #3).
 - `grep -c 'still building' .planning/ROADMAP.md` -> 0
 - `grep -c 'zero changes under \`DbfToolsNet/\`' .planning/ROADMAP.md` -> 1
 - `git ls-files rulesets/ | grep -c 'master.json'` -> 1
+
+---
+
+## Addendum — Task 3 COMPLETED (ruleset applied)
+
+Task 3 was deferred out of this plan's executor run by design (see the scope note above) and was
+performed by the orchestrator as the phase's final action, once every commit the phase owed `master`
+had been pushed.
+
+**Applied:** ruleset id **`18937828`** — `name: "master: require net48 runtime proof"`,
+`enforcement: active`, `bypass_actors: []`, rules
+`["deletion","non_fast_forward","pull_request","required_status_checks"]`, required checks
+`net48-smoke` and `test`, both pinned to `integration_id: 15368`. Live read-back matches the
+committed `rulesets/master.json` field-for-field.
+
+**Proven blocking** (not assumed) — empty-commit direct push to `master` was rejected:
+
+```
+remote: error: GH013: Repository rule violations found for refs/heads/master.
+remote: - Changes must be made through a pull request.
+remote: - 2 of 2 required status checks are expected.
+```
+
+Probe discarded with `git reset --hard origin/master`.
+
+**Deviation from plan (approved):** the committed `master.json` originally matched its required checks
+by context name only. GitHub resolves required checks by name across *any* source, so a commit status
+named `test` or `net48-smoke` posted via the Statuses API would have satisfied the gate with no CI
+behind it. Both contexts were pinned to the `github-actions` app in commit `1dabe3b` before the apply.
+
+**Supersedes** this summary's earlier "Next Phase Readiness: NOT ready for Phase 4" line, which was
+written while Task 3 was still outstanding. COMPAT-03 and CI-03 are now enforced facts, and
+**Phase 4 is authorized to delete the `DbfToolsNet` fallback.**
