@@ -222,8 +222,39 @@ Plans:
   3. A classic PAT with `read:packages` is verified against the private feed by a raw `curl -u` call BEFORE any MSBuild is involved — isolating "is the token valid" from "is nuget.config wrong".
   4. A throwaway consumer project on a clean NuGet cache restores the package using only the documented `nuget.config` + env-var pattern — proving restore works somewhere other than the author's machine.
   5. The release workflow is tag-triggered, runs build → test → pack → publish with `permissions: packages: write`, and a deliberately failing test PREVENTS `nuget push` from running. Documentation states plainly that `GITHUB_TOKEN` cannot restore cross-repo and that machine-encrypted `nuget.config` credentials will not work in CI.
+  6. The release workflow packs **by explicit project path** (`dotnet pack DbfTools/DbfTools.csproj`), never by solution, so a project that accidentally becomes packable can never be pushed to the feed. This is the *containment* half of REPO-04, inherited from Phase 5 — which owns the *detection* half (the `net48-smoke` guard packs the whole solution and asserts exactly one `.nupkg` falls out, and MUST keep packing by solution to stay able to catch that regression). Both controls are required; neither substitutes for the other.
 
-**Plans**: TBD
+**Plans**: 8 plans
+
+Plans:
+**Wave 1**
+
+- [ ] 06-01-PLAN.md — Reshape the REPO-04 pack guard into the full package-correctness guard (count/shape-sentinel/0.0.0-rejection/MinVer-CLI cross-check/nuspec/embedded-PDB//_/-determinism) + `fetch-depth: 0`; land it RED-FIRST (PKG-01..PKG-06) [wave 1]
+- [ ] 06-02-PLAN.md — **HUMAN SETUP**: create the classic `read:packages` PAT, prove it valid against `query?q=DbfTools` (and prove the check falsifiable with bogus creds), store as `DBFTOOLS_READ_PAT` (AUTH-01, AUTH-02) [wave 1]
+
+**Wave 2** *(blocked on Wave 1)*
+
+- [ ] 06-03-PLAN.md — MinVer seed tag + tag-driven versioning, MIT LICENSE + `PackageLicenseExpression`, `DebugType=embedded` (no snupkg), `PublishRepositoryUrl`, `ContinuousIntegrationBuild`; flips the 06-01 guard GREEN (PKG-01..PKG-06) [wave 2]
+
+**Wave 3** *(blocked on Wave 2)*
+
+- [ ] 06-04-PLAN.md — `PackSmoke` net48 consumer (tracked `.csproj.template` + `Program.cs`) + the PR-side, cache-isolated pack-smoke step; RED-first proof (COMPAT-04) [wave 3]
+
+**Wave 4** *(blocked on Wave 3)*
+
+- [ ] 06-05-PLAN.md — `ci.yml` `workflow_call:` + new `release.yml` (`call-ci` → gated `publish`, job-scoped `packages: write`, pack by project path); PROVE CI-05 red-first with `v0.0.0-redtest1` → `publish` SKIPPED (CI-04, CI-05, CI-06) [wave 4]
+
+**Wave 5** *(blocked on Wave 4)*
+
+- [ ] 06-06-PLAN.md — Publish the throwaway `0.0.1-packtest` prerelease to the REAL private feed via the release workflow; breaks the AUTH-02 chicken-and-egg (CI-04, AUTH-02) [wave 5]
+
+**Wave 6** *(blocked on Wave 5)*
+
+- [ ] 06-07-PLAN.md — AUTH-01 `curl -u` validity check (with a permanent bogus-credential 401 negative control) + AUTH-02 real-feed restore→build→run on a clean cache (AUTH-01, AUTH-02, COMPAT-04) [wave 6]
+
+**Wave 7** *(blocked on Wave 6)*
+
+- [ ] 06-08-PLAN.md — README private-feed auth section: classic-PAT disclosure, `ClearTextPassword` + `%ENV_VAR%` template, and both AUTH-03 silent-failure hazards (AUTH-03, PKG-03) [wave 7]
 
 ### Phase 7: Release v1.0.0
 
@@ -250,7 +281,7 @@ Plans:
 | 2. API Hardening | 5/5 | Complete    | 2026-07-13 |
 | 3. netstandard2.0 Retarget + net48 Runtime Proof | 4/4 | Complete    | 2026-07-14 |
 | 4. Consolidation & De-Obfuscation | 3/3 | Complete    | 2026-07-14 |
-| 5. Repo Restructure & Console Tool Modernization | 5/5 | Complete   | 2026-07-14 |
+| 5. Repo Restructure & Console Tool Modernization | 5/5 | Complete    | 2026-07-14 |
 | 6. Packaging & Private Feed Auth | 0/? | Not started | - |
 | 7. Release v1.0.0 | 0/? | Not started | - |
 
