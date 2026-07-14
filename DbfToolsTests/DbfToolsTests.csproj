@@ -1,7 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFrameworks>net8.0;net48</TargetFrameworks>
+    <LangVersion>12.0</LangVersion>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
 
@@ -13,14 +14,24 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.7.0" />
     <PackageReference Include="MSTest.TestAdapter" Version="4.3.2" />
     <PackageReference Include="MSTest.TestFramework" Version="4.3.2" />
-    <PackageReference Include="coverlet.collector" Version="10.0.1" />
+    <!-- This coverage-collector package ships build assets for net8.0/net9.0/net10.0 only, not
+         net462 and not netstandard2.0. Unconditioned, it hard-fails net48 RESTORE with NU1202 (D-02a). -->
+    <PackageReference Include="coverlet.collector" Version="10.0.1" Condition="'$(TargetFramework)'=='net8.0'" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\DbfTools\DbfTools.csproj" />
     <!-- Lets GeneratorRoundTripTests assert that Dbf2ClassGenerator's OUTPUT is actually readable by
-         DbfReader. The two were allowed to drift out of contract with each other (CR-04). -->
-    <ProjectReference Include="..\Dbf2ClassGenerator\Dbf2ClassGenerator.csproj" />
+         DbfReader. The two were allowed to drift out of contract with each other (CR-04).
+         Dbf2ClassGenerator is net8.0-only and cannot be referenced from the net48 leg (D-02d). -->
+    <ProjectReference Include="..\Dbf2ClassGenerator\Dbf2ClassGenerator.csproj" Condition="'$(TargetFramework)'=='net8.0'" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- GeneratorRoundTripTests.cs references Dbf2ClassGenerator, which is not referenced on the
+         net48 leg (D-02d). Both the reference condition above and this Compile Remove are required
+         together. -->
+    <Compile Remove="GeneratorRoundTripTests.cs" Condition="'$(TargetFramework)'!='net8.0'" />
   </ItemGroup>
 
   <ItemGroup>
