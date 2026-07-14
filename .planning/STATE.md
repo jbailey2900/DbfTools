@@ -4,15 +4,15 @@ milestone: v1.0.0
 milestone_name: "**Goal**: v1.0.0 exists on GitHub Packages and is PROVEN restorable and runnable from a clean net48 consumer — the milestone's definition of done. The irreversible tag is only cut after a full dry run has exercised the entire pipeline."
 current_phase: 03
 current_phase_name: netstandard2-0-retarget-net48-runtime-proof-hard-gate
-status: executing
+status: verifying
 stopped_at: Completed 03-01-PLAN.md
-last_updated: "2026-07-14T15:10:29.230Z"
+last_updated: "2026-07-14T15:27:57.263Z"
 progress:
   total_phases: 7
-  completed_phases: 2
+  completed_phases: 3
   total_plans: 17
-  completed_plans: 16
-  percent: 29
+  completed_plans: 17
+  percent: 43
 ---
 
 # Project State: DbfTools
@@ -39,7 +39,7 @@ different repo.
 
 **Phase:** 03 (netstandard2-0-retarget-net48-runtime-proof-hard-gate) — EXECUTING
 **Plan:** 4 of 4
-**Status:** Ready to execute
+**Status:** Phase complete — ready for verification
 
 **Progress:** [█████████░] 94%
 
@@ -70,6 +70,7 @@ different repo.
 | Phase 03 P01 | 5min | 2 tasks | 1 files |
 | Phase 03 P02 | 15min | 3 tasks | 2 files |
 | Phase 03 P03 | 8min | 3 tasks | 2 files |
+| Phase 03 P04 | 8min | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -124,6 +125,10 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 - [Phase ?]: actions/checkout, actions/setup-dotnet, actions/upload-artifact all pinned to full 40-char commit SHAs resolved via gh api at authoring time (T-03-06).
 - [Phase ?]: No needs: between test and net48-smoke -- they run independently/in parallel per D-04; needs: reserved for Phase 6's release job.
 - [Phase ?]: DbfToolsNet deliberately excluded from both CI jobs' test scope (D-09) -- full-solution build compiles it but no test step targets it.
+- [Phase ?]: rulesets/master.json validated as-is (valid JSON, target=branch, enforcement=active, bypass_actors=[], required_status_checks contexts {net48-smoke,test} match .github/workflows/ci.yml job ids exactly) -- no defects found, committed unedited
+- [Phase ?]: git.branching_strategy flipped none -> phase (D-08), activating the already-present phase_branch_template -- load-bearing for phases 4-7 once the ruleset is active
+- [Phase ?]: ROADMAP criterion #5 amended to D-09 wording (untouched, not merely building); DbfToolsNet/ verified byte-for-byte unchanged since phase base commit 8a3c526 via git diff --exit-code
+- [Phase ?]: Task 3 (ruleset apply) deliberately DEFERRED to the orchestrator/user per explicit executor scope override -- COMPAT-03 is NOT yet an enforced fact; ruleset count remains 0
 
 ### Hard Gates (do not violate)
 
@@ -159,7 +164,9 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 
 ### Blockers
 
-- None.
+-
+
+- Phase 3 Task 3 (apply rulesets/master.json to GitHub, prove direct push rejected) is DEFERRED to the orchestrator/user by explicit design -- COMPAT-03/CI-03 hard-gate enforcement is NOT yet a live fact. Must run BEFORE Phase 4 deletes DbfToolsNet.
 
 ### Carry-Forward from Phase 1
 
@@ -188,7 +195,7 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 **Stopped at:** Completed 03-01-PLAN.md
 **Resume file:** None
 
-**Last session:** 2026-07-14T15:09:03.526Z
+**Last session:** 2026-07-14T15:27:49.994Z
 
 **Next action:** `/gsd-discuss-phase 2`
 
