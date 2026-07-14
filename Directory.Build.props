@@ -1,0 +1,24 @@
+<Project>
+
+  <PropertyGroup>
+    <!-- Shared across all four projects; verified duplicated identically before being hoisted here. -->
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>12.0</LangVersion>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <!--
+      Default to NOT packaging a project. Override per-project where packaging is desired
+      (see DbfTools/DbfTools.csproj's IsPackable=true opt-in).
+
+      This is a default-DENY, not a per-project opt-out, because the failure mode being defended
+      against is the NEXT project someone adds to this repo: under a per-project opt-out, a new
+      project is packable by birth and nobody notices until a stray .nupkg ships. The Condition
+      guard ensures a per-project value (or a -p:IsPackable= override) is never clobbered by this
+      default.
+    -->
+    <IsPackable Condition="'$(IsPackable)' == ''">false</IsPackable>
+  </PropertyGroup>
+
+</Project>
