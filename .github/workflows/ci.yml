@@ -135,6 +135,38 @@ jobs:
             8.0.x
             10.0.x
 
+      # `net48-smoke` is green TODAY, on master, WITH DbfToolsNet fully present -- it proves
+      # solution self-consistency, not absence. A check that is green whether or not you did the
+      # thing is not evidence that you did it (D-10). This step rides the pristine
+      # actions/checkout above -- that IS a fresh clone -- for free, and needs no restore, so it
+      # runs before Restore for the cheapest possible fail-fast placement.
+      - name: Assert DbfToolsNet is absent from the solution (CONS-03)
+        shell: pwsh
+        run: |
+          $slnList = dotnet sln DbfTools.sln list
+          Write-Host ($slnList -join "`n")
+
+          if ($slnList -match 'DbfToolsNet') {
+            Write-Error "dotnet sln list still mentions DbfToolsNet -- consolidation incomplete."
+            exit 1
+          }
+
+          # Guard against a pattern typo yielding a vacuous pass: assert the projects that
+          # MUST remain are still present, not just that the forbidden one is absent.
+          $mustRemain = @(
+            'DbfTools\DbfTools.csproj',
+            'DbfToolsTests\DbfToolsTests.csproj',
+            'Dbf2ClassGenerator\Dbf2ClassGenerator.csproj',
+            'DbfToCsv\DbfToCsv.csproj'
+          )
+          $missing = $mustRemain | Where-Object { -not ($slnList -match [regex]::Escape($_)) }
+          if ($missing) {
+            Write-Error "dotnet sln list is missing expected project(s): $($missing -join ', ')"
+            exit 1
+          }
+
+          Write-Host "Assertion passed: DbfToolsNet absent, all 4 expected projects present."
+
       - name: Restore (full solution)
         run: dotnet restore DbfTools.sln
 
