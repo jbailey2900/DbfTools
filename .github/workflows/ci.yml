@@ -190,8 +190,16 @@ jobs:
 
           # REPO-03: no project may reference DbfTools as a PACKAGE -- only ProjectReference is
           # legitimate for an in-repo library.
+          #
+          # WR-03: the pattern was the narrow literal 'PackageReference Include="DbfTools"'. That
+          # misses two forms that are legal XML/MSBuild and would sail straight through:
+          #   <PackageReference Include='DbfTools' ... />          (single quotes)
+          #   <PackageReference Version="1.0.0" Include="DbfTools" /> (attributes reordered)
+          # Both are exactly what a hand-edit or a tool-write would plausibly produce. Match the
+          # element and the Include attribute independently, quote-agnostically.
+          PKGREF_PATTERN='PackageReference[^>]*Include=["'\'']DbfTools["'\'']'
           set +e
-          PACKAGE_REFS="$(git grep -n -E 'PackageReference Include="DbfTools"' -- '*.csproj')"
+          PACKAGE_REFS="$(git grep -n -E "$PKGREF_PATTERN" -- '*.csproj')"
           RC=$?
           set -e
           case "$RC" in
@@ -225,17 +233,30 @@ jobs:
             exit 1
           fi
 
-          # REPO-03's positive half: the linkage must actually EXIST, as a ProjectReference, in
-          # exactly the 3 consuming projects (DbfToCsv, Dbf2ClassGenerator, DbfToolsTests) --
-          # proves the grep machinery above is matching real content, not scanning nothing.
-          PROJECT_REF_FILES="$(git grep -c -F 'ProjectReference Include="..\DbfTools\DbfTools.csproj"' -- '*.csproj' | wc -l)"
-          if [ "$PROJECT_REF_FILES" -ne 3 ]; then
-            echo "::error::Expected exactly 3 .csproj files with a ProjectReference to DbfTools.csproj, found $PROJECT_REF_FILES -- REPO-03's positive control failed."
-            git grep -F 'ProjectReference Include="..\DbfTools\DbfTools.csproj"' -- '*.csproj' || true
+          # REPO-03's positive half: the linkage must actually EXIST, as a ProjectReference, in the
+          # consuming projects (DbfToCsv, Dbf2ClassGenerator, DbfToolsTests) -- proves the grep
+          # machinery above is matching real content, not scanning nothing.
+          #
+          # WR-03: this was `git grep -c -F 'ProjectReference Include="..\DbfTools\DbfTools.csproj"'`
+          # compared with -ne 3. Two ways to go FALSE RED (CI fails while the invariant it guards is
+          # perfectly intact), which is the failure mode that trains maintainers to delete guards:
+          #   1. -F fixed-string on a BACKSLASH path. '../DbfTools/DbfTools.csproj' is equally legal
+          #      MSBuild and is what `dotnet add reference` writes on Linux/macOS. One contributor on
+          #      a non-Windows box breaks this guard for a legal path. Match either separator.
+          #   2. -ne 3 hard-codes today's consumer count. A fourth legitimate in-repo consumer of
+          #      DbfTools fails the guard, and the "fix" is to bump a magic number -- the same
+          #      maintenance trap as WR-01's floor. This is a POSITIVE control: its job is to prove
+          #      the linkage exists and the grep machinery works, so a FLOOR is the correct shape.
+          #      Growth is not a violation. (Loss of a reference still trips it.)
+          PROJREF_PATTERN='ProjectReference[^>]*Include="\.\.[\\/]DbfTools[\\/]DbfTools\.csproj"'
+          PROJECT_REF_FILES="$(git grep -l -E "$PROJREF_PATTERN" -- '*.csproj' | wc -l)"
+          if [ "$PROJECT_REF_FILES" -lt 3 ]; then
+            echo "::error::Expected at least 3 .csproj files with a ProjectReference to DbfTools.csproj, found $PROJECT_REF_FILES -- REPO-03's positive control failed."
+            git grep -n -E "$PROJREF_PATTERN" -- '*.csproj' || true
             exit 1
           fi
 
-          echo "Guard passed: $PV_COUNT PackageVersion entries under CPM, no inline .csproj versions, no DbfTools PackageReference, 3 ProjectReference(s) to DbfTools.csproj confirmed."
+          echo "Guard passed: $PV_COUNT PackageVersion entries under CPM, no inline .csproj versions, no DbfTools PackageReference, $PROJECT_REF_FILES ProjectReference(s) to DbfTools.csproj confirmed."
 
   net48-smoke:
     runs-on: windows-latest
