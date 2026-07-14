@@ -1,0 +1,9 @@
+{
+  "solution": {
+    "path": "DbfTools.sln",
+    "projects": [
+      "DbfTools\\DbfTools.csproj",
+      "DbfToolsTests\\DbfToolsTests.csproj"
+    ]
+  }
+}
