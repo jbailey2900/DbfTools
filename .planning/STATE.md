@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.0.0
 milestone_name: "**Goal**: v1.0.0 exists on GitHub Packages and is PROVEN restorable and runnable from a clean net48 consumer — the milestone's definition of done. The irreversible tag is only cut after a full dry run has exercised the entire pipeline."
-current_phase: 4
-current_phase_name: Consolidation & De-Obfuscation
+current_phase: 04
+current_phase_name: consolidation-de-obfuscation
 status: executing
-stopped_at: Phase 4 context gathered
-last_updated: "2026-07-14T16:53:20.310Z"
+stopped_at: Completed 04-01-PLAN.md
+last_updated: "2026-07-14T17:06:41.254Z"
 progress:
   total_phases: 7
   completed_phases: 3
-  total_plans: 17
-  completed_plans: 17
+  total_plans: 20
+  completed_plans: 18
   percent: 43
 ---
 
@@ -31,17 +31,17 @@ progress:
 AND runnable from a .NET Framework 4.8 consumer. The Crossbow cutover is a separate effort in a
 different repo.
 
-**Current focus:** Phase 03 — netstandard2-0-retarget-net48-runtime-proof-hard-gate
+**Current focus:** Phase 04 — consolidation-de-obfuscation
 
 ---
 
 ## Current Position
 
-**Phase:** 4 — Consolidation & De-Obfuscation
-**Plan:** Not started
+**Phase:** 04 (consolidation-de-obfuscation) — EXECUTING
+**Plan:** 2 of 3
 **Status:** Ready to execute
 
-**Progress:** [█████████░] 94%
+**Progress:** [█████████░] 90%
 
 ---
 
@@ -71,6 +71,7 @@ different repo.
 | Phase 03 P02 | 15min | 3 tasks | 2 files |
 | Phase 03 P03 | 8min | 3 tasks | 2 files |
 | Phase 03 P04 | 8min | 2 tasks | 4 files |
+| Phase 04 P01 | 5min | 3 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -129,6 +130,8 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 - [Phase ?]: git.branching_strategy flipped none -> phase (D-08), activating the already-present phase_branch_template -- load-bearing for phases 4-7 once the ruleset is active
 - [Phase ?]: ROADMAP criterion #5 amended to D-09 wording (untouched, not merely building); DbfToolsNet/ verified byte-for-byte unchanged since phase base commit 8a3c526 via git diff --exit-code
 - [Phase ?]: Task 3 (ruleset apply) deliberately DEFERRED to the orchestrator/user per explicit executor scope override -- COMPAT-03 is NOT yet an enforced fact; ruleset count remains 0
+- [Phase 04]: Lifted RESEARCH.md's pre-verified guard/assertion YAML verbatim for both new CI steps rather than re-deriving it
+- [Phase 04]: Split the plan's suggested single guard-only commit into two atomic per-task commits (guard step, sln assertion) -- both satisfy the no-deletions-at-HEAD acceptance criterion
 
 ### Hard Gates (do not violate)
 
@@ -192,10 +195,10 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 
 ## Session Continuity
 
-**Stopped at:** Phase 4 context gathered
-**Resume file:** .planning/phases/04-consolidation-de-obfuscation/04-CONTEXT.md
+**Stopped at:** Completed 04-01-PLAN.md
+**Resume file:** None
 
-**Last session:** 2026-07-14T16:24:58.366Z
+**Last session:** 2026-07-14T17:06:41.239Z
 
 **Next action:** `/gsd-discuss-phase 2`
 
