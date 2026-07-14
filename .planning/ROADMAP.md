@@ -128,7 +128,7 @@ Plans:
   2. A **net48** test project references the library and EXECUTES real parse operations against it — running the Phase 1 synthetic fixtures under the .NET Framework CLR and asserting the same field values. It is green. (This is the difference between "it compiled" and "it works".)
   3. The `DtDbfReader` → `System.Data.DataTable` path is exercised and asserted from that net48 test project, confirming `DataTable` works under netstandard2.0 in a Framework host.
   4. A GitHub Actions workflow runs build+test on push and PR: library tests on `ubuntu-latest`, and the net48 smoke test on `windows-latest` as a REQUIRED, blocking job. A red net48 job blocks the merge.
-  5. `DbfToolsNet` is still present and still building — it has not been touched. The fallback survives this phase intact.
+  5. `DbfToolsNet` is present and unmodified — `git diff` against the phase's base commit shows zero changes under `DbfToolsNet/`. The fallback survives this phase intact.
 
 **Plans**: 3/4 plans executed
 
