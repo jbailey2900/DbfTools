@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+
+      - name: Restore (library + library tests)
+        run: dotnet restore DbfTools.CI.slnf
+
+      - name: Build (library + library tests)
+        run: dotnet build DbfTools.CI.slnf -c Release --no-restore
+
+      - name: Test (net8.0 portability canary)
+        run: dotnet test DbfTools.CI.slnf -c Release --no-build -f net8.0 --filter "TestCategory!=Integration"
+
+  net48-smoke:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+
+      - name: Restore (full solution)
+        run: dotnet restore DbfTools.sln
+
+      - name: Build (full solution)
+        run: dotnet build DbfTools.sln -c Release --no-restore
+
+      - name: Test (net48 runtime proof)
+        run: dotnet test DbfToolsTests/DbfToolsTests.csproj -c Release --no-build -f net48 --filter "TestCategory!=Integration" --logger "trx;LogFileName=net48.trx" --results-directory TestResults
+
+      - name: Assert net48 tests actually ran (anti-false-green gate)
+        shell: pwsh
+        run: |
+          $trxPath = "TestResults/net48.trx"
+          if (-not (Test-Path $trxPath)) {
+            Write-Error "net48.trx not found at $trxPath -- the net48 test run produced no results file."
+            exit 1
+          }
+          [xml]$trx = Get-Content $trxPath
+          $counters = $trx.TestRun.ResultSummary.Counters
+          $total = [int]$counters.total
+          $passed = [int]$counters.passed
+          $failed = [int]$counters.failed
+          Write-Host "net48 leg result counters: total=$total passed=$passed failed=$failed"
+          if ($passed -lt 40 -or $failed -ne 0) {
+            Write-Error "Anti-false-green gate FAILED: passed=$passed (floor: 40), failed=$failed (must be 0). A green job that discovered no (or too few) net48 tests is treated as a failure."
+            exit 1
+          }
+
+      - name: Upload net48 TRX (auditable runtime-proof record)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: net48-trx
+          path: TestResults/net48.trx
