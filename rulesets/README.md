@@ -14,6 +14,7 @@ state is supposed to be, so it can be diffed, reviewed, and reapplied on a fork 
 | `pull_request` (0 approvals) | Changes reach `master` via PR. Zero approvals required, so a solo author can self-merge — the gate is the *checks*, not a reviewer. |
 | `deletion`, `non_fast_forward` | `master` cannot be deleted or force-pushed. |
 | `bypass_actors: []` | **No bypass.** Direct pushes to `master` are refused, including for the repo admin. |
+| `integration_id: 15368` on both checks | **The green must come from GitHub Actions.** Required checks otherwise match by *name alone*, so a commit status named `test` or `net48-smoke` — postable via the Statuses API by anything holding a write-scoped token — would satisfy the gate without any CI having run. Pinning the app id means only a genuine Actions check-run counts. `15368` is the `github-actions` app. |
 
 ## ⚠️ Ordering trap — apply is a THREE-step sequence
 
