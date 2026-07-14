@@ -45,7 +45,10 @@ jobs:
             echo "::error::net10.trx not found at $TRX -- the net10.0 test run produced no results file."
             exit 1
           fi
-          TRX="$TRX" FLOOR=75 python3 - <<'PY'
+          # WR-01: floor EQUALS the measured count (net10.0: 77 passed / 77 total, verified locally
+          # against a Release TRX), not a slack value. A floor 2-3 below the real count silently
+          # tolerates exactly the tests most recently added -- the ones least covered by habit.
+          TRX="$TRX" FLOOR=77 python3 - <<'PY'
           import os, sys, xml.etree.ElementTree as ET
           ns = {'t': 'http://microsoft.com/schemas/VisualStudio/TeamTest/2010'}
           c = ET.parse(os.environ['TRX']).getroot().find('.//t:ResultSummary/t:Counters', ns)
@@ -451,13 +454,18 @@ jobs:
 
           Write-Host "net48 counters: total=$total executed=$executed passed=$passed failed=$failed error=$errors timeout=$timeout aborted=$aborted notExecuted=$notExecuted"
 
-          # Floor is deliberately close to the real count (71 as of this commit, up from 69 after
-          # plan 05-05 added SmokeFixtureTests), not a token value. A loose floor lets whole suites
-          # vanish silently -- with a floor of 40, every DbfFormatExceptionTests case could
-          # disappear and the gate would still report green. Raise this floor when the suite
+          # Floor is deliberately close to the real count, not a token value. A loose floor lets
+          # whole suites vanish silently -- with a floor of 40, every DbfFormatExceptionTests case
+          # could disappear and the gate would still report green. Raise this floor when the suite
           # grows; a failure here means "tests went missing", which is exactly the signal we want,
           # not noise to be suppressed.
-          $FLOOR = 69
+          #
+          # WR-01: this was 69 while the comment already said the real count was 71 -- the comment
+          # had been updated for plan 05-05's two new SmokeFixtureTests, the constant had not. The
+          # gate was therefore tolerating the silent disappearance of exactly the two tests that
+          # phase added, including the smoke.dbf tamper-evidence test. Floor now EQUALS the measured
+          # count (net48: 71 passed / 71 total, verified locally against a Release TRX).
+          $FLOOR = 71
 
           $problems = @()
           if ($passed -lt $FLOOR)  { $problems += "passed=$passed is below the floor of $FLOOR -- net48 tests went missing" }
