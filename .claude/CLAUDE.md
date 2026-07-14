@@ -63,7 +63,9 @@ machine and cannot be reproduced by CI.
 - x64 primary (specified in most projects)
 - Windows-specific (console applications)
 - NuGet
-- Lockfile: Implicit (`.csproj` PackageReference entries)
+- Package versions: **Central Package Management** (`Directory.Packages.props`). No `.csproj` may
+  carry an inline `Version=` attribute on a `PackageReference` — CI actively fails on it (REPO-02),
+  and NuGet's own NU1008 rejects it too.
 
 ## Frameworks
 
@@ -86,8 +88,30 @@ Console apps only:
 - `CsvHelper` 33.1.0 — CSV file writing (`DbfToCsv`)
 
 Costura.Fody was REMOVED from `DbfToCsv` (an IL-weaving assembly embedder; it was the source of the
-build's only remaining Fody warning). A stale `DbfToCsv/FodyWeavers.xml` still exists on disk but is
-inert — no `Costura.Fody` PackageReference remains.
+build's only remaining Fody warning). `DbfToCsv/FodyWeavers.xml` has since been deleted as well — no
+`Costura.Fody` PackageReference and no Fody config remain anywhere in the repo.
+
+## Build Infrastructure
+
+Three files carry repo-wide build invariants. Read them before adding a project.
+
+- **`Directory.Build.props`** — shared `LangVersion`/`Nullable`/`ImplicitUsings`, plus two
+  **default-DENY** guards. Both are default-deny rather than per-project opt-out because the failure
+  mode being defended against is *the next project someone adds*:
+  - `IsPackable` defaults to `false`. Exactly ONE project (`DbfTools`) opts in. A stray `.nupkg`
+    shipping is the hazard. CI asserts exactly one packable project (REPO-04).
+  - `BanPublishTrimmed` — an MSBuild `Target` that makes `PublishTrimmed` **or** `PublishAot` a hard
+    **build error**, repo-wide. See Anti-Patterns below; this one is load-bearing.
+
+- **`Directory.Packages.props`** — Central Package Management. All package versions live here.
+  Never add an inline `Version=` to a `PackageReference`.
+
+- **`.github/workflows/ci.yml`** — the guards. Several are deliberately *self-testing*: they assert
+  their own regex still matches a known-violating sentinel, so a typo cannot silently turn a guard
+  into a no-op. Do not weaken them, and never lower a test-count floor.
+
+`DbfTools` consumers inside this repo use `ProjectReference`, never `PackageReference` (CI enforces
+this, REPO-03).
 
 ## Configuration
 
@@ -348,6 +372,31 @@ pre-obfuscation assembly and would stay green. Because the parser maps DBF colum
 name via reflection, any symbol renaming silently mis-maps POS data downstream instead of failing
 loudly. The CI guard in the `test` job (`git ls-files -- '*.nrproj'` plus a scoped content grep) is
 the only control in the repo that can see this class of regression. Do not weaken it.
+
+### Enabling trimming or AOT
+
+**The same failure class as obfuscation, and it must be treated with the same seriousness.**
+
+`PublishTrimmed` and `PublishAot` are a hard **build error**, repo-wide, enforced by the
+`BanPublishTrimmed` target in `Directory.Build.props`. Do not "just turn it on to shrink the exe",
+and do not add a per-project override.
+
+The trimmer treats a property that nothing statically references as dead code and removes it. Because
+`DbfTools` maps DBF columns to CLR properties **by name via reflection**, a trimmed-away property does
+not crash — `ReadDbf<T>`'s reflection loop simply finds nothing to write to, and that column **silently
+reads as its default value**. Exit code 0, a CSV that looks plausible, and wrong POS data. Identical
+silent-symbol-removal hazard to obfuscation, and equally invisible to the test suite (every test runs
+against the untrimmed assembly).
+
+The ban is proven fail-closed in CI (`net48-smoke`): it publishes both console projects with
+`-p:PublishTrimmed=true` and `-p:PublishAot=true` and asserts a non-zero exit, the `TOOLS-02`
+diagnostic, **and that no `.exe` was produced**. That last assertion is why the target hooks
+`BeforeTargets="Publish;PrepareForPublish"` and not just `Publish` — the SDK runs `Publish` **last**,
+after the trimmer has already written the artifact to disk. Do not "simplify" that attribute.
+
+Every `ProjectReference` to `DbfTools.csproj` from a publishable app carries
+`UndefineProperties="PublishTrimmed;PublishAot"`. Keep it: without it, the global property propagates
+into the netstandard2.0 library and NETSDK1124 masks the real diagnostic.
 
 ### Swallowing a malformed DBF
 
