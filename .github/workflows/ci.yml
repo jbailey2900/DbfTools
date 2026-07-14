@@ -13,8 +13,17 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
+      # D-02: full history + tags below. MinVer derives the package version by
+      # walking git history for the nearest reachable tag. actions/checkout defaults to
+      # fetch-depth: 1 (no tags fetched at all), and MinVer FAILS OPEN, not closed, on a
+      # shallow clone -- it silently emits a plausible-looking valid SemVer version
+      # (0.0.0-alpha.0) instead of erroring. This is the single most dangerous failure mode
+      # in this phase; the REPO-04 pack guard explicitly rejects any artifact whose version
+      # contains 0.0.0 as the second line of defence (see net48-smoke's pack guard step).
       - name: Checkout
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+        with:
+          fetch-depth: 0
 
       - name: Setup .NET
         uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
@@ -309,8 +318,14 @@ jobs:
   net48-smoke:
     runs-on: windows-latest
     steps:
+      # D-02: full history + tags below -- same rationale as the `test` job's
+      # checkout above. This job is also the one that PACKS (REPO-04 pack guard), so it is
+      # doubly load-bearing here: MinVer's fail-OPEN fallback (0.0.0-alpha.0) is exactly what
+      # the pack guard's zero-version rejection check exists to catch.
       - name: Checkout
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+        with:
+          fetch-depth: 0
 
       - name: Setup .NET
         uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
