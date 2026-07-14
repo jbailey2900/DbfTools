@@ -8,6 +8,13 @@
 
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
+
+    <!-- NOTE (CR-01): do NOT rely on <TreatNoTestsAsError> here. It was tried and empirically does
+         NOT fire when a filter expression matches zero tests (VSTest prints "No test matches the
+         given testcase filter" and still exits 0) — and the filter-typo case is exactly the risk.
+         The anti-false-green guarantee lives in CI instead, where BOTH jobs parse their own TRX and
+         assert a test-count floor. See .github/workflows/ci.yml. -->
+
   </PropertyGroup>
 
   <ItemGroup>
