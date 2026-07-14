@@ -53,14 +53,13 @@ machine and cannot be reproduced by CI.
 
 ## Languages
 
-- C# — the library targets netstandard2.0; the console apps target .NET 8.0 / .NET 10.0 and may use newer language features
+- C# — the library targets netstandard2.0; the console apps target .NET 10.0 and may use newer language features
 
 ## Runtime
 
 - netstandard2.0 — `DbfTools` (the library; consumable from .NET Framework 4.8 and modern .NET)
-- .NET 8.0 — `Dbf2ClassGenerator`
-- .NET 10.0 — `DbfToCsv` (latest stable)
-- `DbfToolsTests` multi-targets net48 + net8.0 — the net48 leg is what proves the net48-consumable constraint
+- .NET 10.0 — `Dbf2ClassGenerator`, `DbfToCsv` (latest stable)
+- `DbfToolsTests` multi-targets net48 + net10.0 — the net48 leg is what proves the net48-consumable constraint
 - x64 primary (specified in most projects)
 - Windows-specific (console applications)
 - NuGet
@@ -101,8 +100,7 @@ inert — no `Costura.Fody` PackageReference remains.
 ## Platform Requirements
 
 - Visual Studio 2022 (indicated by the .vs folder)
-- .NET 10.0 SDK (for building DbfToCsv)
-- .NET 8.0 SDK (for building DbfTools, Dbf2ClassGenerator)
+- .NET 10.0 SDK (for building DbfTools, DbfToCsv, Dbf2ClassGenerator)
 - NuGet package restoration
 - Windows x64 platform (win-x64 runtime identifier)
 - Self-contained deployments include .NET runtime
