@@ -6,12 +6,12 @@ current_phase: 05
 current_phase_name: repo-restructure-console-tool-modernization
 status: executing
 stopped_at: Completed 05-01-PLAN.md
-last_updated: "2026-07-14T19:17:18.819Z"
+last_updated: "2026-07-14T19:25:07.364Z"
 progress:
   total_phases: 7
   completed_phases: 4
   total_plans: 25
-  completed_plans: 21
+  completed_plans: 22
   percent: 57
 ---
 
@@ -38,10 +38,10 @@ different repo.
 ## Current Position
 
 **Phase:** 05 (repo-restructure-console-tool-modernization) — EXECUTING
-**Plan:** 2 of 5
+**Plan:** 3 of 5
 **Status:** Ready to execute
 
-**Progress:** [████████░░] 84%
+**Progress:** [█████████░] 88%
 
 ---
 
@@ -75,6 +75,7 @@ different repo.
 | Phase 04 P02 | 6min | 3 tasks | 1 files |
 | Phase 04 P03 | 12min | 3 tasks | 2 files |
 | Phase 05 P01 | 10min | 2 tasks | 1 files |
+| Phase 05 P02 | 15min | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -143,6 +144,9 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 - [Phase ?]: Corrected exactly the 7 enumerated CLAUDE.md lines via scoped Edit calls; verified grep -c DbfToolsNet == 1 post-edit to prove no over-scrub occurred
 - [Phase ?]: Added the PROJECT.md deletion-record row as a new table row rather than folding it into an existing row, keeping the D-03 record and D-04 supersession flips independently auditable
 - [Phase ?]: Used the RESEARCH.md-drafted pwsh block verbatim for the pack-guard (Get-ChildItem -Filter *.nupkg); Task 1 empirically confirmed it does not over-match the .snupkg against this repo's real pack output.
+- [Phase ?]: Hoisted only ImplicitUsings, Nullable, and LangVersion into Directory.Build.props -- all three were identically duplicated or missing-but-consistent across all four projects; TargetFramework(s) deliberately left untouched (net8.0 -> net10.0 ripple belongs to plan 05-03).
+- [Phase ?]: IsPackable default-deny implemented as a Condition-guarded property in Directory.Build.props (not a per-project opt-out); DbfTools.csproj opts back in with an explicit IsPackable=true adjacent to IncludeSymbols/SymbolPackageFormat.
+- [Phase ?]: coverlet.collector's net8.0 TFM Condition literal left untouched in this plan -- CPM relocates only the Version= attribute; the net8.0->net10.0 ripple is owned by plan 05-03.
 
 ### Hard Gates (do not violate)
 
@@ -209,7 +213,7 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 **Stopped at:** Completed 05-01-PLAN.md
 **Resume file:** None
 
-**Last session:** 2026-07-14T19:17:18.810Z
+**Last session:** 2026-07-14T19:23:51.926Z
 
 **Next action:** `/gsd-discuss-phase 2`
 
