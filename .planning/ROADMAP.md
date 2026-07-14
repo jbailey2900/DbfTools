@@ -162,7 +162,7 @@ Plans:
   4. Exactly one namespace (`DbfTools`) and one package id (`DbfTools`) exist; all Phase 1 fixture tests still pass by value after the rename (proving the reflection-by-name column mapping survived the consolidation).
      > ⚠️ *"after the rename" is a false premise* — the library's namespace is **already** `DbfTools` (confirmed in `04-CONTEXT.md`). There is no rename to perform. CONS-04 is satisfied **by the deletion itself** and is a *verification* task. Package id is not set anywhere yet — that is Phase 6.
 
-**Plans**: 1/3 plans executed
+**Plans**: 2/3 plans executed
 
 Plans:
 **Wave 1**
@@ -171,7 +171,7 @@ Plans:
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
-- [ ] 04-02-PLAN.md — Delete `DbfToolsNet/` + both `.nrproj` + the solution entry; escape-hatch commit body; watch the guard flip GREEN
+- [x] 04-02-PLAN.md — Delete `DbfToolsNet/` + both `.nrproj` + the solution entry; escape-hatch commit body; watch the guard flip GREEN
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
@@ -231,7 +231,7 @@ Plans:
 | 1. Characterization Test Harness | 8/8 | Complete    | 2026-07-13 |
 | 2. API Hardening | 5/5 | Complete    | 2026-07-13 |
 | 3. netstandard2.0 Retarget + net48 Runtime Proof | 4/4 | Complete    | 2026-07-14 |
-| 4. Consolidation & De-Obfuscation | 1/3 | In Progress|  |
+| 4. Consolidation & De-Obfuscation | 2/3 | In Progress|  |
 | 5. Repo Restructure & Console Tool Modernization | 0/? | Not started | - |
 | 6. Packaging & Private Feed Auth | 0/? | Not started | - |
 | 7. Release v1.0.0 | 0/? | Not started | - |

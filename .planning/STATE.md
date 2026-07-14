@@ -5,13 +5,13 @@ milestone_name: "**Goal**: v1.0.0 exists on GitHub Packages and is PROVEN restor
 current_phase: 04
 current_phase_name: consolidation-de-obfuscation
 status: executing
-stopped_at: Completed 04-01-PLAN.md
-last_updated: "2026-07-14T17:06:41.254Z"
+stopped_at: Completed 04-02-PLAN.md
+last_updated: "2026-07-14T17:18:32.511Z"
 progress:
   total_phases: 7
   completed_phases: 3
   total_plans: 20
-  completed_plans: 18
+  completed_plans: 19
   percent: 43
 ---
 
@@ -38,10 +38,10 @@ different repo.
 ## Current Position
 
 **Phase:** 04 (consolidation-de-obfuscation) — EXECUTING
-**Plan:** 2 of 3
+**Plan:** 3 of 3
 **Status:** Ready to execute
 
-**Progress:** [█████████░] 90%
+**Progress:** [██████████] 95%
 
 ---
 
@@ -72,6 +72,7 @@ different repo.
 | Phase 03 P03 | 8min | 3 tasks | 2 files |
 | Phase 03 P04 | 8min | 2 tasks | 4 files |
 | Phase 04 P01 | 5min | 3 tasks | 1 files |
+| Phase 04 P02 | 6min | 3 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -132,6 +133,10 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 - [Phase ?]: Task 3 (ruleset apply) deliberately DEFERRED to the orchestrator/user per explicit executor scope override -- COMPAT-03 is NOT yet an enforced fact; ruleset count remains 0
 - [Phase 04]: Lifted RESEARCH.md's pre-verified guard/assertion YAML verbatim for both new CI steps rather than re-deriving it
 - [Phase 04]: Split the plan's suggested single guard-only commit into two atomic per-task commits (guard step, sln assertion) -- both satisfy the no-deletions-at-HEAD acceptance criterion
+- [Phase 04]: Used dotnet sln remove exactly per RESEARCH.md's verified pattern for DbfTools.sln -- confirmed atomic removal of both the DbfToolsNet Project(...) entry and all 4 orphan F42BF8F6 config rows
+- [Phase 04]: Removed DbfToolsNet from local disk with rm -rf after git rm -r per D-02 -- gitignored bin/obj/.vs survive git rm and were confirmed fully gone (test ! -e DbfToolsNet)
+- [Phase 04]: Deletion commit ae6ec18's body carries the full D-03 escape-hatch record (real parent SHA 6bb8b52, Defect A/B, DO NOT RESTORE THIS citing Phase 3 D-09, md5 7bc45e99994430fe0fdb45cd450e6941 binary hatch, .sln cosmetic note, Crossbow lockstep note) -- no git tag created, D-03's explicit prohibition honored
+- [Phase 04]: Both required CI checks (test, net48-smoke) turned GREEN on PR #3's deletion commit, closing the D-06 red-then-green loop against Plan 01's RED evidence
 
 ### Hard Gates (do not violate)
 
@@ -195,10 +200,10 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 
 ## Session Continuity
 
-**Stopped at:** Completed 04-01-PLAN.md
+**Stopped at:** Completed 04-02-PLAN.md
 **Resume file:** None
 
-**Last session:** 2026-07-14T17:06:41.239Z
+**Last session:** 2026-07-14T17:18:32.503Z
 
 **Next action:** `/gsd-discuss-phase 2`
 
