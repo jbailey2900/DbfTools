@@ -14,7 +14,31 @@ state is supposed to be, so it can be diffed, reviewed, and reapplied on a fork 
 | `pull_request` (0 approvals) | Changes reach `master` via PR. Zero approvals required, so a solo author can self-merge — the gate is the *checks*, not a reviewer. |
 | `deletion`, `non_fast_forward` | `master` cannot be deleted or force-pushed. |
 | `bypass_actors: []` | **No bypass.** Direct pushes to `master` are refused, including for the repo admin. |
-| `integration_id: 15368` on both checks | **The green must come from GitHub Actions.** Required checks otherwise match by *name alone*, so a commit status named `test` or `net48-smoke` — postable via the Statuses API by anything holding a write-scoped token — would satisfy the gate without any CI having run. Pinning the app id means only a genuine Actions check-run counts. `15368` is the `github-actions` app. |
+| `integration_id: 15368` on both checks | **The green must come from GitHub Actions.** Required checks otherwise match by *name alone*, so a commit status named `test` or `net48-smoke` — postable via the Statuses API by anything holding a write-scoped token — would satisfy the gate without any CI having run. Pinning the app id means only a genuine Actions check-run counts. `15368` is the `github-actions` app. **This pins provenance, not content — see the limit below.** |
+
+## ⚠️ What this gate does NOT protect against
+
+Be precise about the guarantee, because Phase 4 deletes the `DbfToolsNet` fallback on the strength
+of it.
+
+**The gate can be reprogrammed by the very commit it is gating.** For `pull_request` events, GitHub
+runs the workflow *as it exists on the PR head*. A PR that keeps the job ids `test` and
+`net48-smoke` but hollows out their bodies — or simply deletes the anti-false-green assertion step —
+produces two authentic `github-actions` check-runs, both green. `bypass_actors: []` does not help:
+nothing is being bypassed. `integration_id` does not help either: the check-runs are genuinely from
+Actions. With `required_approving_review_count: 0`, such a PR self-merges.
+
+**Why we accept this.** This is a private, single-author repository. The realistic threat is not an
+attacker; it is the author changing CI and not noticing what he gave up. The standard mitigation —
+`CODEOWNERS` on `.github/**` plus `require_code_owner_review` — **deadlocks a solo repo**, because
+GitHub does not let you approve your own pull request and there is no second code owner to do it.
+
+**What the gate DOES guarantee,** which is the thing it was actually built for: an honest CI run that
+goes red on net48 cannot be merged to `master`. That is the accidental-regression case, and it is
+the one that would otherwise silently ship a library Crossbow cannot load.
+
+**If this repo ever gains a second contributor, revisit this.** At that point `CODEOWNERS` +
+`require_code_owner_review` on `.github/**` and `rulesets/**` becomes both viable and necessary.
 
 ## ⚠️ Ordering trap — apply is a THREE-step sequence
 

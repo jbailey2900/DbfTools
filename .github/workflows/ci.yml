@@ -30,7 +30,48 @@ jobs:
         run: dotnet build DbfTools.CI.slnf -c Release --no-restore
 
       - name: Test (net8.0 portability canary)
-        run: dotnet test DbfTools.CI.slnf -c Release --no-build -f net8.0 --filter "TestCategory!=Integration"
+        run: dotnet test DbfTools.CI.slnf -c Release --no-build -f net8.0 --filter "TestCategory!=Integration" --logger "trx;LogFileName=net8.trx" --results-directory TestResults
+
+      # `dotnet test` exits 0 when a filter matches ZERO tests -- it prints "No test matches the
+      # given testcase filter" and reports success. (TreatNoTestsAsError does NOT cover this case;
+      # it was tried and does not fire on a filter mismatch.) Without this step, a typo'd filter, a
+      # renamed TestCategory, or an adapter resolution failure yields a GREEN required check that
+      # executed nothing. `test` is a required check, so that green would be trusted. Assert the
+      # counters, same as the net48 leg does.
+      - name: Assert net8.0 tests actually ran (anti-false-green gate)
+        shell: bash
+        run: |
+          TRX="TestResults/net8.trx"
+          if [ ! -f "$TRX" ]; then
+            echo "::error::net8.trx not found at $TRX -- the net8.0 test run produced no results file."
+            exit 1
+          fi
+          TRX="$TRX" FLOOR=70 python3 - <<'PY'
+          import os, sys, xml.etree.ElementTree as ET
+          ns = {'t': 'http://microsoft.com/schemas/VisualStudio/TeamTest/2010'}
+          c = ET.parse(os.environ['TRX']).getroot().find('.//t:ResultSummary/t:Counters', ns)
+          if c is None:
+              sys.exit("::error::net8.trx has no ResultSummary/Counters element -- cannot verify the run.")
+          g = lambda k: int(c.get(k, 0))
+          total, executed, passed = g('total'), g('executed'), g('passed')
+          floor = int(os.environ['FLOOR'])
+          print(f"net8.0 counters: total={total} executed={executed} passed={passed} "
+                f"failed={g('failed')} error={g('error')} timeout={g('timeout')} "
+                f"aborted={g('aborted')} notExecuted={g('notExecuted')}")
+          problems = []
+          if passed < floor:
+              problems.append(f"passed={passed} is below the floor of {floor} -- net8.0 tests went missing")
+          for k in ('failed', 'error', 'timeout', 'aborted'):
+              if g(k) != 0:
+                  problems.append(f"{k}={g(k)} (must be 0)")
+          if g('notExecuted') != 0:
+              problems.append(f"notExecuted={g('notExecuted')} -- a test was skipped, so it proved nothing")
+          if executed != total:
+              problems.append(f"executed={executed} != total={total} -- not every discovered test actually ran")
+          if problems:
+              sys.exit("::error::Anti-false-green gate FAILED:\n  - " + "\n  - ".join(problems))
+          print("Anti-false-green gate passed.")
+          PY
 
   net48-smoke:
     runs-on: windows-latest
@@ -64,12 +105,35 @@ jobs:
           }
           [xml]$trx = Get-Content $trxPath
           $counters = $trx.TestRun.ResultSummary.Counters
-          $total = [int]$counters.total
-          $passed = [int]$counters.passed
-          $failed = [int]$counters.failed
-          Write-Host "net48 leg result counters: total=$total passed=$passed failed=$failed"
-          if ($passed -lt 40 -or $failed -ne 0) {
-            Write-Error "Anti-false-green gate FAILED: passed=$passed (floor: 40), failed=$failed (must be 0). A green job that discovered no (or too few) net48 tests is treated as a failure."
+          $total       = [int]$counters.total
+          $executed    = [int]$counters.executed
+          $passed      = [int]$counters.passed
+          $failed      = [int]$counters.failed
+          $errors      = [int]$counters.error
+          $timeout     = [int]$counters.timeout
+          $aborted     = [int]$counters.aborted
+          $notExecuted = [int]$counters.notExecuted
+
+          Write-Host "net48 counters: total=$total executed=$executed passed=$passed failed=$failed error=$errors timeout=$timeout aborted=$aborted notExecuted=$notExecuted"
+
+          # Floor is deliberately close to the real count (69 as of this commit), not a token
+          # value. A loose floor lets whole suites vanish silently -- with a floor of 40, every
+          # DbfFormatExceptionTests case could disappear and the gate would still report green.
+          # Raise this floor when the suite grows; a failure here means "tests went missing",
+          # which is exactly the signal we want, not noise to be suppressed.
+          $FLOOR = 65
+
+          $problems = @()
+          if ($passed -lt $FLOOR)  { $problems += "passed=$passed is below the floor of $FLOOR -- net48 tests went missing" }
+          if ($failed -ne 0)       { $problems += "failed=$failed (must be 0)" }
+          if ($errors -ne 0)       { $problems += "error=$errors (must be 0)" }
+          if ($timeout -ne 0)      { $problems += "timeout=$timeout (must be 0)" }
+          if ($aborted -ne 0)      { $problems += "aborted=$aborted (must be 0)" }
+          if ($notExecuted -ne 0)  { $problems += "notExecuted=$notExecuted -- a test was skipped, so it proved nothing" }
+          if ($executed -ne $total){ $problems += "executed=$executed != total=$total -- not every discovered test actually ran" }
+
+          if ($problems.Count -gt 0) {
+            Write-Error ("Anti-false-green gate FAILED:`n  - " + ($problems -join "`n  - ") + "`nA green net48 job that did not actually execute the full suite is treated as a failure.")
             exit 1
           }
 
