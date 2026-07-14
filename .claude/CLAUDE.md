@@ -54,14 +54,12 @@ machine and cannot be reproduced by CI.
 ## Languages
 
 - C# 12+ (.NET 8.0, .NET 10.0) — Core library and console applications
-- VB.NET — Legacy .NET Framework 4.8 compatibility library (`DbfToolsNet`)
-- C# - Mixed with VB.NET project structure (historical artifact)
 
 ## Runtime
 
 - .NET 8.0 — `DbfTools`, `Dbf2ClassGenerator`, `DbfToolsTests`
 - .NET 10.0 — `DbfToCsv` (latest stable)
-- .NET Framework 4.8 — `DbfToolsNet` (legacy compatibility)
+- netstandard2.0 — `DbfTools` (consumable from .NET Framework 4.8 and modern .NET)
 - x64 primary (specified in most projects)
 - Windows-specific (console applications)
 - NuGet
@@ -90,11 +88,10 @@ machine and cannot be reproduced by CI.
 - Options parsed via CommandLine library attributes in:
 - Project files: `.csproj` (SDK-style)
 - Publish profile: `DbfToCsv/Properties/PublishProfiles/FolderProfile.pubxml`
-- Reactor (.nrproj) — Configured for `DbfTools.dll` protection
 
 ## Platform Requirements
 
-- Visual Studio 2022 (indicated by .nrproj format and .vs folder)
+- Visual Studio 2022 (indicated by the .vs folder)
 - .NET 10.0 SDK (for building DbfToCsv)
 - .NET 8.0 SDK (for building DbfTools, Dbf2ClassGenerator)
 - NuGet package restoration
@@ -247,7 +244,7 @@ machine and cannot be reproduced by CI.
 - Binary marshaling using `System.Runtime.InteropServices.Marshal` for fixed-size structs
 - Multiple output abstractions: generic class mapping, ADO.NET DataTable, schema-only analysis
 - Consumer applications use the core library without duplicating parsing logic
-- Supports multiple target frameworks (DbfTools for .NET 8.0, DbfToolsNet for .NET Framework 4.8)
+- Single library targets `netstandard2.0`, serving both .NET Framework 4.8 and modern .NET consumers from one source
 
 ## Layers
 
@@ -323,8 +320,6 @@ machine and cannot be reproduced by CI.
 - **File format:** DBF 3.0 format assumed. Detection is rudimentary (first byte = version, no validation). Unknown DBF versions may silently parse incorrectly.
 
 ## Anti-Patterns
-
-### Duplicate Code Between DbfTools and DbfToolsNet
 
 ### ArrayList Usage in DbfFieldReader.ReadDbf()
 
