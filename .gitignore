@@ -185,6 +185,14 @@ publish/
 # Note: Comment the next line if you want to checkin your web deploy settings,
 # but database connection strings (with potential passwords) will be unencrypted
 *.pubxml
+# DbfToCsv/Properties/PublishProfiles/FolderProfile.pubxml is a plain folder-publish profile
+# (Configuration/Platform/PublishDir/TargetFramework/RID) with no secrets or connection strings --
+# it is the SAME kind of committed build input the pubxml note above worries about, just without
+# the risk that makes the blanket *.pubxml rule exist. Phase 5 (D-10/TOOLS-02) requires this exact
+# file's PublishTrimmed=false and hazard-note comment to be a fact every clone and CI runner sees,
+# not a local, gitignored, machine-only file -- the same "unreproducible build input" disease class
+# as the gitignored obfuscated DLL this milestone exists to kill.
+!DbfToCsv/Properties/PublishProfiles/FolderProfile.pubxml
 *.publishproj
 
 # Microsoft Azure Web App publish settings. Comment the next line if you want to
