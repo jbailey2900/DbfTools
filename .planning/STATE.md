@@ -6,12 +6,12 @@ current_phase: 03
 current_phase_name: netstandard2-0-retarget-net48-runtime-proof-hard-gate
 status: executing
 stopped_at: Completed 03-01-PLAN.md
-last_updated: "2026-07-14T14:49:23.820Z"
+last_updated: "2026-07-14T14:58:43.223Z"
 progress:
   total_phases: 7
   completed_phases: 2
   total_plans: 17
-  completed_plans: 14
+  completed_plans: 15
   percent: 29
 ---
 
@@ -38,10 +38,10 @@ different repo.
 ## Current Position
 
 **Phase:** 03 (netstandard2-0-retarget-net48-runtime-proof-hard-gate) — EXECUTING
-**Plan:** 2 of 4
+**Plan:** 3 of 4
 **Status:** Ready to execute
 
-**Progress:** [████████░░] 82%
+**Progress:** [█████████░] 88%
 
 ---
 
@@ -68,6 +68,7 @@ different repo.
 | Phase 02 P04 | 9min | 3 tasks | 9 files |
 | Phase 02 P05 | 6min | 2 tasks | 7 files |
 | Phase 03 P01 | 5min | 2 tasks | 1 files |
+| Phase 03 P02 | 15min | 3 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -114,6 +115,9 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 - [Phase ?]: Used FieldDescriptor.address as the DbfFormatException.Offset value when a defect is detected before any record bytes have been read (DataTable column-building loop), since no stream position is available yet at that point.
 - [Phase ?]: Column-building switch in DtDbfReader retyped to a switch EXPRESSION with a throwing default arm rather than a statement with a nullable pre-declared local -- closes the nullable warning and the T-02-14 crash it was pointing at with the same change.
 - [Phase 03]: COMPAT-05 resolved empirically: DataTable resolves from the netstandard2.0 reference pack unaided; no System.Data.Common reference added since the unaided Release build succeeded with 0 errors/0 warnings.
+- [Phase 03]: FieldSpec's init accessors changed to set rather than adding an IsExternalInit shim -- FieldSpec is a private nested class, so this is a zero-API-impact change (D-02c).
+- [Phase 03]: coverlet.collector, the Dbf2ClassGenerator ProjectReference, and GeneratorRoundTripTests.cs are all TFM-conditioned/excluded on net48 -- none ship net462/netstandard2.0-compatible assets or targets for that leg (D-02a, D-02d).
+- [Phase 03]: MSTest.TestFramework/TestAdapter 4.3.2 and Microsoft.NET.Test.Sdk 18.7.0 left unconditioned and unchanged for the multi-target -- all three already ship net462 assets, verified against the restored package cache (D-03).
 
 ### Hard Gates (do not violate)
 
@@ -178,7 +182,7 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 **Stopped at:** Completed 03-01-PLAN.md
 **Resume file:** None
 
-**Last session:** 2026-07-14T14:49:23.812Z
+**Last session:** 2026-07-14T14:57:10.811Z
 
 **Next action:** `/gsd-discuss-phase 2`
 
