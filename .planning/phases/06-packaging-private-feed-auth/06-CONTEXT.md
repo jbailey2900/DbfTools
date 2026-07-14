@@ -283,13 +283,41 @@ judged scope creep, see D-14).
   secrets.** Store a classic `read:packages` PAT as a repository secret (e.g. `DBFTOOLS_READ_PAT`).
 
   1. **AUTH-01 — token validity, needs NO published package:**
-     `curl -u <user>:<token> https://nuget.pkg.github.com/jbailey2900/index.json`
-     This is the **owner's service index**, not a package endpoint. It returns **200 with a valid
-     NuGet v3 service-index JSON body** purely from the token being valid/SSO-authorized, and
-     **401/403** on a bad or unauthorized token. So roadmap criterion #3 — *"verified by a raw
-     `curl -u` call BEFORE any MSBuild is involved"* — **can run standalone in Phase 6 against an
-     empty feed**. Assert on the 200 **and** on the body actually being a service index (a positive
-     control — a 200 with a junk body must not pass).
+
+     > ### ⚠ CORRECTED 2026-07-14 — the endpoint below was WRONG. Do not revert it.
+     >
+     > **This decision originally specified `https://nuget.pkg.github.com/jbailey2900/index.json`.
+     > Phase 6 research live-tested that endpoint against this repo's real private feed and found
+     > it accepts ANY Basic Auth header:**
+     >
+     > | Request | Result |
+     > |---|---|
+     > | `index.json`, no auth header | 401 |
+     > | `index.json`, `-u bogus:alsobogus` | **200 + a full, valid service-index body** |
+     > | `query?q=DbfTools`, `-u bogus:alsobogus` | 401 + GitHub Packages auth-error JSON |
+     >
+     > `index.json` checks only that *some* auth header is **present** — it never validates the
+     > credential. A `curl -u` check against it is green with an expired token, a typo'd token, or a
+     > token belonging to a different account: **a guard that executes and proves nothing.** That is
+     > the exact false-green class this repo has spent five phases eliminating, so the endpoint was
+     > repointed. See `06-RESEARCH.md` § "⚠ CONTRADICTIONS WITH CONTEXT.md" for the raw transcript.
+     >
+     > **AUTH-01, D-19's split-proof structure, and roadmap criterion #3 are all UNCHANGED.** Only
+     > the URL moved.
+
+     `curl -u <user>:<token> "https://nuget.pkg.github.com/jbailey2900/query?q=DbfTools"`
+
+     This is the **owner's `SearchQueryService`** endpoint — the one that actually gates on
+     credential validity. It returns **200 with a NuGet v3 search body** (`{"totalHits": N,
+     "data": [...]}`) on a valid token, and **401 with a GitHub Packages authentication-error JSON
+     body** on a bad or unauthorized one. It still needs **no published package**: `q=DbfTools`
+     against an empty feed legitimately returns `totalHits: 0`, which is a *valid authenticated
+     response*, not a failure. And it is still *"a raw `curl -u` call BEFORE any MSBuild is
+     involved"*, satisfying roadmap criterion #3 literally.
+
+     Assert on the 200 **and** on the body parsing as JSON carrying a `totalHits` key — the positive
+     control; a 200 with a junk body must not pass. **Prove it red-first:** the same call with a
+     deliberately bogus PAT must return 401, or the check is untested.
   2. **AUTH-02 — real-feed restore** on a fresh runner with an empty NuGet cache, using **only** the
      documented `nuget.config` + env-var pattern.
 
