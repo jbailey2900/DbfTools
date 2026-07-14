@@ -121,8 +121,8 @@ release workflow (Phase 6). Tagging v1.0.0 (Phase 7).
     The plan must assert the smoke test **actually ran and executed N tests** — not merely that the
     job exited 0.
 
-- **D-05 — Runner facts, verified against `actions/runner-images`. Several contradict common
-  assumptions; a planner working from memory will get these wrong:**
+- **D-05 — Runner facts, verified against `actions/runner-images`:** Several contradict common
+  assumptions; a planner working from memory will get these wrong.
   - **`windows-latest` is now Windows Server 2025 + Visual Studio *2026*** (the label migrated
     between 2026-06-08 and 2026-06-15 — roughly one month ago). It carries
     `Microsoft.Net.Component.4.8.TargetingPack`, `4.8.SDK`, and `Microsoft.Component.MSBuild`. Pin
@@ -142,8 +142,8 @@ release workflow (Phase 6). Tagging v1.0.0 (Phase 7).
 
 ### The gate: enforcement (COMPAT-03, CI-03)
 
-- **D-06 — A GitHub RULESET on `master` requiring the `net48-smoke` check, WITH pull requests
-  required. Applied via `gh api` from a committed `rulesets/master.json`.**
+- **D-06 — A GitHub RULESET on `master` requiring the `net48-smoke` check:** WITH pull requests
+  required. Applied via `gh api` from a committed `rulesets/master.json`.
 
   **⚠️ Provenance note — an earlier research finding was WRONG and the user caught it.** A researcher
   concluded from GitHub's plan-tier docs that rulesets are unavailable on private repos on the Free
