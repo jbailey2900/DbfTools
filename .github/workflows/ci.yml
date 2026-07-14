@@ -522,7 +522,11 @@ jobs:
           # pwsh re-implementation of this file's own bash sentinel() idiom (see the
           # REPO-02/REPO-03 step above) -- same two-branch shape, same doctrine: a predicate
           # that cannot be proven against BOTH a known-violating and a known-good sample is
-          # indistinguishable from a silently-dead (vacuous) one.
+          # indistinguishable from a silently-dead (vacuous) one. A sentinel failure means THIS
+          # GUARD is broken (not the repo) so it exits immediately, unlike the accumulate-then-
+          # report doctrine used below for the real, repo-state checks (mirrors the existing
+          # TOOLS-02 trim-ban step's $failed-accumulator shape, so one CI run can show every
+          # independent failure reason at once instead of stopping at the first).
           # ---------------------------------------------------------------------------------
           function Test-Sentinel {
             param(
@@ -541,181 +545,203 @@ jobs:
             }
           }
 
+          # Safe accessors: an XPath miss returns $null, and calling .InnerText/.GetAttribute()
+          # on $null throws "cannot call a method on a null-valued expression" -- INCLUDING
+          # inside a string-interpolation subexpression, which is NOT protected by an outer
+          # `-not $node -or ...` short-circuit (the interpolated $(...) is evaluated separately
+          # when the string literal is built, regardless of which branch of -or short-circuited).
+          function Get-SafeText {
+            param($Node)
+            if ($null -eq $Node) { return '(missing)' }
+            return $Node.InnerText
+          }
+          function Get-SafeAttr {
+            param($Node, [string]$AttrName)
+            if ($null -eq $Node) { return '(missing)' }
+            return $Node.GetAttribute($AttrName)
+          }
+
+          $problems = @()
+
           # --- (1) COUNT: exactly one .nupkg, zero .snupkg (D-04: GitHub Packages rejects symbol
           #     packages; embedded PDB must produce no second file at all) ---
           New-Item -ItemType Directory -Force -Path artifacts/packguard | Out-Null
           dotnet pack DbfTools.sln -c Release --no-build -o artifacts/packguard
           $nupkgs = Get-ChildItem artifacts/packguard -Filter *.nupkg
           if ($nupkgs.Count -ne 1) {
-            Write-Error "Expected exactly 1 .nupkg, found $($nupkgs.Count): $($nupkgs.Name -join ', ')"
-            exit 1
+            $problems += "(1) Expected exactly 1 .nupkg, found $($nupkgs.Count): $($nupkgs.Name -join ', ')"
           }
           $snupkgs = Get-ChildItem artifacts/packguard -Filter *.snupkg
           if ($snupkgs.Count -ne 0) {
-            Write-Error "Expected ZERO .snupkg files (GitHub Packages rejects symbol packages; DebugType=embedded must produce no second file), found $($snupkgs.Count): $($snupkgs.Name -join ', ')"
-            exit 1
-          }
-          $artifactName = $nupkgs[0].Name
-
-          # --- (2) SHAPE: filename must match DbfTools.<semver>.nupkg, proven bidirectionally
-          #     BEFORE the real scan runs ---
-          $SHAPE_PATTERN = '^DbfTools\.\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?\.nupkg$'
-          Test-Sentinel "REPO-04 (filename shape)" $SHAPE_PATTERN "DbfTools.1.0.0.nupkg" "DbfTools.dll"
-          if ($artifactName -notmatch $SHAPE_PATTERN) {
-            Write-Error "Artifact name '$artifactName' does not match the expected shape $SHAPE_PATTERN."
-            exit 1
+            $problems += "(1) Expected ZERO .snupkg files (GitHub Packages rejects symbol packages; DebugType=embedded must produce no second file), found $($snupkgs.Count): $($snupkgs.Name -join ', ')"
           }
 
-          # --- (3) ZERO-VERSION REJECTION: reject the D-02 shallow-clone fail-open fallback
-          #     (0.0.0-alpha.0) -- a bare shape regex accepts it happily. Own bidirectional
-          #     sentinel: a typo'd predicate must not pass vacuously just because today's
-          #     artifact happens not to contain 0.0.0. ---
-          $ZERO_VERSION_PATTERN = '0\.0\.0'
-          Test-Sentinel "REPO-04 (zero-version rejection)" $ZERO_VERSION_PATTERN "DbfTools.0.0.0-alpha.0.nupkg" "DbfTools.1.2.3.nupkg"
-          if ($artifactName -match $ZERO_VERSION_PATTERN) {
-            Write-Error "Artifact name '$artifactName' contains 0.0.0 -- this is MinVer's shallow-clone fail-open fallback (0.0.0-alpha.0), not an intentional version. Check fetch-depth on the checkout step (D-02)."
-            exit 1
-          }
+          if ($nupkgs.Count -ne 1) {
+            $problems += "(2)-(7) SKIPPED: no single unambiguous .nupkg artifact to inspect."
+          } else {
+            $artifactName = $nupkgs[0].Name
 
-          # --- (4) MINVER CROSS-CHECK: the positive control a shape regex structurally cannot
-          #     provide. A value computed twice by two independent paths cannot go vacuous. ---
-          $minverVersion = (& "$env:RUNNER_TEMP\minver\minver.exe" -t v).Trim()
-          if (-not $minverVersion) {
-            Write-Error "minver-cli produced no output -- the independent version oracle did not run."
-            exit 1
-          }
-          $expectedFromMinver = "DbfTools.$minverVersion.nupkg"
-          if ($artifactName -ne $expectedFromMinver) {
-            Write-Error "Artifact is '$artifactName', but minver-cli independently computed '$expectedFromMinver' -- package identity and the real derived version have drifted."
-            exit 1
-          }
-
-          # --- Open the .nupkg as a zip for checks (5)-(7) ---
-          Add-Type -AssemblyName System.IO.Compression.FileSystem
-          $zip = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path (Join-Path artifacts/packguard $artifactName)))
-          try {
-            # --- (5) NUSPEC METADATA (PKG-01/PKG-02/PKG-03) ---
-            $nuspecEntry = $zip.Entries | Where-Object { $_.FullName -eq 'DbfTools.nuspec' }
-            if (-not $nuspecEntry) {
-              Write-Error "No DbfTools.nuspec entry found in $artifactName."
-              exit 1
-            }
-            $reader = New-Object System.IO.StreamReader($nuspecEntry.Open())
-            try { [xml]$nuspecXml = $reader.ReadToEnd() } finally { $reader.Close() }
-
-            $nsMgr = New-Object System.Xml.XmlNamespaceManager($nuspecXml.NameTable)
-            $nsMgr.AddNamespace('n', $nuspecXml.DocumentElement.NamespaceURI)
-            $metadata = $nuspecXml.SelectSingleNode('//n:package/n:metadata', $nsMgr)
-            if (-not $metadata) {
-              Write-Error "nuspec has no <package><metadata> element."
-              exit 1
+            # --- (2) SHAPE: filename must match DbfTools.<semver>.nupkg, proven bidirectionally
+            #     BEFORE the real scan runs. Sentinel failure is fatal-immediate (guard bug). ---
+            $SHAPE_PATTERN = '^DbfTools\.\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?\.nupkg$'
+            Test-Sentinel "REPO-04 (filename shape)" $SHAPE_PATTERN "DbfTools.1.0.0.nupkg" "DbfTools.dll"
+            if ($artifactName -notmatch $SHAPE_PATTERN) {
+              $problems += "(2) Artifact name '$artifactName' does not match the expected shape $SHAPE_PATTERN."
             }
 
-            $idNode = $metadata.SelectSingleNode('n:id', $nsMgr)
-            if (-not $idNode -or $idNode.InnerText -ne 'DbfTools') {
-              Write-Error "nuspec <id> is '$($idNode.InnerText)', expected 'DbfTools'."
-              exit 1
-            }
-            $authorsNode = $metadata.SelectSingleNode('n:authors', $nsMgr)
-            if (-not $authorsNode -or $authorsNode.InnerText -ne 'Jon Bailey') {
-              Write-Error "nuspec <authors> is '$($authorsNode.InnerText)', expected 'Jon Bailey'."
-              exit 1
-            }
-            $descNode = $metadata.SelectSingleNode('n:description', $nsMgr)
-            if (-not $descNode -or [string]::IsNullOrWhiteSpace($descNode.InnerText)) {
-              Write-Error "nuspec <description> is missing or empty."
-              exit 1
-            }
-            $repoNode = $metadata.SelectSingleNode('n:repository', $nsMgr)
-            if (-not $repoNode) {
-              Write-Error "nuspec has no <repository> element."
-              exit 1
-            }
-            $repoUrl = $repoNode.GetAttribute('url')
-            $repoType = $repoNode.GetAttribute('type')
-            $repoCommit = $repoNode.GetAttribute('commit')
-            if ($repoUrl -ne 'https://github.com/jbailey2900/DbfTools') {
-              Write-Error "nuspec <repository url=...> is '$repoUrl', expected 'https://github.com/jbailey2900/DbfTools'."
-              exit 1
-            }
-            if ($repoType -ne 'git') {
-              Write-Error "nuspec <repository type=...> is '$repoType', expected 'git'."
-              exit 1
-            }
-            # Positive control proving PublishRepositoryUrl/SourceLink actually stamped
-            # source-control metadata, not that the elements were merely copied from the csproj
-            # (the csproj carries no commit hash at all -- only the build can stamp one).
-            if ($repoCommit -notmatch '^[0-9a-fA-F]{40}$') {
-              Write-Error "nuspec <repository commit=...> is '$repoCommit', expected 40 hex characters -- PublishRepositoryUrl/SourceLink did not stamp a real commit."
-              exit 1
-            }
-            $licenseNode = $metadata.SelectSingleNode('n:license', $nsMgr)
-            if (-not $licenseNode -or $licenseNode.GetAttribute('type') -ne 'expression' -or $licenseNode.InnerText -ne 'MIT') {
-              Write-Error "nuspec <license> is not type='expression' with value 'MIT' (found type='$($licenseNode.GetAttribute('type'))', value='$($licenseNode.InnerText)')."
-              exit 1
-            }
-            $readmeNode = $metadata.SelectSingleNode('n:readme', $nsMgr)
-            if (-not $readmeNode -or $readmeNode.InnerText -ne 'README.md') {
-              Write-Error "nuspec <readme> is '$($readmeNode.InnerText)', expected 'README.md'."
-              exit 1
+            # --- (3) ZERO-VERSION REJECTION: reject the D-02 shallow-clone fail-open fallback
+            #     (0.0.0-alpha.0) -- a bare shape regex accepts it happily. Own bidirectional
+            #     sentinel: a typo'd predicate must not pass vacuously just because today's
+            #     artifact happens not to contain 0.0.0. ---
+            $ZERO_VERSION_PATTERN = '0\.0\.0'
+            Test-Sentinel "REPO-04 (zero-version rejection)" $ZERO_VERSION_PATTERN "DbfTools.0.0.0-alpha.0.nupkg" "DbfTools.1.2.3.nupkg"
+            if ($artifactName -match $ZERO_VERSION_PATTERN) {
+              $problems += "(3) Artifact name '$artifactName' contains 0.0.0 -- this is MinVer's shallow-clone fail-open fallback (0.0.0-alpha.0), not an intentional version. Check fetch-depth on the checkout step (D-02)."
             }
 
-            # --- (6) ZIP CONTENTS (PKG-03, XML docs) ---
-            $expectedEntries = @('lib/netstandard2.0/DbfTools.dll', 'lib/netstandard2.0/DbfTools.xml', 'README.md')
-            $entryNames = $zip.Entries | ForEach-Object { $_.FullName }
-            $missingEntries = $expectedEntries | Where-Object { $entryNames -notcontains $_ }
-            if ($missingEntries) {
-              Write-Error "Missing expected .nupkg zip entries: $($missingEntries -join ', '). Found: $($entryNames -join ', ')"
-              exit 1
+            # --- (4) MINVER CROSS-CHECK: the positive control a shape regex structurally cannot
+            #     provide. A value computed twice by two independent paths cannot go vacuous. ---
+            $minverVersion = (& "$env:RUNNER_TEMP\minver\minver.exe" -t v).Trim()
+            if (-not $minverVersion) {
+              $problems += "(4) minver-cli produced no output -- the independent version oracle did not run."
+            } else {
+              $expectedFromMinver = "DbfTools.$minverVersion.nupkg"
+              if ($artifactName -ne $expectedFromMinver) {
+                $problems += "(4) Artifact is '$artifactName', but minver-cli independently computed '$expectedFromMinver' -- package identity and the real derived version have drifted."
+              }
+            }
+
+            # --- Open the .nupkg as a zip for checks (5)-(7) ---
+            $dllPath = $null
+            $docCount = 0
+            try {
+              Add-Type -AssemblyName System.IO.Compression.FileSystem
+              $zip = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path (Join-Path artifacts/packguard $artifactName)))
+              try {
+                # --- (5) NUSPEC METADATA (PKG-01/PKG-02/PKG-03) ---
+                $nuspecEntry = $zip.Entries | Where-Object { $_.FullName -eq 'DbfTools.nuspec' }
+                if (-not $nuspecEntry) {
+                  $problems += "(5) No DbfTools.nuspec entry found in $artifactName."
+                } else {
+                  $reader = New-Object System.IO.StreamReader($nuspecEntry.Open())
+                  try { [xml]$nuspecXml = $reader.ReadToEnd() } finally { $reader.Close() }
+
+                  $nsMgr = New-Object System.Xml.XmlNamespaceManager($nuspecXml.NameTable)
+                  $nsMgr.AddNamespace('n', $nuspecXml.DocumentElement.NamespaceURI)
+                  $metadata = $nuspecXml.SelectSingleNode('//n:package/n:metadata', $nsMgr)
+                  if (-not $metadata) {
+                    $problems += "(5) nuspec has no <package><metadata> element."
+                  } else {
+                    $idNode = $metadata.SelectSingleNode('n:id', $nsMgr)
+                    if (-not $idNode -or $idNode.InnerText -ne 'DbfTools') {
+                      $problems += "(5) nuspec <id> is '$(Get-SafeText $idNode)', expected 'DbfTools'."
+                    }
+                    $authorsNode = $metadata.SelectSingleNode('n:authors', $nsMgr)
+                    if (-not $authorsNode -or $authorsNode.InnerText -ne 'Jon Bailey') {
+                      $problems += "(5) nuspec <authors> is '$(Get-SafeText $authorsNode)', expected 'Jon Bailey'."
+                    }
+                    $descNode = $metadata.SelectSingleNode('n:description', $nsMgr)
+                    if (-not $descNode -or [string]::IsNullOrWhiteSpace($descNode.InnerText)) {
+                      $problems += "(5) nuspec <description> is missing or empty."
+                    }
+                    $repoNode = $metadata.SelectSingleNode('n:repository', $nsMgr)
+                    if (-not $repoNode) {
+                      $problems += "(5) nuspec has no <repository> element."
+                    } else {
+                      $repoUrl = $repoNode.GetAttribute('url')
+                      $repoType = $repoNode.GetAttribute('type')
+                      $repoCommit = $repoNode.GetAttribute('commit')
+                      if ($repoUrl -ne 'https://github.com/jbailey2900/DbfTools') {
+                        $problems += "(5) nuspec <repository url=...> is '$repoUrl', expected 'https://github.com/jbailey2900/DbfTools'."
+                      }
+                      if ($repoType -ne 'git') {
+                        $problems += "(5) nuspec <repository type=...> is '$repoType', expected 'git'."
+                      }
+                      # Positive control proving PublishRepositoryUrl/SourceLink actually
+                      # stamped source-control metadata, not that the elements were merely
+                      # copied from the csproj (the csproj carries no commit hash at all --
+                      # only the build can stamp one).
+                      if ($repoCommit -notmatch '^[0-9a-fA-F]{40}$') {
+                        $problems += "(5) nuspec <repository commit=...> is '$repoCommit', expected 40 hex characters -- PublishRepositoryUrl/SourceLink did not stamp a real commit."
+                      }
+                    }
+                    $licenseNode = $metadata.SelectSingleNode('n:license', $nsMgr)
+                    if (-not $licenseNode -or $licenseNode.GetAttribute('type') -ne 'expression' -or $licenseNode.InnerText -ne 'MIT') {
+                      $problems += "(5) nuspec <license> is not type='expression' with value 'MIT' (found type='$(Get-SafeAttr $licenseNode 'type')', value='$(Get-SafeText $licenseNode)')."
+                    }
+                    $readmeNode = $metadata.SelectSingleNode('n:readme', $nsMgr)
+                    if (-not $readmeNode -or $readmeNode.InnerText -ne 'README.md') {
+                      $problems += "(5) nuspec <readme> is '$(Get-SafeText $readmeNode)', expected 'README.md'."
+                    }
+                  }
+                }
+
+                # --- (6) ZIP CONTENTS (PKG-03, XML docs) ---
+                $expectedEntries = @('lib/netstandard2.0/DbfTools.dll', 'lib/netstandard2.0/DbfTools.xml', 'README.md')
+                $entryNames = $zip.Entries | ForEach-Object { $_.FullName }
+                $missingEntries = $expectedEntries | Where-Object { $entryNames -notcontains $_ }
+                if ($missingEntries) {
+                  $problems += "(6) Missing expected .nupkg zip entries: $($missingEntries -join ', '). Found: $($entryNames -join ', ')"
+                }
+
+                # --- extract the dll for check (7), if present ---
+                $dllEntry = $zip.Entries | Where-Object { $_.FullName -eq 'lib/netstandard2.0/DbfTools.dll' }
+                if ($dllEntry) {
+                  $dllPath = Join-Path $env:RUNNER_TEMP 'packguard-dbftools.dll'
+                  if (Test-Path $dllPath) { Remove-Item -Force $dllPath }
+                  $entryStream = $dllEntry.Open()
+                  $fileStream = [System.IO.File]::Create($dllPath)
+                  try { $entryStream.CopyTo($fileStream) } finally { $fileStream.Close(); $entryStream.Close() }
+                }
+              } finally {
+                $zip.Dispose()
+              }
+            } catch {
+              $problems += "(5)-(7) Failed to open/read '$artifactName' as a zip: $_"
             }
 
             # --- (7) EMBEDDED PDB + DETERMINISM (PKG-04/PKG-05) ---
-            $dllEntry = $zip.Entries | Where-Object { $_.FullName -eq 'lib/netstandard2.0/DbfTools.dll' }
-            $dllPath = Join-Path $env:RUNNER_TEMP 'packguard-dbftools.dll'
-            if (Test-Path $dllPath) { Remove-Item -Force $dllPath }
-            $entryStream = $dllEntry.Open()
-            $fileStream = [System.IO.File]::Create($dllPath)
-            try { $entryStream.CopyTo($fileStream) } finally { $fileStream.Close(); $entryStream.Close() }
-          } finally {
-            $zip.Dispose()
-          }
-
-          Add-Type -AssemblyName System.Reflection.Metadata
-          $dllStream = [System.IO.File]::OpenRead($dllPath)
-          try {
-            $peReader = New-Object System.Reflection.PortableExecutable.PEReader($dllStream)
-            $debugDirs = $peReader.ReadDebugDirectory()
-            $embeddedEntry = $debugDirs | Where-Object { $_.Type -eq [System.Reflection.PortableExecutable.DebugDirectoryEntryType]::EmbeddedPortablePdb }
-            if (-not $embeddedEntry) {
-              Write-Error "No EmbeddedPortablePdb debug-directory entry found in DbfTools.dll -- expected DebugType=embedded. Found types: $(($debugDirs | ForEach-Object { $_.Type }) -join ', ')"
-              exit 1
-            }
-            $pdbData = $peReader.ReadEmbeddedPortablePdbDebugDirectoryData($embeddedEntry)
-            $mdReader = $pdbData.GetMetadataReader()
-            $docCount = 0
-            $badDocs = @()
-            foreach ($docHandle in $mdReader.Documents) {
-              $doc = $mdReader.GetDocument($docHandle)
-              $name = $mdReader.GetString($doc.Name)
-              $docCount++
-              if (-not $name.StartsWith('/_/')) {
-                $badDocs += $name
+            if (-not $dllPath) {
+              $problems += "(7) SKIPPED: lib/netstandard2.0/DbfTools.dll was not found/extracted from the .nupkg."
+            } else {
+              Add-Type -AssemblyName System.Reflection.Metadata
+              $dllStream = [System.IO.File]::OpenRead($dllPath)
+              try {
+                $peReader = New-Object System.Reflection.PortableExecutable.PEReader($dllStream)
+                $debugDirs = $peReader.ReadDebugDirectory()
+                $embeddedEntry = $debugDirs | Where-Object { $_.Type -eq [System.Reflection.PortableExecutable.DebugDirectoryEntryType]::EmbeddedPortablePdb }
+                if (-not $embeddedEntry) {
+                  $problems += "(7) No EmbeddedPortablePdb debug-directory entry found in DbfTools.dll -- expected DebugType=embedded. Found types: $(($debugDirs | ForEach-Object { $_.Type }) -join ', ')"
+                } else {
+                  $pdbData = $peReader.ReadEmbeddedPortablePdbDebugDirectoryData($embeddedEntry)
+                  $mdReader = $pdbData.GetMetadataReader()
+                  $badDocs = @()
+                  foreach ($docHandle in $mdReader.Documents) {
+                    $doc = $mdReader.GetDocument($docHandle)
+                    $name = $mdReader.GetString($doc.Name)
+                    $docCount++
+                    if (-not $name.StartsWith('/_/')) {
+                      $badDocs += $name
+                    }
+                  }
+                  # Positive control: an empty enumeration cannot pass the "every document
+                  # starts with /_/" test vacuously.
+                  if ($docCount -eq 0) {
+                    $problems += "(7) Embedded PDB has ZERO documents -- the 'every document starts with /_/' check would pass vacuously. Something is wrong with the pack/build."
+                  } elseif ($badDocs.Count -gt 0) {
+                    $problems += "(7) Embedded PDB has $($badDocs.Count) document(s) NOT using the deterministic /_/ path mapping (ContinuousIntegrationBuild/DeterministicSourcePaths did not take effect): $($badDocs -join ', ')"
+                  }
+                }
+              } finally {
+                $dllStream.Close()
               }
             }
-            # Positive control: an empty enumeration cannot pass the "every document starts
-            # with /_/" test vacuously.
-            if ($docCount -eq 0) {
-              Write-Error "Embedded PDB has ZERO documents -- the 'every document starts with /_/' check would pass vacuously. Something is wrong with the pack/build."
-              exit 1
-            }
-            if ($badDocs.Count -gt 0) {
-              Write-Error "Embedded PDB has $($badDocs.Count) document(s) NOT using the deterministic /_/ path mapping (ContinuousIntegrationBuild/DeterministicSourcePaths did not take effect): $($badDocs -join ', ')"
-              exit 1
-            }
-          } finally {
-            $dllStream.Close()
           }
 
+          if ($problems.Count -gt 0) {
+            Write-Error ("REPO-04 guard FAILED ($($problems.Count) problem(s)):`n  - " + ($problems -join "`n  - "))
+            exit 1
+          }
           Write-Host "REPO-04 guard passed (7 checks): $artifactName -- 1 nupkg/0 snupkg, shape+0.0.0-rejection sentinels proven, matches minver-cli's independent '$minverVersion', nuspec id/authors/description/repository(url+type+40-hex-commit)/license=MIT/readme all correct, dll+xml+README packed, EmbeddedPortablePdb present with $docCount document(s) all under /_/."
 
       # WR-09: FolderProfile.pubxml is a committed BUILD INPUT that nothing in CI ever executed, so
