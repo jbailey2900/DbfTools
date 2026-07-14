@@ -20,7 +20,6 @@ jobs:
         uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
           dotnet-version: |
-            8.0.x
             10.0.x
 
       - name: Restore (library + library tests)
@@ -29,8 +28,8 @@ jobs:
       - name: Build (library + library tests)
         run: dotnet build DbfTools.CI.slnf -c Release --no-restore
 
-      - name: Test (net8.0 portability canary)
-        run: dotnet test DbfTools.CI.slnf -c Release --no-build -f net8.0 --filter "TestCategory!=Integration" --logger "trx;LogFileName=net8.trx" --results-directory TestResults
+      - name: Test (net10.0 portability canary)
+        run: dotnet test DbfTools.CI.slnf -c Release --no-build -f net10.0 --filter "TestCategory!=Integration" --logger "trx;LogFileName=net10.trx" --results-directory TestResults
 
       # `dotnet test` exits 0 when a filter matches ZERO tests -- it prints "No test matches the
       # given testcase filter" and reports success. (TreatNoTestsAsError does NOT cover this case;
@@ -38,12 +37,12 @@ jobs:
       # renamed TestCategory, or an adapter resolution failure yields a GREEN required check that
       # executed nothing. `test` is a required check, so that green would be trusted. Assert the
       # counters, same as the net48 leg does.
-      - name: Assert net8.0 tests actually ran (anti-false-green gate)
+      - name: Assert net10.0 tests actually ran (anti-false-green gate)
         shell: bash
         run: |
-          TRX="TestResults/net8.trx"
+          TRX="TestResults/net10.trx"
           if [ ! -f "$TRX" ]; then
-            echo "::error::net8.trx not found at $TRX -- the net8.0 test run produced no results file."
+            echo "::error::net10.trx not found at $TRX -- the net10.0 test run produced no results file."
             exit 1
           fi
           TRX="$TRX" FLOOR=70 python3 - <<'PY'
@@ -51,16 +50,16 @@ jobs:
           ns = {'t': 'http://microsoft.com/schemas/VisualStudio/TeamTest/2010'}
           c = ET.parse(os.environ['TRX']).getroot().find('.//t:ResultSummary/t:Counters', ns)
           if c is None:
-              sys.exit("::error::net8.trx has no ResultSummary/Counters element -- cannot verify the run.")
+              sys.exit("::error::net10.trx has no ResultSummary/Counters element -- cannot verify the run.")
           g = lambda k: int(c.get(k, 0))
           total, executed, passed = g('total'), g('executed'), g('passed')
           floor = int(os.environ['FLOOR'])
-          print(f"net8.0 counters: total={total} executed={executed} passed={passed} "
+          print(f"net10.0 counters: total={total} executed={executed} passed={passed} "
                 f"failed={g('failed')} error={g('error')} timeout={g('timeout')} "
                 f"aborted={g('aborted')} notExecuted={g('notExecuted')}")
           problems = []
           if passed < floor:
-              problems.append(f"passed={passed} is below the floor of {floor} -- net8.0 tests went missing")
+              problems.append(f"passed={passed} is below the floor of {floor} -- net10.0 tests went missing")
           for k in ('failed', 'error', 'timeout', 'aborted'):
               if g(k) != 0:
                   problems.append(f"{k}={g(k)} (must be 0)")
@@ -161,7 +160,6 @@ jobs:
         uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
           dotnet-version: |
-            8.0.x
             10.0.x
 
       # `net48-smoke` is green TODAY, on master, WITH DbfToolsNet fully present -- it proves
