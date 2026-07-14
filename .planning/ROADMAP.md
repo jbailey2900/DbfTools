@@ -165,8 +165,16 @@ Plans:
 **Plans**: 3 plans
 
 Plans:
+**Wave 1**
+
 - [ ] 04-01-PLAN.md — Land the recurrence guard (`test` job) + sln-absence assertion (`net48-smoke` job) BEFORE deleting anything; observe CI go RED on the real still-present files (D-06)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
 - [ ] 04-02-PLAN.md — Delete `DbfToolsNet/` + both `.nrproj` + the solution entry; escape-hatch commit body; watch the guard flip GREEN
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
 - [ ] 04-03-PLAN.md — Purge the 7 stale facts from `.claude/CLAUDE.md`; record the deletion in PROJECT.md Key Decisions; discharge CONS-04 by evidence
 
 ### Phase 5: Repo Restructure & Console Tool Modernization

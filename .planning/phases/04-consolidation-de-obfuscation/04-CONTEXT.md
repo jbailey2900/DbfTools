@@ -54,10 +54,11 @@ v1.0.0 (Phase 7).
   | `DbfTools.CI.slnf` | **NO CHANGE NEEDED** — it never listed `DbfToolsNet` (verified). |
   | `_Secure` | Appears **nowhere** in any build path. Only in `.planning/` prose describing the old Reactor output folder. Nothing to delete. |
 
-- **D-02 — Local gitignored remnants: `DbfToolsNet/bin` and `DbfToolsNet/obj` exist on disk and
-  `git rm` will NOT remove them.** They are gitignored, so they survive the deletion in the local
-  working tree and do not exist in a fresh clone. Remove the directory from disk explicitly. This
-  is also *why* a local build cannot evidence criterion #2 (see D-08).
+- **D-02 — Local gitignored remnants survive `git rm` and must be removed from disk explicitly.**
+  `DbfToolsNet/bin` and `DbfToolsNet/obj` exist on disk and `git rm` will NOT remove them. They are
+  gitignored, so they survive the deletion in the local working tree and do not exist in a fresh
+  clone. Remove the directory from disk explicitly. This is also *why* a local build cannot
+  evidence criterion #2 (see D-08).
 
 ### Escape-hatch record before deleting the fallback
 
@@ -166,8 +167,8 @@ v1.0.0 (Phase 7).
 
 ### Fresh-clone proof (CONS-03, ROADMAP criterion #2)
 
-- **D-10 — Rely on `net48-smoke` for CONSISTENCY (free), and ADD an explicit ABSENCE assertion.
-  Both. They are different propositions.**
+- **D-10 — Rely on `net48-smoke` for CONSISTENCY (free), and ADD an explicit ABSENCE assertion — both.**
+  They are different propositions.
 
   **Empirically verified, not assumed** (the advisor actually ran both experiments):
 
