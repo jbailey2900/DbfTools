@@ -45,7 +45,7 @@ jobs:
             echo "::error::net10.trx not found at $TRX -- the net10.0 test run produced no results file."
             exit 1
           fi
-          TRX="$TRX" FLOOR=70 python3 - <<'PY'
+          TRX="$TRX" FLOOR=75 python3 - <<'PY'
           import os, sys, xml.etree.ElementTree as ET
           ns = {'t': 'http://microsoft.com/schemas/VisualStudio/TeamTest/2010'}
           c = ET.parse(os.environ['TRX']).getroot().find('.//t:ResultSummary/t:Counters', ns)
@@ -200,6 +200,116 @@ jobs:
       - name: Build (full solution)
         run: dotnet build DbfTools.sln -c Release --no-restore
 
+      # Both console tools are proven to run END-TO-END as real .exe processes against a real DBF
+      # file, asserting actual output CONTENT -- not merely a zero exit code (D-12, TOOLS-03).
+      # `net48-smoke` is the only Windows job and already builds the full solution above, and both
+      # tools declare RuntimeIdentifier=win-x64, so their apphost here is a real Windows .exe. This
+      # step consumes BUILD output (bin/Release/net10.0/win-x64/*.exe), not publish output -- no
+      # publish step is needed here.
+      #
+      # DbfToCsv is smoke-tested against DbfToolsTests/smoke.dbf, NOT the existing sample.dbf:
+      # sample.dbf's ASD column is a Memo ('M') field, and DbfToCsv's DataTable reader correctly
+      # throws DbfFormatException(UnsupportedFieldType) on it -- deliberate, correct library
+      # behavior this plan does not touch. smoke.dbf is a synthetic, memo-free fixture (see
+      # DbfToolsTests/SmokeFixtureTests.cs, the tamper-evident source of truth for its exact
+      # spec/values) built specifically so DbfToCsv has something it CAN read.
+      #
+      # Dbf2ClassGenerator is smoke-tested against sample.dbf deliberately -- it handles the Memo
+      # column correctly (emits an explanatory comment and skips it), which is the richer proof.
+      #
+      # No whole-file byte/hash comparison anywhere in this step (brittle to formatting churn,
+      # D-12) -- assertions are row/line counts plus specific, known cell/content values, each with
+      # a positive control so a typo'd comparison cannot pass vacuously.
+      - name: Smoke-test both console tools end-to-end (TOOLS-03)
+        shell: pwsh
+        run: |
+          $work = Join-Path $env:RUNNER_TEMP 'exe-smoke'
+          New-Item -ItemType Directory -Force -Path $work | Out-Null
+
+          # --- (a) DbfToCsv against the memo-free smoke.dbf fixture ---
+          $dbfToCsvExe = 'DbfToCsv\bin\Release\net10.0\win-x64\DbfToCsv.exe'
+          if (-not (Test-Path $dbfToCsvExe)) {
+            Write-Error "DbfToCsv.exe not found at $dbfToCsvExe -- check the RID/TFM build output path."
+            exit 1
+          }
+          $csvOut = Join-Path $work 'smoke.csv'
+          & $dbfToCsvExe -i 'DbfToolsTests\smoke.dbf' -o $csvOut
+          # pwsh does NOT fail a step on a non-zero native exit code by default -- $LASTEXITCODE
+          # must be checked explicitly, same doctrine as every other guard in this job.
+          if ($LASTEXITCODE -ne 0) {
+            Write-Error "DbfToCsv.exe exited $LASTEXITCODE against smoke.dbf -- expected 0."
+            exit 1
+          }
+          if (-not (Test-Path $csvOut)) {
+            Write-Error "DbfToCsv.exe reported exit 0 but did not write $csvOut -- a missing output file must be a loud failure, not a silent skip."
+            exit 1
+          }
+
+          $csvLines = Get-Content $csvOut
+          if ($csvLines.Count -ne 3) {
+            Write-Error "Expected 3 CSV lines (1 header + 2 data rows -- the delete-flagged record must be skipped), found $($csvLines.Count):`n$($csvLines -join "`n")"
+            exit 1
+          }
+
+          $expectedColumns = @('CUST_NO', 'NAME', 'BALANCE', 'OPENED', 'ACTIVE')
+          $missingColumns = $expectedColumns | Where-Object { $csvLines[0] -notmatch [regex]::Escape($_) }
+          if ($missingColumns) {
+            Write-Error "CSV header is missing expected column(s): $($missingColumns -join ', '). Header was: $($csvLines[0])"
+            exit 1
+          }
+
+          # Positive control: a specific known cell value (SmokeFixtureTests.cs is the source of
+          # truth for smoke.dbf's exact contents) must actually appear in the CSV body, or a
+          # typo'd comparison above could have passed vacuously.
+          $csvBody = ($csvLines[1..($csvLines.Count - 1)]) -join "`n"
+          if ($csvBody -notmatch [regex]::Escape('Anchor Bay Trading')) {
+            Write-Error "Expected cell value 'Anchor Bay Trading' not found in DbfToCsv.exe's output CSV body:`n$csvBody"
+            exit 1
+          }
+
+          Write-Host "DbfToCsv.exe smoke passed: exit 0, 3 CSV lines, all 5 columns present, known cell value confirmed."
+
+          # --- (b) Dbf2ClassGenerator against sample.dbf (exercises the Memo-column case) ---
+          $genExe = 'Dbf2ClassGenerator\bin\Release\net10.0\win-x64\Dbf2ClassGenerator.exe'
+          if (-not (Test-Path $genExe)) {
+            Write-Error "Dbf2ClassGenerator.exe not found at $genExe -- check the RID/TFM build output path."
+            exit 1
+          }
+          $csOut = Join-Path $work 'SampleSmoke.cs'
+          & $genExe single -i 'DbfToolsTests\sample.dbf' -o $csOut -c SampleSmoke -f
+          if ($LASTEXITCODE -ne 0) {
+            Write-Error "Dbf2ClassGenerator.exe exited $LASTEXITCODE against sample.dbf -- expected 0."
+            exit 1
+          }
+          if (-not (Test-Path $csOut)) {
+            Write-Error "Dbf2ClassGenerator.exe reported exit 0 but did not write $csOut -- a missing output file must be a loud failure, not a silent skip."
+            exit 1
+          }
+
+          $genContent = Get-Content $csOut -Raw
+
+          if ($genContent -notmatch [regex]::Escape('public class SampleSmoke')) {
+            Write-Error "Generated .cs is missing 'public class SampleSmoke':`n$genContent"
+            exit 1
+          }
+          if ($genContent -notmatch [regex]::Escape('public int CUST_NO')) {
+            Write-Error "Generated .cs is missing 'public int CUST_NO':`n$genContent"
+            exit 1
+          }
+          if ($genContent -notmatch [regex]::Escape('public DateTime FRST_CNTCT')) {
+            Write-Error "Generated .cs is missing 'public DateTime FRST_CNTCT':`n$genContent"
+            exit 1
+          }
+
+          # Positive control: proves the generator actually walked the REAL field descriptors (and
+          # correctly skipped the undecodable ASD Memo column) rather than emitting an empty shell.
+          if ($genContent -notmatch [regex]::Escape("Column 'ASD' (type 'M') is not supported by DbfTools and is intentionally not mapped.")) {
+            Write-Error "Generated .cs is missing the expected unsupported-ASD-Memo-column comment:`n$genContent"
+            exit 1
+          }
+
+          Write-Host "Dbf2ClassGenerator.exe smoke passed: exit 0, class + mapped properties + ASD-Memo comment all confirmed."
+
       # `dotnet pack DbfTools.sln` packs EVERY project whose IsPackable resolves true. Today
       # (this commit) that is THREE projects -- DbfTools plus both console Exe apps, which are
       # packable by default -- because no Directory.Build.props / IsPackable default-deny exists
@@ -257,12 +367,13 @@ jobs:
 
           Write-Host "net48 counters: total=$total executed=$executed passed=$passed failed=$failed error=$errors timeout=$timeout aborted=$aborted notExecuted=$notExecuted"
 
-          # Floor is deliberately close to the real count (69 as of this commit), not a token
-          # value. A loose floor lets whole suites vanish silently -- with a floor of 40, every
-          # DbfFormatExceptionTests case could disappear and the gate would still report green.
-          # Raise this floor when the suite grows; a failure here means "tests went missing",
-          # which is exactly the signal we want, not noise to be suppressed.
-          $FLOOR = 65
+          # Floor is deliberately close to the real count (71 as of this commit, up from 69 after
+          # plan 05-05 added SmokeFixtureTests), not a token value. A loose floor lets whole suites
+          # vanish silently -- with a floor of 40, every DbfFormatExceptionTests case could
+          # disappear and the gate would still report green. Raise this floor when the suite
+          # grows; a failure here means "tests went missing", which is exactly the signal we want,
+          # not noise to be suppressed.
+          $FLOOR = 69
 
           $problems = @()
           if ($passed -lt $FLOOR)  { $problems += "passed=$passed is below the floor of $FLOOR -- net48 tests went missing" }
