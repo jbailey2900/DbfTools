@@ -4,6 +4,31 @@
 * text=auto
 
 ###############################################################################
+# WR-07: BYTE-EXACT TEST FIXTURES. Declared binary EXPLICITLY, so that no
+# heuristic is involved.
+#
+# `* text=auto` above subjects EVERY file to git's line-ending normalization
+# unless git's own heuristic classifies it as binary (it looks for a NUL byte in
+# the first 8000 bytes). smoke.dbf happens to be safe today only because its
+# field-descriptor name padding contains NULs -- that is a property of the
+# current fixture CONTENT, not a declared contract.
+#
+# SmokeFixtureTests.SmokeDbf_MatchesDbfFileBuilderOutput_TamperEvidence asserts
+# the committed fixture BYTE-FOR-BYTE against DbfFileBuilder's output. A 0x0D or
+# 0x0A byte inside a record field is entirely legal in a 'C' field and is a
+# plausible future fixture edit; combined with a fixture that ever lost its early
+# NULs, git would rewrite the checked-out bytes on a CRLF platform and the
+# tamper-evidence test would fail while ACCUSING THE FIXTURE of drifting -- when
+# the real culprit was git. A fixture whose entire purpose is byte-exactness
+# should say so, rather than being safe by accident.
+#
+# Same "safe by accident, not by guarantee" class the /Publish/ rule in
+# .gitignore and the case-insensitive PII deny-list (CR-02) were hardened against.
+###############################################################################
+*.dbf binary
+*.dbt binary
+
+###############################################################################
 # Set default behavior for command prompt diff.
 #
 # This is need for earlier builds of msysgit that does not have it on by
