@@ -179,6 +179,13 @@ DocProject/Help/html
 # Click-Once directory
 publish/
 
+# DbfToCsv/Properties/PublishProfiles/FolderProfile.pubxml's PublishDir (D-10, TOOLS-02). The
+# "publish/" rule immediately above only matches this on a case-insensitive filesystem
+# (core.ignorecase=true) -- an accident, not a guarantee. CI's net48-smoke job runs on Windows but
+# the test job runs on Linux, where that rule would NOT match. Explicit, root-anchored, and placed
+# after "publish/" so it is the rule git actually reports as authoritative (last match wins).
+/Publish/
+
 # Publish Web Output
 *.[Pp]ublish.xml
 *.azurePubxml
