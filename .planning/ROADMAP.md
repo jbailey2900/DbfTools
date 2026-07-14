@@ -130,12 +130,12 @@ Plans:
   4. A GitHub Actions workflow runs build+test on push and PR: library tests on `ubuntu-latest`, and the net48 smoke test on `windows-latest` as a REQUIRED, blocking job. A red net48 job blocks the merge.
   5. `DbfToolsNet` is still present and still building — it has not been touched. The fallback survives this phase intact.
 
-**Plans**: 4 plans
+**Plans**: 1/4 plans executed
 
 Plans:
 **Wave 1**
 
-- [ ] 03-01-PLAN.md — Retarget `DbfTools` to `netstandard2.0`; verify (don't assume) whether `DataTable` needs an explicit reference (COMPAT-01, COMPAT-05) [wave 1]
+- [x] 03-01-PLAN.md — Retarget `DbfTools` to `netstandard2.0`; verify (don't assume) whether `DataTable` needs an explicit reference (COMPAT-01, COMPAT-05) [wave 1]
 
 **Wave 2** *(blocked on Wave 1)*
 
@@ -216,7 +216,7 @@ Plans:
 |-------|----------------|--------|-----------|
 | 1. Characterization Test Harness | 8/8 | Complete    | 2026-07-13 |
 | 2. API Hardening | 5/5 | Complete    | 2026-07-13 |
-| 3. netstandard2.0 Retarget + net48 Runtime Proof | 0/4 | Not started | - |
+| 3. netstandard2.0 Retarget + net48 Runtime Proof | 1/4 | In Progress|  |
 | 4. Consolidation & De-Obfuscation | 0/? | Not started | - |
 | 5. Repo Restructure & Console Tool Modernization | 0/? | Not started | - |
 | 6. Packaging & Private Feed Auth | 0/? | Not started | - |
