@@ -578,6 +578,32 @@ jobs:
           }
           Write-Host "Pack guard passed: exactly one nupkg, $($nupkgs[0].Name), matching the declared <Version> $declaredVersion."
 
+      # WR-09: FolderProfile.pubxml is a committed BUILD INPUT that nothing in CI ever executed, so
+      # any drift in it was undetectable. It hard-coded <TargetFramework>net10.0</TargetFramework>,
+      # duplicating DbfToCsv.csproj -- and this phase moved exactly that TFM (net8.0 -> net10.0). The
+      # duplicate is now gone (the profile inherits it), and this step proves the profile still
+      # actually publishes, so the next TFM/RID move cannot silently desynchronize it.
+      #
+      # It also proves the profile's PublishTrimmed=false path still routes through a real publish,
+      # i.e. that the trim ban above does not accidentally fire on a LEGITIMATE publish. That is the
+      # other half of the trim guard's correctness: a guard that fails closed on everything, including
+      # valid input, is not a working guard either.
+      - name: Publish DbfToCsv via FolderProfile (WR-09, proves the committed profile still works)
+        shell: pwsh
+        run: |
+          dotnet publish DbfToCsv\DbfToCsv.csproj -c Release --no-restore -p:PublishProfile=FolderProfile
+          if ($LASTEXITCODE -ne 0) {
+            Write-Error "dotnet publish with FolderProfile failed (exit $LASTEXITCODE) -- the committed publish profile is broken."
+            exit 1
+          }
+          # PublishDir in the profile is ..\Publish\, relative to DbfToCsv\ -- i.e. repo-root Publish\.
+          $exe = 'Publish\DbfToCsv.exe'
+          if (-not (Test-Path $exe)) {
+            Write-Error "FolderProfile publish reported success but no $exe was produced. Profile/PublishDir drift."
+            exit 1
+          }
+          Write-Host "FolderProfile publish proven: $exe produced ($((Get-Item $exe).Length) bytes)."
+
       - name: Test (net48 runtime proof)
         run: dotnet test DbfToolsTests/DbfToolsTests.csproj -c Release --no-build -f net48 --filter "TestCategory!=Integration" --logger "trx;LogFileName=net48.trx" --results-directory TestResults
 
