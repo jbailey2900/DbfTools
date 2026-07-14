@@ -160,8 +160,14 @@ Plans:
   2. A **fresh clone into a scratch directory** builds the solution with zero warnings about missing or dangling projects — `dotnet sln list` does not mention `DbfToolsNet`, and no orphaned `bin`/`obj` remnants are picked up.
   3. `DbfTools.nrproj` and `DbfToolsNet/DbfToolsNet.nrproj` are removed from git tracking; a repo-wide search for "Reactor", "nrproj", and "_Secure" returns nothing in any build path.
   4. Exactly one namespace (`DbfTools`) and one package id (`DbfTools`) exist; all Phase 1 fixture tests still pass by value after the rename (proving the reflection-by-name column mapping survived the consolidation).
+     > ⚠️ *"after the rename" is a false premise* — the library's namespace is **already** `DbfTools` (confirmed in `04-CONTEXT.md`). There is no rename to perform. CONS-04 is satisfied **by the deletion itself** and is a *verification* task. Package id is not set anywhere yet — that is Phase 6.
 
-**Plans**: TBD
+**Plans**: 3 plans
+
+Plans:
+- [ ] 04-01-PLAN.md — Land the recurrence guard (`test` job) + sln-absence assertion (`net48-smoke` job) BEFORE deleting anything; observe CI go RED on the real still-present files (D-06)
+- [ ] 04-02-PLAN.md — Delete `DbfToolsNet/` + both `.nrproj` + the solution entry; escape-hatch commit body; watch the guard flip GREEN
+- [ ] 04-03-PLAN.md — Purge the 7 stale facts from `.claude/CLAUDE.md`; record the deletion in PROJECT.md Key Decisions; discharge CONS-04 by evidence
 
 ### Phase 5: Repo Restructure & Console Tool Modernization
 
