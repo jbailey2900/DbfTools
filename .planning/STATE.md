@@ -6,12 +6,12 @@ current_phase: 05
 current_phase_name: repo-restructure-console-tool-modernization
 status: executing
 stopped_at: Completed 05-01-PLAN.md
-last_updated: "2026-07-14T19:34:29.607Z"
+last_updated: "2026-07-14T19:55:43.468Z"
 progress:
   total_phases: 7
   completed_phases: 4
   total_plans: 25
-  completed_plans: 23
+  completed_plans: 24
   percent: 57
 ---
 
@@ -38,10 +38,10 @@ different repo.
 ## Current Position
 
 **Phase:** 05 (repo-restructure-console-tool-modernization) — EXECUTING
-**Plan:** 4 of 5
+**Plan:** 5 of 5
 **Status:** Ready to execute
 
-**Progress:** [█████████░] 92%
+**Progress:** [██████████] 96%
 
 ---
 
@@ -77,6 +77,7 @@ different repo.
 | Phase 05 P01 | 10min | 2 tasks | 1 files |
 | Phase 05 P02 | 15min | 3 tasks | 6 files |
 | Phase 05 P03 | 6min | 3 tasks | 4 files |
+| Phase 05 P04 | 16min | 3 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -150,6 +151,10 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 - [Phase ?]: coverlet.collector's net8.0 TFM Condition literal left untouched in this plan -- CPM relocates only the Version= attribute; the net8.0->net10.0 ripple is owned by plan 05-03.
 - [Phase ?]: [Phase 05-03]: Removed the unused 8.0.x setup-dotnet entry from both CI jobs -- nothing in the solution targets net8.0 after Dbf2ClassGenerator/DbfToolsTests moved to net10.0.
 - [Phase ?]: [Phase 05-03]: coverlet.collector 10.0.1 empirically confirmed to restore and collect coverage on net10.0 (75/75 net10.0 leg passed), closing D-09's should-verify item.
+- [Phase ?]: [Phase 05-04]: BeforeTargets="Publish;PrepareForPublish" not just "Publish" -- BeforeTargets="Publish" alone let a trimmed exe reach Publish/ before the guard's Error fired (proven via -v:diag target ordering: Publish is the LAST target the publish pipeline runs).
+- [Phase ?]: [Phase 05-04]: ProjectReference to DbfTools.csproj carries UndefineProperties="PublishTrimmed" so a CLI -p:PublishTrimmed=true global override doesn't trip the SDK's own NETSDK1124 on the referenced netstandard2.0 library before BanPublishTrimmed runs; effective at build time, not at NuGet's restore-time graph walk (documented residual nuance in 05-04-SUMMARY.md).
+- [Phase ?]: [Phase 05-04]: FolderProfile.pubxml had never been tracked by git -- the blanket *.pubxml gitignore rule (written for ASP.NET web-deploy secrets) was silently swallowing it. Added a scoped negation rather than narrowing the blanket rule.
+- [Phase ?]: [Phase 05-04]: New /Publish/ gitignore rule placed AFTER the pre-existing lowercase publish/ rule (last-match-wins) so git check-ignore -v reports the explicit rule, not the core.ignorecase-dependent accidental match.
 
 ### Hard Gates (do not violate)
 
@@ -216,7 +221,7 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 **Stopped at:** Completed 05-01-PLAN.md
 **Resume file:** None
 
-**Last session:** 2026-07-14T19:33:43.794Z
+**Last session:** 2026-07-14T19:53:47.783Z
 
 **Next action:** `/gsd-discuss-phase 2`
 

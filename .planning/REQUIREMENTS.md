@@ -94,7 +94,7 @@ The crux of the milestone. Compiling to netstandard2.0 is NOT proof it loads und
 ### Console Tools (TOOLS)
 
 - [x] **TOOLS-01**: `DbfToCsv` and `Dbf2ClassGenerator` build against the consolidated library on consistent, current target frameworks
-- [ ] **TOOLS-02**: `PublishTrimmed` is disabled for `DbfToCsv` (in `FolderProfile.pubxml`). Trimming is fundamentally incompatible with the parser's reflection-by-name property mapping. It is dormant today only because `DbfToCsv` uses the non-generic `DataTable` path — one refactor away from silent, exception-free data loss.
+- [x] **TOOLS-02**: `PublishTrimmed` is disabled for `DbfToCsv` (in `FolderProfile.pubxml`). Trimming is fundamentally incompatible with the parser's reflection-by-name property mapping. It is dormant today only because `DbfToCsv` uses the non-generic `DataTable` path — one refactor away from silent, exception-free data loss.
 - [ ] **TOOLS-03**: Both tools are verified to still work end-to-end after consolidation
 
 ### Release (REL)
@@ -188,7 +188,7 @@ Populated during roadmap creation (2026-07-13). Phase names are in `.planning/RO
 | REPO-03 | Phase 5 | Pending |
 | REPO-04 | Phase 5 | Complete |
 | TOOLS-01 | Phase 5 | Complete |
-| TOOLS-02 | Phase 5 | Pending |
+| TOOLS-02 | Phase 5 | Complete |
 | TOOLS-03 | Phase 5 | Pending |
 | PKG-01 | Phase 6 | Pending |
 | PKG-02 | Phase 6 | Pending |

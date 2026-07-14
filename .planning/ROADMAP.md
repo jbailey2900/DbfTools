@@ -190,7 +190,7 @@ Plans:
   4. `PublishTrimmed` is `false` for `DbfToCsv` in `FolderProfile.pubxml`, with the reflection-mapping hazard documented in the file so it is not silently reintroduced.
   5. Every test from Phases 1–3 (including the net48 smoke test in CI) is still green from the new paths.
 
-**Plans**: 3/5 plans executed
+**Plans**: 4/5 plans executed
 
 Plans:
 **Wave 1**
@@ -204,7 +204,7 @@ Plans:
 **Wave 3** *(blocked on Wave 2 completion)*
 
 - [x] 05-03-PLAN.md — Converge both console tools on net10.0 and absorb the forced test-project/CI ripple
-- [ ] 05-04-PLAN.md — Fail-closed BanPublishTrimmed guard (RED-first) + FolderProfile.pubxml cleanup
+- [x] 05-04-PLAN.md — Fail-closed BanPublishTrimmed guard (RED-first) + FolderProfile.pubxml cleanup
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
@@ -250,7 +250,7 @@ Plans:
 | 2. API Hardening | 5/5 | Complete    | 2026-07-13 |
 | 3. netstandard2.0 Retarget + net48 Runtime Proof | 4/4 | Complete    | 2026-07-14 |
 | 4. Consolidation & De-Obfuscation | 3/3 | Complete    | 2026-07-14 |
-| 5. Repo Restructure & Console Tool Modernization | 3/5 | In Progress|  |
+| 5. Repo Restructure & Console Tool Modernization | 4/5 | In Progress|  |
 | 6. Packaging & Private Feed Auth | 0/? | Not started | - |
 | 7. Release v1.0.0 | 0/? | Not started | - |
 
