@@ -393,3 +393,4 @@ FodyWeavers.xsd
 *.fpt
 *.idx
 !DbfToolsTests/sample.dbf
+!DbfToolsTests/smoke.dbf

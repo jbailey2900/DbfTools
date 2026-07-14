@@ -41,6 +41,7 @@
 
   <ItemGroup>
     <None Include="sample.dbf" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="smoke.dbf" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
