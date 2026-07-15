@@ -168,3 +168,14 @@ None - no external service configuration required.
 ---
 *Phase: 06-packaging-private-feed-auth*
 *Completed: 2026-07-15*
+
+## Self-Check: PASSED
+
+- FOUND: `PackSmoke/PackSmoke.csproj.template`
+- FOUND: `PackSmoke/Program.cs`
+- FOUND: `.planning/phases/06-packaging-private-feed-auth/06-04-SUMMARY.md`
+- FOUND: commit `6750957` (Task 1)
+- FOUND: commit `6f5f659` (Task 2)
+- FOUND: commit `b6416b1` (Task 3 RED)
+- FOUND: commit `e10f9b5` (Task 3 GREEN/revert)
+- FOUND: commit `45b3c44` (this SUMMARY)
