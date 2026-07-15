@@ -94,7 +94,11 @@ jobs:
           # response against a feed with no matching package) -- assert the KEY, never a
           # non-zero count, or this couples to the feed's contents rather than the credential's
           # validity. ---
-          RESPONSE="$(curl -s -w '\n%{http_code}' -u "jbailey2900:${DBFTOOLS_READ_PAT}" "$URL")"
+          # WR-02: bounded --max-time plus a small --retry budget so a hung TCP connection cannot
+          # stall this REQUIRED check and a transient 429/5xx is retried instead of reddening the
+          # gate. --retry only retries transient failures (connection issues + 408/429/5xx), so a
+          # 200 (pass) or a 401 (expiry -- the D-19 redness we deliberately keep) is never retried.
+          RESPONSE="$(curl -sS -w '\n%{http_code}' --max-time 20 --retry 3 --retry-connrefused -u "jbailey2900:${DBFTOOLS_READ_PAT}" "$URL")"
           REAL_CODE="$(echo "$RESPONSE" | tail -n1)"
           REAL_BODY="$(echo "$RESPONSE" | sed '$d')"
 
@@ -114,7 +118,9 @@ jobs:
           # exists to prevent -- and this guard must fail loudly rather than keep reporting
           # green. This is what proves the check is falsifiable on EVERY run, not just once at
           # landing. ---
-          BOGUS_CODE="$(curl -s -o /dev/null -w '%{http_code}' -u 'bogus:alsobogus' "$URL")"
+          # WR-02: same bounded timeout + retry budget as the real-token probe above, so a network
+          # blip on the negative control cannot stall or falsely redden this required gate either.
+          BOGUS_CODE="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 --retry 3 --retry-connrefused -u 'bogus:alsobogus' "$URL")"
           if [ "$BOGUS_CODE" != "401" ]; then
             echo "::error::Negative control failed: bogus credentials against $URL returned $BOGUS_CODE, expected 401. The endpoint may have stopped validating credentials -- this guard can no longer prove anything and must not report green."
             exit 1
