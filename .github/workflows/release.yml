@@ -65,6 +65,16 @@ jobs:
       # half (a project that accidentally becomes packable can never be pushed to the feed). The
       # net48-smoke job's REPO-04 guard in ci.yml keeps packing the whole solution -- the detection
       # half. Both are required; do not unify them.
+      #
+      # IN-04: this pack produces a SEPARATE artifact from the one REPO-04's 7-check guard inspects
+      # (that guard packs the whole solution into artifacts/packguard). The exact bytes pushed below
+      # are therefore validated only by the lighter pre-push assertion, NOT by the full REPO-04
+      # checks. This is safe ONLY because builds are deterministic: `ContinuousIntegrationBuild` (set
+      # in Directory.Build.props) makes the project-path pack and the solution pack byte-identical
+      # for the same tagged commit, so REPO-04 passing on its sibling implies this artifact is
+      # correct. If build determinism ever regresses, that equivalence breaks and this split stops
+      # being safe -- at which point pack once and have this job consume that same artifact, or add
+      # the embedded-PDB/nuspec subset of REPO-04's checks to the pre-push assertion below.
       - name: Pack DbfTools (explicit project path, D-16)
         run: dotnet pack DbfTools/DbfTools.csproj -c Release -o artifacts/release
 
