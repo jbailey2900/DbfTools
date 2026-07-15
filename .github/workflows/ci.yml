@@ -5,6 +5,18 @@ on:
     branches: [master]
   pull_request:
     branches: [master]
+  # D-13: widening only -- release.yml invokes this file as a reusable workflow so that the
+  # release tests the same way CI tests, as a BUILD-TIME FACT rather than a copy-paste promise.
+  # This does NOT rename, reorder, add, or remove a single job. The job ids `test` and
+  # `net48-smoke` below are matched LITERALLY by rulesets/master.json as required status checks --
+  # renaming either one silently un-gates master. Do not touch that.
+  #
+  # Expected, harmless side effect: when invoked via workflow_call, the Checks UI namespaces the
+  # re-emitted check-run names by the calling context, so a tagged run's Checks tab appears to show
+  # duplicate `test` / `net48-smoke` entries. That is expected -- branch protection targets
+  # ~DEFAULT_BRANCH and is satisfied by the push/pull_request runs on master, not by the
+  # tag-triggered invocation. Do not "fix" it.
+  workflow_call:
 
 permissions:
   contents: read
