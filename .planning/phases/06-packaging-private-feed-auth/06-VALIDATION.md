@@ -1,10 +1,11 @@
 ---
 phase: 6
 slug: packaging-private-feed-auth
-status: draft
-nyquist_compliant: false
-wave_0_complete: false
+status: verified
+nyquist_compliant: true
+wave_0_complete: true
 created: 2026-07-14
+validated: 2026-07-15
 ---
 
 # Phase 6 — Validation Strategy
@@ -50,21 +51,23 @@ props edits; the packaging claims can only be proven on a runner.
 
 ## Per-Requirement Verification Map
 
-| Req | Behavior proven | Test type | Automated check | Exists? |
-|-----|-----------------|-----------|-----------------|---------|
-| PKG-01 | Nuspec carries PackageId, Description, Authors, RepositoryUrl | CI guard | Reshaped REPO-04 guard — unzip `.nupkg`, assert each element in the `.nuspec` | ❌ W0 |
-| PKG-02 | MIT `PackageLicenseExpression` present | CI guard | Same guard: assert `<license type="expression">MIT</license>` | ❌ W0 |
-| PKG-03 | README is packed | CI guard | Same guard: assert the README entry in the nupkg zip listing | ❌ W0 |
-| PKG-04 | `ContinuousIntegrationBuild` live **at compile time** | CI guard | Assert deterministic source-root path-mapping (`/_/`) — see false-green #3 | ❌ W0 |
-| PKG-05 | Embedded PDB present; **zero** `.snupkg` produced | CI guard | Assert `artifacts/packguard` contains no `*.snupkg`; assert the embedded-PDB marker | ❌ W0 |
-| PKG-06 | Version derives from the git tag | CI guard | D-03 check 4: independent MinVer-CLI cross-check | ❌ W0 |
-| COMPAT-04 | A **net48** consumer restores the packed nupkg and reads correct field VALUES | Integration smoke | `PackSmoke` materialized console exe; non-zero exit on mismatch | ❌ W0 |
-| AUTH-01 | The PAT is actually valid, proven before any MSBuild | Shell smoke | `curl -u` against the **`query`** endpoint (NOT `index.json` — see below) | ❌ W0 |
-| AUTH-02 | Real-feed restore on a clean cache | Integration | Fresh-runner restore via the documented `nuget.config` pattern | ❌ W0 — **blocked on D-20 publishing first** |
-| AUTH-03 | Auth hazards documented | Doc assertion | README auth section contains both hazards | ❌ W0 |
-| CI-04 | Tag-triggered release runs build→test→pack→publish | Workflow graph | `release.yml` on a `v*` tag | ❌ W0 |
-| CI-05 | **A failing test PREVENTS `nuget push`** | Workflow graph, red-first | D-15's `v0.0.0-redtest1`: assert `publish` = **SKIPPED** | ❌ W0 |
-| CI-06 | `permissions: packages: write` scoped to `publish` only | Static assertion | Inspect `release.yml` | ❌ W0 |
+*Status verified 2026-07-15: every automated check below exists in the tree AND was observed green in a live CI run (RED-first proofs performed, GREEN confirmations re-fetched in 06-VERIFICATION.md). Run IDs are the independently re-fetched runs cited by that report.*
+
+| Req | Behavior proven | Test type | Automated check | Status |
+|-----|-----------------|-----------|-----------------|--------|
+| PKG-01 | Nuspec carries PackageId, Description, Authors, RepositoryUrl | CI guard | Reshaped REPO-04 guard — unzip `.nupkg`, assert each element in the `.nuspec` (`ci.yml`) | ✅ COVERED — run `29420328595` green |
+| PKG-02 | MIT `PackageLicenseExpression` present | CI guard | Same guard: assert `<license type="expression">MIT</license>` | ✅ COVERED — run `29420328595` green |
+| PKG-03 | README is packed | CI guard | Same guard: assert the README entry in the nupkg zip listing | ✅ COVERED — run `29420328595` green |
+| PKG-04 | `ContinuousIntegrationBuild` live **at compile time** | CI guard | Assert deterministic source-root path-mapping (`/_/`) — see false-green #3 | ✅ COVERED — `Directory.Build.props:36`, effect asserted by REPO-04 |
+| PKG-05 | Embedded PDB present; **zero** `.snupkg` produced | CI guard | Assert `artifacts/packguard` contains no `*.snupkg`; assert the embedded-PDB marker | ✅ COVERED — run `29420328595` green |
+| PKG-06 | Version derives from the git tag | CI guard | D-03 check 4: independent MinVer-CLI cross-check | ✅ COVERED — minver-cli oracle wired, run `29420328595` green |
+| COMPAT-04 | A **net48** consumer restores the packed nupkg and reads correct field VALUES | Integration smoke | `PackSmoke` materialized console exe; non-zero exit on mismatch | ✅ COVERED — RED `29421816889` → GREEN `29422077921` |
+| AUTH-01 | The PAT is actually valid, proven before any MSBuild | Shell smoke | `curl -u` against the **`query`** endpoint (NOT `index.json`); 200 + `totalHits` + bogus-creds 401 negative control | ✅ COVERED — run `29426847472` green, per-run re-proof |
+| AUTH-02 | Real-feed restore on a clean cache | Integration | Fresh-runner restore via the documented `nuget.config` pattern | ✅ COVERED — run `29426847472` green (unblocked; `0.0.1-packtest` published first) |
+| AUTH-03 | Auth hazards documented | Doc assertion | README auth section contains both hazards | ✅ COVERED — README §5/§6 |
+| CI-04 | Tag-triggered release runs build→test→pack→publish | Workflow graph | `release.yml` on a `v*` tag | ✅ COVERED — real publish run `29425422268` green |
+| CI-05 | **A failing test PREVENTS `nuget push`** | Workflow graph, red-first | D-15's red tag: assert `publish` = **SKIPPED** | ✅ COVERED — RED-first `29423760527`, `publish`=skipped (live) |
+| CI-06 | `permissions: packages: write` scoped to `publish` only | Static assertion | Inspect `release.yml` | ✅ COVERED — `release.yml:46-48` job-scoped |
 
 ---
 
@@ -89,13 +92,13 @@ positive control. This register is the heart of the phase's validation strategy.
 
 ## Wave 0 Requirements
 
-- [ ] `PackSmoke/PackSmoke.csproj.template` + `PackSmoke/Program.cs` — new tracked template (D-09, D-12)
-- [ ] Reshaped REPO-04 pack guard in `ci.yml` `net48-smoke` — all four checks (D-03)
-- [ ] AUTH-01 `curl -u` step — against the **`query`** endpoint (corrected D-19)
-- [ ] `.github/workflows/release.yml` — entirely new (D-13)
-- [ ] `LICENSE` — new, MIT (D-07)
-- [ ] **`DBFTOOLS_READ_PAT` repo secret — HUMAN SETUP STEP.** Blocks AUTH-01, AUTH-02, and the
-      real-feed leg of COMPAT-04. Not autonomous; must be flagged for manual intervention.
+- [x] `PackSmoke/PackSmoke.csproj.template` + `PackSmoke/Program.cs` — new tracked template (D-09, D-12)
+- [x] Reshaped REPO-04 pack guard in `ci.yml` `net48-smoke` — all seven checks (D-03)
+- [x] AUTH-01 `curl -u` step — against the **`query`** endpoint (corrected D-19)
+- [x] `.github/workflows/release.yml` — entirely new (D-13)
+- [x] `LICENSE` — new, MIT (D-07)
+- [x] **`DBFTOOLS_READ_PAT` repo secret — HUMAN SETUP STEP.** Completed; `gh secret list` confirms
+      presence, and AUTH-01 re-proves validity on every CI run.
 
 ---
 
@@ -111,12 +114,30 @@ positive control. This register is the heart of the phase's validation strategy.
 
 ## Validation Sign-Off
 
-- [ ] Every new CI guard was observed **RED** before being trusted green
-- [ ] Every row of the False-Green Register has its named positive control implemented
-- [ ] AUTH-01 targets `query`, **not** `index.json`
-- [ ] D-20 publishes before AUTH-02's restore check is expected green
-- [ ] No `if:` on the `publish` job that could weaken the `needs:` gate (D-14)
-- [ ] Job ids `test` and `net48-smoke` unchanged (renaming silently un-gates master)
-- [ ] `nyquist_compliant: true` set in frontmatter
+- [x] Every new CI guard was observed **RED** before being trusted green (RED runs `29376942715`, `29421816889`, `29423760527`)
+- [x] Every row of the False-Green Register has its named positive control implemented
+- [x] AUTH-01 targets `query`, **not** `index.json`
+- [x] D-20 publishes before AUTH-02's restore check is expected green (`0.0.1-packtest` on the real feed)
+- [x] No `if:` on the `publish` job that could weaken the `needs:` gate (D-14)
+- [x] Job ids `test` and `net48-smoke` unchanged (renaming silently un-gates master)
+- [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** pending
+**Approval:** verified 2026-07-15
+
+---
+
+## Validation Audit 2026-07-15
+
+State A audit (VALIDATION.md existed as the plan-time strategy contract; reconciled against the
+executed phase and 06-VERIFICATION.md). All 12 requirements have automated CI verification present
+and observed green; no automated gaps to fill, so no auditor spawn was needed.
+
+| Metric | Count |
+|--------|-------|
+| Gaps found | 0 |
+| Resolved | 0 |
+| Escalated | 0 |
+
+**Manual-only (unchanged):** classic PAT creation, the D-15 red-first tag proof, and the D-20
+real-feed publish are inherently non-automatable — but all three were *exercised* during execution
+(runs `29423760527` red-first `publish`=skipped; package `0.0.1-packtest` genuinely on the feed).
