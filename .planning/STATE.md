@@ -4,9 +4,9 @@ milestone: v1.0.0
 milestone_name: "**Goal**: v1.0.0 exists on GitHub Packages and is PROVEN restorable and runnable from a clean net48 consumer — the milestone's definition of done. The irreversible tag is only cut after a full dry run has exercised the entire pipeline."
 current_phase: 7
 current_phase_name: Release v1.0.0
-status: planning
+status: executing
 stopped_at: Phase 7 context gathered
-last_updated: "2026-07-15T16:56:45.189Z"
+last_updated: "2026-07-15T17:36:56.352Z"
 progress:
   total_phases: 7
   completed_phases: 6
@@ -39,7 +39,7 @@ different repo.
 
 **Phase:** 7 — Release v1.0.0
 **Plan:** Not started
-**Status:** Ready to plan
+**Status:** Ready to execute
 
 **Progress:** [██████████] 100%
 
