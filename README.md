@@ -1,5 +1,10 @@
 # DbfTools
 
+DbfTools is a `netstandard2.0` .NET library that reads legacy dBASE/DBF files — parsing the
+binary format byte-by-byte via struct marshalling — and maps records into strongly-typed objects
+or an ADO.NET `DataTable`. It is consumable from both **.NET Framework 4.8** and modern .NET from
+a single assembly.
+
 ## Installing from the private feed
 
 `DbfTools` is published to a **private** GitHub Packages feed:
@@ -92,3 +97,54 @@ use `ClearTextPassword` + `%ENV_VAR%` as shown above; never the encrypted form.
   via `env:`.
 
 Never commit it, never echo it, never enable shell tracing (`set -x`) on a step that handles it.
+
+## Usage
+
+`DbfTools` exposes exactly two public reader paths, both on `DbfTools.DbfReader`. Both open the
+file, validate the DBF header and field descriptors up front, and skip records flagged deleted
+(`0x2A`). A structurally valid file with zero records returns an **empty** result from either
+path — that is not an error, and neither path throws for it.
+
+### `DbfReader.ReadDbf<T>(string dbfFile)` — generic mapping (what Crossbow calls)
+
+```csharp
+public static List<T> ReadDbf<T>(string dbfFile) where T : new()
+```
+
+Maps each non-deleted record to a new instance of `T`, matching DBF field names to `T`'s public
+instance properties **by name, case-insensitive**. A DBF column with no matching property is
+silently skipped — its bytes are still consumed so the record cursor stays aligned for the
+fields that follow.
+
+```csharp
+public class Customer
+{
+    public string Name { get; set; } = string.Empty;
+    public decimal Balance { get; set; }
+    public DateTime LastVisit { get; set; }
+}
+
+List<Customer> customers = DbfReader.ReadDbf<Customer>(@"C:\data\customers.dbf");
+```
+
+### `DbfReader.ReadDataTable(string dbfFile)` — ADO.NET DataTable mapping
+
+```csharp
+public static DataTable ReadDataTable(string dbfFile)
+```
+
+Maps every DBF field to a `DataColumn` — there is no mapped/unmapped distinction here, unlike
+`ReadDbf<T>()`. Column CLR types come **solely** from each field's own declared type byte and
+scale, never from sampled record data.
+
+```csharp
+DataTable table = DbfReader.ReadDataTable(@"C:\data\customers.dbf");
+```
+
+### String trimming differs between the two paths
+
+`ReadDbf<T>()` **trims** padded `'C'` (character) string fields before assigning them to a
+property. `ReadDataTable()` does **not** trim — `'C'` values come back space-padded to the
+field's declared width. This is a pinned, by-design difference between the two readers (Phase 2,
+`EdgeCaseTests.PaddedStringFields_*`), not a bug. A consumer reading via `ReadDataTable()` who
+wants trimmed strings must call `.Trim()` themselves.
