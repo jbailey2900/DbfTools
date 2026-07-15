@@ -2,17 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.0.0
 milestone_name: "**Goal**: v1.0.0 exists on GitHub Packages and is PROVEN restorable and runnable from a clean net48 consumer — the milestone's definition of done. The irreversible tag is only cut after a full dry run has exercised the entire pipeline."
-current_phase: 7
-current_phase_name: Release v1.0.0
+current_phase: 07
+current_phase_name: release-v1-0-0
 status: executing
-stopped_at: Phase 7 context gathered
-last_updated: "2026-07-15T17:36:56.352Z"
+stopped_at: Completed 07-01-PLAN.md
+last_updated: "2026-07-15T17:47:07.491Z"
 progress:
   total_phases: 7
   completed_phases: 6
-  total_plans: 33
-  completed_plans: 33
-  percent: 86
+  total_plans: 37
+  completed_plans: 34
 ---
 
 # Project State: DbfTools
@@ -31,17 +30,17 @@ progress:
 AND runnable from a .NET Framework 4.8 consumer. The Crossbow cutover is a separate effort in a
 different repo.
 
-**Current focus:** Phase 06 — packaging-private-feed-auth
+**Current focus:** Phase 07 — release-v1-0-0
 
 ---
 
 ## Current Position
 
-**Phase:** 7 — Release v1.0.0
-**Plan:** Not started
+**Phase:** 07 (release-v1-0-0) — EXECUTING
+**Plan:** 2 of 4
 **Status:** Ready to execute
 
-**Progress:** [██████████] 100%
+**Progress:** [█████████░] 92%
 
 ---
 
@@ -85,6 +84,11 @@ different repo.
 | Phase 06 P05 | 21min | 3 tasks | 2 files |
 | Phase 06 P07 | 25min | 2 tasks | 1 files |
 | Phase 06 P08 | 5min | 2 tasks | 1 files |
+**Per-Plan Metrics:**
+
+| Plan | Duration | Tasks | Files |
+|------|----------|-------|-------|
+| Phase 07 P01 | 8min | 2 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -176,6 +180,7 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 - [Phase 06-07]: AUTH-01's curl -u validity check targets query?q=DbfTools (not index.json, which returns 200 for ANY credential) with a permanent bogus-credential 401 negative control on every CI run.
 - [Phase 06]: [Phase 06-08]: README nuget.config template lifted verbatim from 06-07's AUTH-02 CI-job-local nuget.config so the README and the CI-proven pattern cannot drift.
 - [Phase 06]: [Phase 06-08]: README auth section confirmed to ship inside the .nupkg by locally packing and inspecting the zip contents, not merely asserted from the PackageReadmeFile property.
+- [Phase ?]: Quoted the real pre-deletion DbfToolsNet source (git show ae6ec18~1) verbatim for all before/after snippets in MIGRATION.md rather than paraphrasing, per D-02
 
 ### Hard Gates (do not violate)
 
@@ -239,10 +244,10 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 
 ## Session Continuity
 
-**Stopped at:** Phase 7 context gathered
-**Resume file:** .planning/phases/07-release-v1-0-0/07-CONTEXT.md
+**Stopped at:** Completed 07-01-PLAN.md
+**Resume file:** None
 
-**Last session:** 2026-07-15T16:56:45.180Z
+**Last session:** 2026-07-15T17:47:07.482Z
 
 **Next action:** `/gsd-discuss-phase 2`
 

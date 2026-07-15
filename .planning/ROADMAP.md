@@ -269,12 +269,12 @@ Plans:
   4. The README explains what the library is, the exact install + PAT/`nuget.config` auth steps, and basic usage — and a person following it on a fresh machine succeeds without asking a question.
   5. A migration note documents every breaking change from the previous unversioned library (namespace `DbfToolsNet` → `DbfTools`, `ArrayList` → `List<FieldDescriptor>`, exceptions now propagate), sufficient for the Crossbow cutover to be executed from the document alone.
 
-**Plans**: 4 plans
+**Plans**: 1/4 plans executed
 
 Plans:
 **Wave 1**
 
-- [ ] 07-01-PLAN.md — Standalone `MIGRATION.md`: breaking changes (namespace, ArrayList→List, exception propagation) + Defect A/B correctness corrections, before/after snippets (DOCS-02) [wave 1]
+- [x] 07-01-PLAN.md — Standalone `MIGRATION.md`: breaking changes (namespace, ArrayList→List, exception propagation) + Defect A/B correctness corrections, before/after snippets (DOCS-02) [wave 1]
 - [ ] 07-02-PLAN.md — README intro + `## Usage` API tour (ReadDbf&lt;T&gt;, ReadDataTable, trim divergence, error contract), internal DbfFieldReader handled honestly (DOCS-01) [wave 1]
 
 **Wave 2** *(blocked on Wave 1 — docs must merge to master before tagging)*
@@ -297,7 +297,7 @@ Plans:
 | 4. Consolidation & De-Obfuscation | 3/3 | Complete    | 2026-07-14 |
 | 5. Repo Restructure & Console Tool Modernization | 5/5 | Complete    | 2026-07-14 |
 | 6. Packaging & Private Feed Auth | 8/8 | Complete    | 2026-07-15 |
-| 7. Release v1.0.0 | 0/4 | Planned | - |
+| 7. Release v1.0.0 | 1/4 | In Progress|  |
 
 ---
 
