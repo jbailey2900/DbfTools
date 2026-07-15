@@ -895,6 +895,20 @@ jobs:
           }
           Write-Host "Trim guard proven fail-closed for both Exe projects, for both PublishTrimmed and PublishAot."
 
+          # Explicit success exit is REQUIRED here, not cosmetic. Every iteration above ends with a
+          # `dotnet publish` that is EXPECTED to (and does) exit non-zero -- that is what proves the
+          # ban fired. GitHub Actions' generated pwsh wrapper appends
+          # `if ((Test-Path -LiteralPath variable:LASTEXITCODE)) { exit $LASTEXITCODE }` after this
+          # script's own content, which re-reads whatever $LASTEXITCODE the LAST native command left
+          # behind -- the final `dotnet publish` call's 1 -- and fails the STEP with it, even though
+          # this script's own $failed flag is false and every check above passed. This was previously
+          # masked because the REPO-04 step (earlier in this job) always failed first on the real
+          # pre-fix state, halting the job before this step ever ran; it was unmasked the moment
+          # REPO-04 started passing. Reproduced locally: `pwsh -command ". 'file.ps1'"` with a
+          # trailing `if ((Test-Path -LiteralPath variable:LASTEXITCODE)) { exit $LASTEXITCODE }`
+          # exits 1 even when every explicit script-level check reports success.
+          exit 0
+
       - name: Upload net48 TRX (auditable runtime-proof record)
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
