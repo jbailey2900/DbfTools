@@ -31,7 +31,14 @@ jobs:
     # CI-06/D-16: packages: write is scoped to THIS JOB ONLY. publish is a sibling job to call-ci,
     # not nested inside it, so the downgrade-only permission propagation of reusable workflows does
     # not apply here -- it must be declared on this job, never hoisted to the workflow level above.
+    #
+    # contents: read is REQUIRED alongside packages: write -- a job-level `permissions:` block
+    # REPLACES the workflow's default token permissions entirely rather than adding to them. Without
+    # this line, actions/checkout has no read access to this PRIVATE repo and fails with "Repository
+    # not found" (observed live: run 29424944398, the first v0.0.1-packtest attempt). Discovered and
+    # fixed in 06-06 -- Rule 1 bugfix, not a plan deviation in scope.
     permissions:
+      contents: read
       packages: write
     steps:
       # D-02: fetch-depth: 0 -- MinVer needs the tag history that triggered this run, or it fails
