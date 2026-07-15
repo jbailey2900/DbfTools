@@ -6,12 +6,12 @@ current_phase: 06
 current_phase_name: packaging-private-feed-auth
 status: executing
 stopped_at: Completed 06-03-PLAN.md
-last_updated: "2026-07-15T13:50:15.639Z"
+last_updated: "2026-07-15T14:15:08.097Z"
 progress:
   total_phases: 7
   completed_phases: 5
   total_plans: 33
-  completed_plans: 28
+  completed_plans: 29
   percent: 71
 ---
 
@@ -38,10 +38,10 @@ different repo.
 ## Current Position
 
 **Phase:** 06 (packaging-private-feed-auth) — EXECUTING
-**Plan:** 3 of 8
+**Plan:** 4 of 8
 **Status:** Ready to execute
 
-**Progress:** [█████████░] 85%
+**Progress:** [█████████░] 88%
 
 ---
 
@@ -81,6 +81,7 @@ different repo.
 | Phase 05 P05 | 22min | 3 tasks | 4 files |
 | Phase 06 P01 | 55min | 3 tasks | 1 files |
 | Phase 06 P03 | 27min | 3 tasks | 5 files |
+| Phase 06 P04 | 26min | 3 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -164,6 +165,7 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 - [Phase 06]: REPO-04 guard restructured to accumulate-then-report instead of fail-fast-per-check, mirroring the existing TOOLS-02 trim-ban $failed-accumulator doctrine, so one CI run surfaces every independent failure reason (needed for Task 3's red-first evidence requirements)
 - [Phase 06]: Retagged MinVer seed v0.0.1-alpha from origin/master's literal tip to the merge-base commit (cf1deea) after discovering the phase branch was not a descendant of that tip -- a tag there would have been invisible to MinVer when building this branch.
 - [Phase 06]: Fixed a pre-existing ci.yml TOOLS-02 bug (GitHub Actions pwsh wrapper re-reading LASTEXITCODE from the last intentionally-failing dotnet publish call), unmasked once REPO-04 started passing and no longer halted the job first.
+- [Phase ?]: [Phase 06] PackSmoke.csproj.template + Program.cs materialized at CI time restore DbfTools as a real net48 PackageReference from a cache-isolated throwaway feed, asserting exact ReadDbf<T>() field values via smoke.dbf; proven RED-then-GREEN in real CI runs (29421816889 -> 29422077921).
 
 ### Hard Gates (do not violate)
 
@@ -230,7 +232,7 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 **Stopped at:** Completed 06-03-PLAN.md
 **Resume file:** None
 
-**Last session:** 2026-07-15T13:50:15.630Z
+**Last session:** 2026-07-15T14:12:43.981Z
 
 **Next action:** `/gsd-discuss-phase 2`
 
