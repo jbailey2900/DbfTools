@@ -224,7 +224,7 @@ Plans:
   5. The release workflow is tag-triggered, runs build → test → pack → publish with `permissions: packages: write`, and a deliberately failing test PREVENTS `nuget push` from running. Documentation states plainly that `GITHUB_TOKEN` cannot restore cross-repo and that machine-encrypted `nuget.config` credentials will not work in CI.
   6. The release workflow packs **by explicit project path** (`dotnet pack DbfTools/DbfTools.csproj`), never by solution, so a project that accidentally becomes packable can never be pushed to the feed. This is the *containment* half of REPO-04, inherited from Phase 5 — which owns the *detection* half (the `net48-smoke` guard packs the whole solution and asserts exactly one `.nupkg` falls out, and MUST keep packing by solution to stay able to catch that regression). Both controls are required; neither substitutes for the other.
 
-**Plans**: 4/8 plans executed
+**Plans**: 5/8 plans executed
 
 Plans:
 **Wave 1**
@@ -242,7 +242,7 @@ Plans:
 
 **Wave 4** *(blocked on Wave 3)*
 
-- [ ] 06-05-PLAN.md — `ci.yml` `workflow_call:` + new `release.yml` (`call-ci` → gated `publish`, job-scoped `packages: write`, pack by project path); PROVE CI-05 red-first with `v0.0.0-redtest1` → `publish` SKIPPED (CI-04, CI-05, CI-06) [wave 4]
+- [x] 06-05-PLAN.md — `ci.yml` `workflow_call:` + new `release.yml` (`call-ci` → gated `publish`, job-scoped `packages: write`, pack by project path); PROVE CI-05 red-first with `v0.0.0-redtest1` → `publish` SKIPPED (CI-04, CI-05, CI-06) [wave 4]
 
 **Wave 5** *(blocked on Wave 4)*
 
@@ -282,7 +282,7 @@ Plans:
 | 3. netstandard2.0 Retarget + net48 Runtime Proof | 4/4 | Complete    | 2026-07-14 |
 | 4. Consolidation & De-Obfuscation | 3/3 | Complete    | 2026-07-14 |
 | 5. Repo Restructure & Console Tool Modernization | 5/5 | Complete    | 2026-07-14 |
-| 6. Packaging & Private Feed Auth | 4/8 | In Progress|  |
+| 6. Packaging & Private Feed Auth | 5/8 | In Progress|  |
 | 7. Release v1.0.0 | 0/? | Not started | - |
 
 ---

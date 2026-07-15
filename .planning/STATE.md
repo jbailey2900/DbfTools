@@ -6,12 +6,12 @@ current_phase: 06
 current_phase_name: packaging-private-feed-auth
 status: executing
 stopped_at: Completed 06-03-PLAN.md
-last_updated: "2026-07-15T14:15:08.097Z"
+last_updated: "2026-07-15T14:38:35.118Z"
 progress:
   total_phases: 7
   completed_phases: 5
   total_plans: 33
-  completed_plans: 29
+  completed_plans: 30
   percent: 71
 ---
 
@@ -38,10 +38,10 @@ different repo.
 ## Current Position
 
 **Phase:** 06 (packaging-private-feed-auth) — EXECUTING
-**Plan:** 4 of 8
+**Plan:** 5 of 8
 **Status:** Ready to execute
 
-**Progress:** [█████████░] 88%
+**Progress:** [█████████░] 91%
 
 ---
 
@@ -82,6 +82,7 @@ different repo.
 | Phase 06 P01 | 55min | 3 tasks | 1 files |
 | Phase 06 P03 | 27min | 3 tasks | 5 files |
 | Phase 06 P04 | 26min | 3 tasks | 3 files |
+| Phase 06 P05 | 21min | 3 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -166,6 +167,8 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 - [Phase 06]: Retagged MinVer seed v0.0.1-alpha from origin/master's literal tip to the merge-base commit (cf1deea) after discovering the phase branch was not a descendant of that tip -- a tag there would have been invisible to MinVer when building this branch.
 - [Phase 06]: Fixed a pre-existing ci.yml TOOLS-02 bug (GitHub Actions pwsh wrapper re-reading LASTEXITCODE from the last intentionally-failing dotnet publish call), unmasked once REPO-04 started passing and no longer halted the job first.
 - [Phase ?]: [Phase 06] PackSmoke.csproj.template + Program.cs materialized at CI time restore DbfTools as a real net48 PackageReference from a cache-isolated throwaway feed, asserting exact ReadDbf<T>() field values via smoke.dbf; proven RED-then-GREEN in real CI runs (29421816889 -> 29422077921).
+- [Phase ?]: [Phase 06-05]: release.yml calls ci.yml via workflow_call (secrets: inherit); publish job has needs: [call-ci] with deliberately NO if: key -- the entire CI-05 structural gate (D-13, D-14)
+- [Phase ?]: [Phase 06-05]: CI-05 proven RED-FIRST with a real v0.0.0-redtest1 tag: call-ci=failure, publish=SKIPPED (observed, not reasoned about), nothing pushed to the feed (404 confirmed no package exists), tag deleted, scratch commit reverted byte-identical
 
 ### Hard Gates (do not violate)
 
@@ -232,7 +235,7 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 **Stopped at:** Completed 06-03-PLAN.md
 **Resume file:** None
 
-**Last session:** 2026-07-15T14:12:43.981Z
+**Last session:** 2026-07-15T14:37:56.914Z
 
 **Next action:** `/gsd-discuss-phase 2`
 

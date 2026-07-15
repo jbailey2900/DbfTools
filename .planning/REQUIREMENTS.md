@@ -80,9 +80,9 @@ The crux of the milestone. Compiling to netstandard2.0 is NOT proof it loads und
 - [x] **CI-01**: A build+test workflow runs on push and PR
 - [x] **CI-02**: The workflow builds and tests the library on `ubuntu-latest`
 - [x] **CI-03**: The net48 smoke test runs on `windows-latest` as a required gate
-- [ ] **CI-04**: A release workflow triggers on a version tag: build → test → pack → publish to GitHub Packages
-- [ ] **CI-05**: `nuget push` is gated on tests passing — a red test suite cannot publish
-- [ ] **CI-06**: The release workflow grants `permissions: packages: write` and authenticates with `GITHUB_TOKEN` for same-repo publish
+- [x] **CI-04**: A release workflow triggers on a version tag: build → test → pack → publish to GitHub Packages
+- [x] **CI-05**: `nuget push` is gated on tests passing — a red test suite cannot publish
+- [x] **CI-06**: The release workflow grants `permissions: packages: write` and authenticates with `GITHUB_TOKEN` for same-repo publish
 - [ ] **CI-07**: A prerelease tag is used for a full dry run BEFORE the real v1.0.0 tag — GitHub Packages versions are IMMUTABLE and a botched v1.0.0 can never be re-pushed under that number
 
 ### Consumer Auth (AUTH)
@@ -200,9 +200,9 @@ Populated during roadmap creation (2026-07-13). Phase names are in `.planning/RO
 | AUTH-01 | Phase 6 | Pending |
 | AUTH-02 | Phase 6 | Pending |
 | AUTH-03 | Phase 6 | Pending |
-| CI-04 | Phase 6 | Pending |
-| CI-05 | Phase 6 | Pending |
-| CI-06 | Phase 6 | Pending |
+| CI-04 | Phase 6 | Complete |
+| CI-05 | Phase 6 | Complete |
+| CI-06 | Phase 6 | Complete |
 | CI-07 | Phase 7 | Pending |
 | REL-01 | Phase 7 | Pending |
 | REL-02 | Phase 7 | Pending |
