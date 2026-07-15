@@ -34,18 +34,32 @@ jobs:
   publish:
     needs: [call-ci]
     runs-on: ubuntu-latest
-    # CI-06/D-16: packages: write is scoped to THIS JOB ONLY. publish is a sibling job to call-ci,
-    # not nested inside it, so the downgrade-only permission propagation of reusable workflows does
-    # not apply here -- it must be declared on this job, never hoisted to the workflow level above.
+    # D-03/D-04 (Phase 8): binds this job to a dedicated GitHub Actions environment with NO
+    # required reviewers. This narrows the OIDC subject claim GitHub signs into the token to
+    # repo:jbailey2900/DbfTools:environment:nuget-release, which is what Phase 9's nuget.org
+    # Trusted Publishing policy's Environment field must match exactly (case-sensitive). Creating
+    # the actual GitHub environment (repo Settings -> Environments, no protection rules) is a
+    # Phase 9 prerequisite -- this job never pushes in Phase 8, so the not-yet-created environment
+    # is harmless here; GitHub auto-creates a referenced environment with no protection rules on
+    # first use if it does not already exist.
+    environment: nuget-release
+    # CI-06/D-16 (updated Phase 8): id-token: write is scoped to THIS JOB ONLY, replacing the
+    # former "packages" write scope -- publish is a sibling job to call-ci, not nested inside it,
+    # so the downgrade-only permission propagation of reusable workflows does not apply here -- it
+    # must be declared on this job, never hoisted to the workflow level above. This job no longer
+    # pushes to GitHub Packages, so the former GitHub-Packages write scope is dropped entirely;
+    # id-token: write is what lets it request a GitHub-signed OIDC token, which NuGet/login
+    # exchanges for a short-lived nuget.org API key (Trusted Publishing, REL-03/REL-04).
     #
-    # contents: read is REQUIRED alongside packages: write -- a job-level `permissions:` block
+    # contents: read is REQUIRED alongside id-token: write -- a job-level `permissions:` block
     # REPLACES the workflow's default token permissions entirely rather than adding to them. Without
     # this line, actions/checkout has no read access to this PRIVATE repo and fails with "Repository
     # not found" (observed live: run 29424944398, the first v0.0.1-packtest attempt). Discovered and
-    # fixed in 06-06 -- Rule 1 bugfix, not a plan deviation in scope.
+    # fixed in 06-06 -- Rule 1 bugfix, not a plan deviation in scope. Same trap applies to
+    # id-token: write: it does not "add to" the default, it becomes the WHOLE set.
     permissions:
       contents: read
-      packages: write
+      id-token: write
     steps:
       # D-02: fetch-depth: 0 -- MinVer needs the tag history that triggered this run, or it fails
       # OPEN (not closed) to 0.0.0-alpha.0. Same pinned SHA as ci.yml's checkout steps -- do not
@@ -106,18 +120,37 @@ jobs:
 
           echo "Pre-push assertion passed: exactly 1 nupkg ($nupkg_name), 0 snupkg, no 0.0.0 version."
 
-      # D-16: GITHUB_TOKEN is sufficient on its own for a SAME-REPO publish -- no nuget.config with
-      # packageSourceCredentials is needed for PUSH; that ceremony is a restore-side concern
-      # (06-07). DBFTOOLS_READ_PAT is NOT used here. No GitHub Release page is created by this
-      # workflow (D-17 -- scope creep; the definition of done is a restorable, runnable package).
-      # IN-02: route GITHUB_TOKEN through env: rather than interpolating an expression into the run:
-      # command line, matching AUTH-01/AUTH-02's convention and keeping the token off the rendered
-      # command line. No functional change -- GitHub masks the value either way and it is not
-      # attacker-controlled.
-      - name: Push to GitHub Packages
+      # D-01/D-05 (Phase 8): exchanges this job's GitHub-signed OIDC token (id-token: write above,
+      # subject scoped by environment: nuget-release) for a short-lived, single-use nuget.org API
+      # key -- NuGet Trusted Publishing, no long-lived credential stored anywhere (REL-03). `user`
+      # is the nuget.org PROFILE NAME, not a credential; it grants no access without the OIDC
+      # exchange. secrets.NUGET_USER is referenced-but-NOT-created this phase -- Phase 9 creates
+      # the secret and the matching nuget.org DbfToolsPolicy trusted-publishing policy (D-05).
+      # Placed immediately before the push step, not earlier in the job: the exchanged key is
+      # valid for only 1 hour and is single-use, so requesting it any earlier risks expiry or
+      # wasting the exchange if a prior step is retried. Pinned to the full 40-hex commit SHA per
+      # this repo's action-pinning convention (never a floating @v1 tag) -- re-verified current
+      # at execute time via `gh api repos/NuGet/login/releases/latest`.
+      - name: NuGet login (OIDC -> temp API key)
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+        id: login
+        with:
+          user: ${{ secrets.NUGET_USER }}
+
+      # D-16/IN-02 (updated Phase 8): the OIDC-derived temp API key replaces GITHUB_TOKEN as the
+      # push credential, and the target moves from GitHub Packages to the public nuget.org gallery
+      # (REL-03/REL-04). No GitHub Release page is created by this workflow (D-17 -- scope creep;
+      # the definition of done is a restorable, runnable package).
+      # IN-02: route the key through env: rather than interpolating an expression into the run:
+      # command line, matching this repo's existing GITHUB_TOKEN convention above -- keeps the key
+      # off the rendered command line / process argv. The NuGet/login action itself additionally
+      # masks the value via core.setSecret before emitting it as a step output, so it is also
+      # redacted from log output regardless of how this step consumes it -- env: routing closes a
+      # narrower, distinct exposure surface (argv) that log-masking alone does not.
+      - name: Push to nuget.org
         env:
-          NUGET_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
         run: >
           dotnet nuget push artifacts/release/*.nupkg
-          --api-key "$NUGET_AUTH_TOKEN"
-          --source https://nuget.pkg.github.com/jbailey2900/index.json
+          --api-key "$NUGET_API_KEY"
+          --source https://api.nuget.org/v3/index.json
