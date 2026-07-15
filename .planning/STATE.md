@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.0.0
 milestone_name: "**Goal**: v1.0.0 exists on GitHub Packages and is PROVEN restorable and runnable from a clean net48 consumer — the milestone's definition of done. The irreversible tag is only cut after a full dry run has exercised the entire pipeline."
-current_phase: 6
-current_phase_name: Packaging & Private Feed Auth
+current_phase: 06
+current_phase_name: packaging-private-feed-auth
 status: executing
 stopped_at: Phase 6 context gathered
-last_updated: "2026-07-14T22:41:18.079Z"
+last_updated: "2026-07-15T00:19:16.916Z"
 progress:
   total_phases: 7
   completed_phases: 5
-  total_plans: 25
-  completed_plans: 25
+  total_plans: 33
+  completed_plans: 26
   percent: 71
 ---
 
@@ -31,17 +31,17 @@ progress:
 AND runnable from a .NET Framework 4.8 consumer. The Crossbow cutover is a separate effort in a
 different repo.
 
-**Current focus:** Phase 05 — repo-restructure-console-tool-modernization
+**Current focus:** Phase 06 — packaging-private-feed-auth
 
 ---
 
 ## Current Position
 
-**Phase:** 6 — Packaging & Private Feed Auth
-**Plan:** Not started
+**Phase:** 06 (packaging-private-feed-auth) — EXECUTING
+**Plan:** 2 of 8
 **Status:** Ready to execute
 
-**Progress:** [██████████] 100%
+**Progress:** [████████░░] 79%
 
 ---
 
@@ -79,6 +79,7 @@ different repo.
 | Phase 05 P03 | 6min | 3 tasks | 4 files |
 | Phase 05 P04 | 16min | 3 tasks | 4 files |
 | Phase 05 P05 | 22min | 3 tasks | 4 files |
+| Phase 06 P01 | 55min | 3 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -158,6 +159,8 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 - [Phase ?]: [Phase 05-04]: New /Publish/ gitignore rule placed AFTER the pre-existing lowercase publish/ rule (last-match-wins) so git check-ignore -v reports the explicit rule, not the core.ignorecase-dependent accidental match.
 - [Phase ?]: [Phase 05-05]: Used a synthetic DbfToolsTests/smoke.dbf (not sample.dbf) as DbfToCsv's EXE-smoke input -- sample.dbf's ASD Memo column makes ReadDataTable correctly throw DbfFormatException(UnsupportedFieldType).
 - [Phase ?]: [Phase 05-05]: REPO-02/REPO-03 CI guard reuses the CONS-02 tri-state git-grep idiom verbatim in shape; proven non-vacuous by observing it fail on two deliberate violations (inline version, DbfTools PackageReference) before trusting it green.
+- [Phase 06]: PKG-01..06 marked complete at the RED-first guard plan (06-01), matching Phase 4 04-01's precedent for CONS-02/CONS-03 -- the underlying facts are proven false by design and become genuinely true only after 06-03's fix lands
+- [Phase 06]: REPO-04 guard restructured to accumulate-then-report instead of fail-fast-per-check, mirroring the existing TOOLS-02 trim-ban $failed-accumulator doctrine, so one CI run surfaces every independent failure reason (needed for Task 3's red-first evidence requirements)
 
 ### Hard Gates (do not violate)
 
@@ -224,7 +227,7 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 **Stopped at:** Phase 6 context gathered
 **Resume file:** .planning/phases/06-packaging-private-feed-auth/06-CONTEXT.md
 
-**Last session:** 2026-07-14T21:50:59.394Z
+**Last session:** 2026-07-15T00:17:13.112Z
 
 **Next action:** `/gsd-discuss-phase 2`
 

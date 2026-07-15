@@ -68,12 +68,12 @@ The crux of the milestone. Compiling to netstandard2.0 is NOT proof it loads und
 
 ### Packaging (PKG)
 
-- [ ] **PKG-01**: The library produces a NuGet package with complete metadata: PackageId, Description, Authors, RepositoryUrl
-- [ ] **PKG-02**: The package is MIT licensed (`PackageLicenseExpression`)
-- [ ] **PKG-03**: The package includes a README
-- [ ] **PKG-04**: Builds are deterministic, with `ContinuousIntegrationBuild` set in CI
-- [ ] **PKG-05**: SourceLink is enabled and debug symbols are shipped (embedded PDB preferred, given GitHub Packages' symbol-server support is unconfirmed)
-- [ ] **PKG-06**: The package version is injected from the git tag — not hand-edited in the csproj
+- [x] **PKG-01**: The library produces a NuGet package with complete metadata: PackageId, Description, Authors, RepositoryUrl
+- [x] **PKG-02**: The package is MIT licensed (`PackageLicenseExpression`)
+- [x] **PKG-03**: The package includes a README
+- [x] **PKG-04**: Builds are deterministic, with `ContinuousIntegrationBuild` set in CI
+- [x] **PKG-05**: SourceLink is enabled and debug symbols are shipped (embedded PDB preferred, given GitHub Packages' symbol-server support is unconfirmed)
+- [x] **PKG-06**: The package version is injected from the git tag — not hand-edited in the csproj
 
 ### CI/CD (CI)
 
@@ -190,12 +190,12 @@ Populated during roadmap creation (2026-07-13). Phase names are in `.planning/RO
 | TOOLS-01 | Phase 5 | Complete |
 | TOOLS-02 | Phase 5 | Complete |
 | TOOLS-03 | Phase 5 | Complete |
-| PKG-01 | Phase 6 | Pending |
-| PKG-02 | Phase 6 | Pending |
-| PKG-03 | Phase 6 | Pending |
-| PKG-04 | Phase 6 | Pending |
-| PKG-05 | Phase 6 | Pending |
-| PKG-06 | Phase 6 | Pending |
+| PKG-01 | Phase 6 | Complete |
+| PKG-02 | Phase 6 | Complete |
+| PKG-03 | Phase 6 | Complete |
+| PKG-04 | Phase 6 | Complete |
+| PKG-05 | Phase 6 | Complete |
+| PKG-06 | Phase 6 | Complete |
 | COMPAT-04 | Phase 6 | Pending |
 | AUTH-01 | Phase 6 | Pending |
 | AUTH-02 | Phase 6 | Pending |
