@@ -821,6 +821,133 @@ jobs:
             exit 1
           }
 
+      # COMPAT-04: the pack-smoke rig. This is the ONLY check in the repo that consumes DbfTools
+      # the way Crossbow actually will -- as a real net48 PackageReference restored from a NuGet
+      # feed. A ProjectReference test (every other project in this repo) structurally cannot see
+      # a nuspec / lib/netstandard2.0 defect; only a real restore can. It runs on EVERY PR here in
+      # net48-smoke (D-11), not only at release time, so its first-ever real execution does not
+      # sit next to the irreversible `nuget push`.
+      #
+      # Positioned AFTER "Assert net48 tests actually ran" (it consumes real build output via
+      # `dotnet pack --no-build`) and BEFORE "Assert PublishTrimmed/PublishAot are banned" (that
+      # step destroys bin/ -- see its own "STEP ORDER IS LOAD-BEARING" comment below). Do not move
+      # this step past either boundary.
+      - name: 'Pack-smoke: net48 consumer restores the packed nupkg (COMPAT-04)'
+        shell: pwsh
+        run: |
+          $feed  = Join-Path $env:RUNNER_TEMP 'packsmoke-feed'
+          $cache = Join-Path $env:RUNNER_TEMP 'packsmoke-cache'
+          $work  = Join-Path $env:RUNNER_TEMP 'packsmoke-work'
+          New-Item -ItemType Directory -Force -Path $feed, $cache, $work | Out-Null
+
+          # --- (1) Pack BY EXPLICIT PROJECT PATH into the throwaway feed. This is the consumer-
+          # facing artifact, distinct from the REPO-04 guard above, which packs the whole
+          # SOLUTION for detection purposes -- containment (here) and detection (REPO-04) are both
+          # required and neither substitutes for the other. ---
+          dotnet pack DbfTools/DbfTools.csproj -c Release --no-build -o $feed
+          if ($LASTEXITCODE -ne 0) {
+            Write-Error "dotnet pack DbfTools/DbfTools.csproj failed (exit $LASTEXITCODE)."
+            exit 1
+          }
+          $packedNupkg = Get-ChildItem $feed -Filter *.nupkg | Select-Object -First 1
+          if (-not $packedNupkg) {
+            Write-Error "No .nupkg produced in the throwaway feed at $feed."
+            exit 1
+          }
+          if ($packedNupkg.Name -notmatch '^DbfTools\.(?<ver>.+)\.nupkg$') {
+            Write-Error "Could not parse a version out of packed artifact name '$($packedNupkg.Name)'."
+            exit 1
+          }
+          $packedVersion = $Matches['ver']
+          Write-Host "Packed $($packedNupkg.Name) into the throwaway feed at $feed."
+
+          # --- (2) MATERIALIZE the tracked template into a real .csproj, plus its source and
+          # fixture, in a throwaway work dir -- then PROVE the copy actually happened. A copy step
+          # that silently no-ops must not pass (False-Green #5). ---
+          Copy-Item 'PackSmoke\PackSmoke.csproj.template' (Join-Path $work 'PackSmoke.csproj')
+          Copy-Item 'PackSmoke\Program.cs' (Join-Path $work 'Program.cs')
+          Copy-Item 'DbfToolsTests\smoke.dbf' (Join-Path $work 'smoke.dbf')
+
+          $mustExist = @('PackSmoke.csproj', 'Program.cs', 'smoke.dbf') | ForEach-Object { Join-Path $work $_ }
+          $missing = $mustExist | Where-Object { -not (Test-Path $_) }
+          if ($missing) {
+            Write-Error "Materialize step silently no-op'd -- missing at destination: $($missing -join ', ')"
+            exit 1
+          }
+          $materializedCsproj = Get-Content (Join-Path $work 'PackSmoke.csproj') -Raw
+          if ($materializedCsproj -notmatch 'PackageReference Include="DbfTools"') {
+            Write-Error "Materialized PackSmoke.csproj does not contain the expected DbfTools PackageReference -- wrong file copied?"
+            exit 1
+          }
+          Write-Host "Materialize step verified: all 3 files present at $work, csproj carries the DbfTools PackageReference."
+
+          # --- (3) nuget.config with <clear/> FIRST -- restore has STRUCTURALLY NOWHERE ELSE to
+          # fall back to. No nuget.org, no inherited machine/user config sources. ---
+          $nugetConfigPath = Join-Path $work 'nuget.config'
+          $nugetConfigLines = @(
+            '<?xml version="1.0" encoding="utf-8"?>',
+            '<configuration>',
+            '  <packageSources>',
+            '    <clear />',
+            "    <add key=""packsmoke-local"" value=""$feed"" />",
+            '  </packageSources>',
+            '</configuration>'
+          )
+          Set-Content -Path $nugetConfigPath -Value $nugetConfigLines -Encoding UTF8
+
+          # --- (4) Redirect NUGET_PACKAGES to a FRESH temp dir (False-Green #4). A stale cached
+          # DbfTools of the same version must not be able to satisfy this restore. Do NOT use
+          # `dotnet nuget locals all --clear`: imperative, and it wipes state other steps may want. ---
+          $env:NUGET_PACKAGES = $cache
+
+          $work_csproj = Join-Path $work 'PackSmoke.csproj'
+          dotnet restore $work_csproj --configfile $nugetConfigPath
+          if ($LASTEXITCODE -ne 0) {
+            Write-Error "dotnet restore $work_csproj failed (exit $LASTEXITCODE)."
+            exit 1
+          }
+
+          dotnet build $work_csproj -c Release --no-restore
+          if ($LASTEXITCODE -ne 0) {
+            Write-Error "dotnet build $work_csproj failed (exit $LASTEXITCODE)."
+            exit 1
+          }
+
+          # --- (5) CACHE-ISOLATION positive control: the redirected cache must hold DbfTools at
+          # EXACTLY the version just packed -- proving restore pulled the fresh artifact from the
+          # throwaway feed rather than resolving something pre-existing. ---
+          $dbfToolsCacheDir = Join-Path $cache 'dbftools'
+          if (-not (Test-Path $dbfToolsCacheDir)) {
+            Write-Error "Redirected NUGET_PACKAGES cache has no 'dbftools' entry at $dbfToolsCacheDir -- restore did not pull from the isolated cache."
+            exit 1
+          }
+          $versionDirs = Get-ChildItem $dbfToolsCacheDir -Directory
+          if ($versionDirs.Count -ne 1) {
+            Write-Error "Expected exactly 1 cached DbfTools version folder, found $($versionDirs.Count): $($versionDirs.Name -join ', ')"
+            exit 1
+          }
+          if ($versionDirs[0].Name -ne $packedVersion) {
+            Write-Error "Cached DbfTools version is '$($versionDirs[0].Name)', expected '$packedVersion' (the version just packed) -- restore resolved something other than the fresh artifact."
+            exit 1
+          }
+          Write-Host "Cache-isolation control passed: redirected cache holds exactly DbfTools $packedVersion."
+
+          # --- (6) Run the REAL exe. pwsh does NOT fail a step on a non-zero native exit code by
+          # default -- $LASTEXITCODE must be checked explicitly, same doctrine as the TOOLS-03
+          # EXE-smoke step above. ---
+          $exe = Join-Path $work 'bin\Release\net48\PackSmoke.exe'
+          if (-not (Test-Path $exe)) {
+            Write-Error "PackSmoke.exe not found at $exe -- check the net48 build output path."
+            exit 1
+          }
+          & $exe
+          if ($LASTEXITCODE -ne 0) {
+            Write-Error "PackSmoke.exe exited $LASTEXITCODE -- ReadDbf<T>() field-value assertions failed against the packaged nupkg. See its output above."
+            exit 1
+          }
+
+          Write-Host "Pack-smoke passed: net48 PackageReference restored from a throwaway feed on an isolated cache, ReadDbf<T>() returned correct field values from the packaged DbfTools $packedVersion."
+
       # WR-04: BanPublishTrimmed (Directory.Build.props) is the ONLY control standing between a
       # trimmer and SILENT, exception-free DBF column mis-mapping -- DbfTools maps columns to CLR
       # properties by name via reflection, and a trimmed-away property does not throw, it reads as a
