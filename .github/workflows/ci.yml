@@ -74,10 +74,7 @@ jobs:
         # misconfiguration and still hard-fails in the run: body below (the D-19 expiry doctrine is
         # preserved for the same-repo case). If Dependabot is intended, also register the PAT under
         # Dependabot secrets so its PRs can pass rather than be skipped.
-        if: >-
-          github.actor != 'dependabot[bot]' &&
-          (github.event_name != 'pull_request' ||
-           github.event.pull_request.head.repo.full_name == github.repository)
+        if: ${{ github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
         shell: bash
         env:
           DBFTOOLS_READ_PAT: ${{ secrets.DBFTOOLS_READ_PAT }}
@@ -1091,10 +1088,7 @@ jobs:
         # cannot see DBFTOOLS_READ_PAT by GitHub's design, so an empty PAT there is not a
         # misconfiguration and must not permanently redden a required check. Same-repo pushes/PRs
         # still hard-fail on an empty secret in the run: body below.
-        if: >-
-          github.actor != 'dependabot[bot]' &&
-          (github.event_name != 'pull_request' ||
-           github.event.pull_request.head.repo.full_name == github.repository)
+        if: ${{ github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
         shell: pwsh
         env:
           DBFTOOLS_READ_PAT: ${{ secrets.DBFTOOLS_READ_PAT }}
