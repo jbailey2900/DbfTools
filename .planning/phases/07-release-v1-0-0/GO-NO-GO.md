@@ -11,12 +11,16 @@ Per D-08 (`07-CONTEXT.md`), all five items below must be TRUE before `v1.0.0` is
 
 ## Checklist
 
-- [ ] **1. rc pipeline green end-to-end.**
+- [x] **1. rc pipeline green end-to-end.**
   Evidence: release-run URL for the `v1.0.0-rc1` tag push — `call-ci` (both `test` and
   `net48-smoke` jobs) green, AND the `publish` job green. Nupkg produced:
   `DbfTools.1.0.0-rc1.nupkg` (MinVer verbatim tag rendering).
 
-  Evidence: _(to be filled during Task 2)_
+  Evidence: Release run https://github.com/jbailey2900/DbfTools/actions/runs/29440551352 —
+  `call-ci / test` ✓, `call-ci / net48-smoke` ✓, `publish` ✓ (all completed success).
+  Pack produced `DbfTools.1.0.0-rc1.nupkg`; REPO-04 guard passed 7 checks and confirmed
+  the filename matches minver-cli's independent `1.0.0-rc1` (MinVer verbatim). Tag pushed
+  on master HEAD `d3480d9`; `git merge-base --is-ancestor v1.0.0-rc1 master` exits 0.
 
 - [ ] **2. rc package listed on the feed.**
   ⚠️ Use a **prerelease-aware** query — the default AUTH-01 query
@@ -26,7 +30,9 @@ Per D-08 (`07-CONTEXT.md`), all five items below must be TRUE before `v1.0.0` is
   - `gh api user/packages/nuget/DbfTools/versions` (authoritative, all versions), OR
   - `curl -u "<user>:$DBFTOOLS_READ_PAT" 'https://nuget.pkg.github.com/jbailey2900/query?q=DbfTools&prerelease=true'`
 
-  Evidence: _(to be filled during Task 2 — paste `versions` output or query result)_
+  Evidence: `gh api user/packages/nuget/DbfTools/versions --jq '.[].name'` (2026-07-15) →
+  `1.0.0-rc1` and `0.0.1-packtest`. The prerelease `1.0.0-rc1` IS listed (confirmed via the
+  authoritative `/versions` endpoint, not the prerelease-excluding default query).
 
 - [ ] **3. net48 clean-environment restore + execute succeeded (CI + manual).**
   Two distinct proofs are required (D-06):
@@ -41,10 +47,16 @@ Per D-08 (`07-CONTEXT.md`), all five items below must be TRUE before `v1.0.0` is
     `sample.dbf`/`smoke.dbf` fixture, and confirms the printed field values are
     CORRECT — not merely that the process exits 0.
 
-  Evidence: _(CI half — to be filled during Task 2; manual half — to be filled at
-  the manual-walkthrough checkpoint, including which machine/environment it ran on)_
+  Evidence (CI half): AUTH-02 `net48-smoke` job
+  https://github.com/jbailey2900/DbfTools/actions/runs/29440551352/job/87438079724 —
+  completed success. Cache-isolated restore from the real private feed resolved the
+  floating `Version="*-*"` to `1.0.0-rc1`, built and executed under net48. (This job also
+  ran the pack-smoke that produced/consumed `DbfTools.1.0.0-rc1.nupkg`.)
 
-- [ ] **4. README usage complete (DOCS-01, plan 07-02).**
+  Evidence (manual half): _(pending — to be filled at the manual-walkthrough checkpoint,
+  including which machine/environment it ran on)_
+
+- [x] **4. README usage complete (DOCS-01, plan 07-02).**
   Full API tour: intro paragraph, `DbfReader.ReadDbf<T>(path)`, `DbfReader.ReadDataTable(...)`,
   the internal (non-public) `DbfFieldReader` documented honestly, the error contract
   (`DbfFormatException`/`DbfFormatReason`/`Offset`, empty-file-is-not-an-error), and the
@@ -52,7 +64,7 @@ Per D-08 (`07-CONTEXT.md`), all five items below must be TRUE before `v1.0.0` is
 
   Evidence: `07-02-SUMMARY.md` — README.md usage tour committed and complete.
 
-- [ ] **5. MIGRATION.md complete (DOCS-02, plan 07-01).**
+- [x] **5. MIGRATION.md complete (DOCS-02, plan 07-01).**
   Standalone `MIGRATION.md` at repo root with before/after code snippets covering the
   namespace change (`DbfToolsNet` → `DbfTools`), `ArrayList` → `List<FieldDescriptor>`,
   exceptions now propagate (`DbfFormatException` instead of silent swallow), and the two
