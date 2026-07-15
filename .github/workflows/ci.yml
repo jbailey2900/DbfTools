@@ -161,6 +161,15 @@ jobs:
           # WR-01: floor EQUALS the measured count (net10.0: 77 passed / 77 total, verified locally
           # against a Release TRX), not a slack value. A floor 2-3 below the real count silently
           # tolerates exactly the tests most recently added -- the ones least covered by habit.
+          #
+          # IN-03: this net10.0 floor (77) is intentionally HIGHER than the net48 floor (71, in the
+          # net48-smoke job's equivalent gate). The two are PER-TFM counts and must NOT be reconciled
+          # to a single number. DbfToolsTests multi-targets net48 + net10.0, the two legs run
+          # different scopes (net10.0 runs DbfTools.CI.slnf; net48 runs DbfToolsTests.csproj) and some
+          # tests are framework-gated (#if NET), so the legitimate per-leg counts differ. "Fixing" the
+          # apparent mismatch by lowering 77 would silently un-cover tests; raising 71 would turn the
+          # net48 gate permanently red. If a leg's real count changes, RE-COUNT that leg against a
+          # Release TRX and update ONLY its own floor.
           TRX="$TRX" FLOOR=77 python3 - <<'PY'
           import os, sys, xml.etree.ElementTree as ET
           ns = {'t': 'http://microsoft.com/schemas/VisualStudio/TeamTest/2010'}
@@ -909,6 +918,13 @@ jobs:
           # gate was therefore tolerating the silent disappearance of exactly the two tests that
           # phase added, including the smoke.dbf tamper-evidence test. Floor now EQUALS the measured
           # count (net48: 71 passed / 71 total, verified locally against a Release TRX).
+          #
+          # IN-03: this net48 floor (71) is intentionally LOWER than the net10.0 floor (77, in the
+          # test job's equivalent gate). They are PER-TFM counts, not a mismatch to reconcile: the
+          # two legs run different scopes (net48 runs DbfToolsTests.csproj, net10.0 runs
+          # DbfTools.CI.slnf) and some tests are framework-gated (#if NET). Do NOT equalize the two
+          # floors -- doing so would either un-cover tests or redden this gate permanently. Re-count
+          # the affected leg against a Release TRX and change only that leg's floor.
           $FLOOR = 71
 
           $problems = @()
