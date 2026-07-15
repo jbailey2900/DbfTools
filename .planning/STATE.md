@@ -6,13 +6,13 @@ current_phase: 06
 current_phase_name: packaging-private-feed-auth
 status: executing
 stopped_at: Completed 06-03-PLAN.md
-last_updated: "2026-07-15T15:17:30.122Z"
+last_updated: "2026-07-15T15:28:27.912Z"
 progress:
   total_phases: 7
-  completed_phases: 5
+  completed_phases: 6
   total_plans: 33
-  completed_plans: 32
-  percent: 71
+  completed_plans: 33
+  percent: 86
 ---
 
 # Project State: DbfTools
@@ -38,10 +38,10 @@ different repo.
 ## Current Position
 
 **Phase:** 06 (packaging-private-feed-auth) — EXECUTING
-**Plan:** 6 of 8
+**Plan:** 8 of 8
 **Status:** Ready to execute
 
-**Progress:** [██████████] 97%
+**Progress:** [██████████] 100%
 
 ---
 
@@ -84,6 +84,7 @@ different repo.
 | Phase 06 P04 | 26min | 3 tasks | 3 files |
 | Phase 06 P05 | 21min | 3 tasks | 2 files |
 | Phase 06 P07 | 25min | 2 tasks | 1 files |
+| Phase 06 P08 | 5min | 2 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -173,6 +174,8 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 - [Phase 06-07]: Outcome A (self-resolved): AUTH-02 real-feed restore passed on first attempt with read:packages-only PAT; no repo scope widening needed.
 - [Phase 06-07]: Empirical README finding (06-08 quotes verbatim): a classic PAT with read:packages alone IS sufficient to restore from a private repository's GitHub Packages NuGet feed -- verified 2026-07-15 against jbailey2900/DbfTools, resolving RESEARCH.md Pitfall 5 in the negative.
 - [Phase 06-07]: AUTH-01's curl -u validity check targets query?q=DbfTools (not index.json, which returns 200 for ANY credential) with a permanent bogus-credential 401 negative control on every CI run.
+- [Phase 06]: [Phase 06-08]: README nuget.config template lifted verbatim from 06-07's AUTH-02 CI-job-local nuget.config so the README and the CI-proven pattern cannot drift.
+- [Phase 06]: [Phase 06-08]: README auth section confirmed to ship inside the .nupkg by locally packing and inspecting the zip contents, not merely asserted from the PackageReadmeFile property.
 
 ### Hard Gates (do not violate)
 
@@ -239,7 +242,7 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 **Stopped at:** Completed 06-03-PLAN.md
 **Resume file:** None
 
-**Last session:** 2026-07-15T15:16:15.337Z
+**Last session:** 2026-07-15T15:27:34.866Z
 
 **Next action:** `/gsd-discuss-phase 2`
 

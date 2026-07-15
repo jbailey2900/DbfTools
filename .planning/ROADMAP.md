@@ -41,7 +41,7 @@ passes converged on the same sequence independently:
 - [x] **Phase 3: netstandard2.0 Retarget + net48 Runtime Proof (HARD GATE)** - Prove a net48 process loads and executes the library, in CI (completed 2026-07-14)
 - [x] **Phase 4: Consolidation & De-Obfuscation** - Delete DbfToolsNet and both .nrproj files — gated on Phase 3 green (completed 2026-07-14)
 - [x] **Phase 5: Repo Restructure & Console Tool Modernization** - One packable project, centralized build config, tools on consistent TFMs (completed 2026-07-14)
-- [ ] **Phase 6: Packaging & Private Feed Auth** - Produce a correct .nupkg, prove it installs from the private feed, wire the release workflow
+- [x] **Phase 6: Packaging & Private Feed Auth** - Produce a correct .nupkg, prove it installs from the private feed, wire the release workflow (completed 2026-07-15)
 - [ ] **Phase 7: Release v1.0.0** - Prerelease dry run, then the irreversible tag; prove restore + execute from net48
 
 ---
@@ -224,7 +224,7 @@ Plans:
   5. The release workflow is tag-triggered, runs build → test → pack → publish with `permissions: packages: write`, and a deliberately failing test PREVENTS `nuget push` from running. Documentation states plainly that `GITHUB_TOKEN` cannot restore cross-repo and that machine-encrypted `nuget.config` credentials will not work in CI.
   6. The release workflow packs **by explicit project path** (`dotnet pack DbfTools/DbfTools.csproj`), never by solution, so a project that accidentally becomes packable can never be pushed to the feed. This is the *containment* half of REPO-04, inherited from Phase 5 — which owns the *detection* half (the `net48-smoke` guard packs the whole solution and asserts exactly one `.nupkg` falls out, and MUST keep packing by solution to stay able to catch that regression). Both controls are required; neither substitutes for the other.
 
-**Plans**: 7/8 plans executed
+**Plans**: 8/8 plans complete
 
 Plans:
 **Wave 1**
@@ -254,7 +254,7 @@ Plans:
 
 **Wave 7** *(blocked on Wave 6)*
 
-- [ ] 06-08-PLAN.md — README private-feed auth section: classic-PAT disclosure, `ClearTextPassword` + `%ENV_VAR%` template, and both AUTH-03 silent-failure hazards (AUTH-03, PKG-03) [wave 7]
+- [x] 06-08-PLAN.md — README private-feed auth section: classic-PAT disclosure, `ClearTextPassword` + `%ENV_VAR%` template, and both AUTH-03 silent-failure hazards (AUTH-03, PKG-03) [wave 7]
 
 ### Phase 7: Release v1.0.0
 
@@ -282,7 +282,7 @@ Plans:
 | 3. netstandard2.0 Retarget + net48 Runtime Proof | 4/4 | Complete    | 2026-07-14 |
 | 4. Consolidation & De-Obfuscation | 3/3 | Complete    | 2026-07-14 |
 | 5. Repo Restructure & Console Tool Modernization | 5/5 | Complete    | 2026-07-14 |
-| 6. Packaging & Private Feed Auth | 7/8 | In Progress|  |
+| 6. Packaging & Private Feed Auth | 8/8 | Complete   | 2026-07-15 |
 | 7. Release v1.0.0 | 0/? | Not started | - |
 
 ---
