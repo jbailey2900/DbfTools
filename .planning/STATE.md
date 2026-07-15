@@ -2,16 +2,18 @@
 gsd_state_version: 1.0
 milestone: v1.0.0
 milestone_name: "**Goal**: v1.0.0 exists on GitHub Packages and is PROVEN restorable and runnable from a clean net48 consumer — the milestone's definition of done. The irreversible tag is only cut after a full dry run has exercised the entire pipeline."
-current_phase: 07
-current_phase_name: release-v1-0-0
-status: executing
+status: Awaiting next milestone
 stopped_at: Completed 07-02-PLAN.md
-last_updated: "2026-07-15T17:51:15.242Z"
+last_updated: "2026-07-15T20:01:27.159Z"
+last_activity: 2026-07-15
+last_activity_desc: Milestone v1.0.0 completed and archived
 progress:
   total_phases: 7
-  completed_phases: 6
+  completed_phases: 7
   total_plans: 37
-  completed_plans: 35
+  completed_plans: 37
+current_phase: 07
+current_phase_name: release-v1-0-0
 ---
 
 # Project State: DbfTools
@@ -24,25 +26,21 @@ progress:
 
 **Core Value:** Crossbow can build from a clean checkout on a fresh machine with no manual DLL steps.
 
-**Milestone:** v1.0.0 — Hardening & Packaging (brownfield; no new parsing features)
+**Milestone:** v1.0.0 — Hardening & Packaging — ✅ SHIPPED 2026-07-15 (published to GitHub Packages,
+proven restorable + runnable from net48). See `.planning/PROJECT.md` (updated 2026-07-15) and
+`.planning/milestones/v1.0.0-ROADMAP.md`.
 
-**Milestone boundary:** Ends when v1.0.0 is published to GitHub Packages and proven restorable
-AND runnable from a .NET Framework 4.8 consumer. The Crossbow cutover is a separate effort in a
-different repo.
-
-**Current focus:** Phase 07 — release-v1-0-0
+**Current focus:** Planning the next milestone — run `/gsd-new-milestone`. The obvious next candidate
+is the Crossbow cutover (separate repo, per MIGRATION.md).
 
 ---
 
 ## Current Position
 
-**Phase:** 07 (release-v1-0-0) — EXECUTING
-**Plan:** 3 of 4
-**Status:** Ready to execute
-
-**Progress:** [██████████] 95%
-
----
+Phase: Milestone v1.0.0 complete
+Plan: —
+Status: Awaiting next milestone
+Last activity: 2026-07-15 — Milestone v1.0.0 completed and archived
 
 ## Performance Metrics
 
@@ -255,3 +253,7 @@ Carried from PROJECT.md (all Pending until validated by the phase that proves th
 
 ---
 *State initialized: 2026-07-13 · Phase 1 completed 2026-07-13*
+
+## Operator Next Steps
+
+- Start the next milestone with /gsd-new-milestone
