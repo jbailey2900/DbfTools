@@ -13,11 +13,17 @@ jobs:
   # SDK pin, TFM literals, TRX floors (77/71), the obfuscation guard, the CPM guard, pack-smoke, and
   # the trim-ban proof cannot drift out of lockstep with what gates master.
   #
-  # secrets: inherit is REQUIRED -- without it the called workflow silently lacks
-  # DBFTOOLS_READ_PAT (needed once 06-07 lands) and the tagged run goes red for an invisible reason.
+  # Forward ONLY the secret the called workflow actually consumes (least privilege). Without
+  # DBFTOOLS_READ_PAT the called workflow silently lacks the read PAT (needed once 06-07 lands)
+  # and the tagged run goes red for an invisible reason. `secrets: inherit` would work too, but
+  # it forwards the ENTIRE repository secret set into ci.yml -- including into the third-party
+  # minver-cli invocation flagged by T-06-03 -- which is broader than this call needs. ci.yml
+  # declares DBFTOOLS_READ_PAT under `on.workflow_call.secrets` so this explicit pass matches.
+  # GITHUB_TOKEN is provided to called workflows automatically and does not need forwarding.
   call-ci:
     uses: ./.github/workflows/ci.yml
-    secrets: inherit
+    secrets:
+      DBFTOOLS_READ_PAT: ${{ secrets.DBFTOOLS_READ_PAT }}
 
   # D-14: the publish gate is STRUCTURAL, not merely reasoned about. A job with `needs:` inherits a
   # default `if: success()` -- if the dependency fails, errors, times out, or is cancelled, THIS JOB
