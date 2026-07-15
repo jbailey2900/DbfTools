@@ -91,3 +91,25 @@ Per D-08 (`07-CONTEXT.md`), all five items below must be TRUE before `v1.0.0` is
 
 If any rc check fails, do NOT reuse `v1.0.0-rc1` — iterate with `v1.0.0-rc2`, `v1.0.0-rc3`, …
 per D-07, and re-run this checklist against the new rc tag.
+
+---
+
+## Post-Release Evidence — `v1.0.0` (plan 07-04)
+
+**Sign-off:** Human release owner authorized the irreversible tag ("go — cut v1.0.0") via the
+`/gsd-execute-phase 7` checkpoint on 2026-07-15, with GO-NO-GO items 1–5 TRUE (item 3 manual half
+recorded as an accepted CI-only override).
+
+- **Tag:** `v1.0.0` (annotated) cut on master HEAD `d3480d9` — the exact commit `v1.0.0-rc1`
+  validated. `git merge-base --is-ancestor v1.0.0 master` exits 0.
+- **Release run:** https://github.com/jbailey2900/DbfTools/actions/runs/29444676754 —
+  `call-ci / test` ✓, `call-ci / net48-smoke` ✓, `publish` ✓ (all success).
+- **Package:** `DbfTools.1.0.0.nupkg` — REPO-04 guard passed 7 checks and confirmed the filename
+  matches minver-cli's independent `1.0.0` (MinVer verbatim), nuspec metadata + MIT license +
+  README + embedded PDB all correct.
+- **Feed (REL-01):** `gh api user/packages/nuget/DbfTools/versions` → `1.0.0` (stable; default
+  query returns it). `version_count: 1`.
+- **Cleanup (D-09):** the feed lists **only** the stable `1.0.0`; the throwaway `0.0.1-packtest`
+  and `1.0.0-rc1` **package versions** are no longer present (`version_count: 1`, stable across
+  repeated checks). `release.yml` performs no version deletion. The `v1.0.0-rc1` **git tag** is
+  retained as a dry-run provenance marker (D-09 concerns feed versions, not git tags).

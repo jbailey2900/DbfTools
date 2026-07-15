@@ -42,7 +42,7 @@ passes converged on the same sequence independently:
 - [x] **Phase 4: Consolidation & De-Obfuscation** - Delete DbfToolsNet and both .nrproj files — gated on Phase 3 green (completed 2026-07-14)
 - [x] **Phase 5: Repo Restructure & Console Tool Modernization** - One packable project, centralized build config, tools on consistent TFMs (completed 2026-07-14)
 - [x] **Phase 6: Packaging & Private Feed Auth** - Produce a correct .nupkg, prove it installs from the private feed, wire the release workflow (completed 2026-07-15)
-- [ ] **Phase 7: Release v1.0.0** - Prerelease dry run, then the irreversible tag; prove restore + execute from net48
+- [x] **Phase 7: Release v1.0.0** - Prerelease dry run, then the irreversible tag; prove restore + execute from net48 (completed 2026-07-15)
 
 ---
 
@@ -269,7 +269,7 @@ Plans:
   4. The README explains what the library is, the exact install + PAT/`nuget.config` auth steps, and basic usage — and a person following it on a fresh machine succeeds without asking a question.
   5. A migration note documents every breaking change from the previous unversioned library (namespace `DbfToolsNet` → `DbfTools`, `ArrayList` → `List<FieldDescriptor>`, exceptions now propagate), sufficient for the Crossbow cutover to be executed from the document alone.
 
-**Plans**: 2/4 plans executed
+**Plans**: 4/4 plans complete
 
 Plans:
 **Wave 1**
@@ -283,7 +283,7 @@ Plans:
 
 **Wave 3** *(blocked on Wave 2 — go/no-go all-TRUE gate)*
 
-- [ ] 07-04-PLAN.md — Irreversible `v1.0.0` tag on master HEAD (gated) + feed verify + throwaway-prerelease cleanup (REL-01, REL-02) [wave 3]
+- [x] 07-04-PLAN.md — Irreversible `v1.0.0` tag on master HEAD (gated) + feed verify + throwaway-prerelease cleanup (REL-01, REL-02) [wave 3]
 
 ---
 
@@ -297,7 +297,7 @@ Plans:
 | 4. Consolidation & De-Obfuscation | 3/3 | Complete    | 2026-07-14 |
 | 5. Repo Restructure & Console Tool Modernization | 5/5 | Complete    | 2026-07-14 |
 | 6. Packaging & Private Feed Auth | 8/8 | Complete    | 2026-07-15 |
-| 7. Release v1.0.0 | 3/4 | In Progress|  |
+| 7. Release v1.0.0 | 4/4 | Complete    | 2026-07-15 |
 
 ---
 

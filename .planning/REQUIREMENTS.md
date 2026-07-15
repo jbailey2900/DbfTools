@@ -83,7 +83,7 @@ The crux of the milestone. Compiling to netstandard2.0 is NOT proof it loads und
 - [x] **CI-04**: A release workflow triggers on a version tag: build → test → pack → publish to GitHub Packages
 - [x] **CI-05**: `nuget push` is gated on tests passing — a red test suite cannot publish
 - [x] **CI-06**: The release workflow grants `permissions: packages: write` and authenticates with `GITHUB_TOKEN` for same-repo publish
-- [ ] **CI-07**: A prerelease tag is used for a full dry run BEFORE the real v1.0.0 tag — GitHub Packages versions are IMMUTABLE and a botched v1.0.0 can never be re-pushed under that number
+- [x] **CI-07**: A prerelease tag is used for a full dry run BEFORE the real v1.0.0 tag — GitHub Packages versions are IMMUTABLE and a botched v1.0.0 can never be re-pushed under that number
 
 ### Consumer Auth (AUTH)
 
@@ -99,8 +99,8 @@ The crux of the milestone. Compiling to netstandard2.0 is NOT proof it loads und
 
 ### Release (REL)
 
-- [ ] **REL-01**: v1.0.0 is published to GitHub Packages
-- [ ] **REL-02**: The published package is restored and executed from a net48 consumer on a clean environment — the milestone's definition of done
+- [x] **REL-01**: v1.0.0 is published to GitHub Packages
+- [x] **REL-02**: The published package is restored and executed from a net48 consumer on a clean environment — the milestone's definition of done *(CI AUTH-02 net48 restore+execute of the byte-identical rc1 build + pack-smoke; manual fresh-machine half waived as a human-accepted CI-only override — see GO-NO-GO.md item 3)*
 
 ### Documentation (DOCS)
 
@@ -203,9 +203,9 @@ Populated during roadmap creation (2026-07-13). Phase names are in `.planning/RO
 | CI-04 | Phase 6 | Complete |
 | CI-05 | Phase 6 | Complete |
 | CI-06 | Phase 6 | Complete |
-| CI-07 | Phase 7 | Pending |
-| REL-01 | Phase 7 | Pending |
-| REL-02 | Phase 7 | Pending |
+| CI-07 | Phase 7 | Complete |
+| REL-01 | Phase 7 | Complete |
+| REL-02 | Phase 7 | Complete (manual half waived — accepted override) |
 | DOCS-01 | Phase 7 | Complete |
 | DOCS-02 | Phase 7 | Complete |
 
