@@ -1,180 +1,158 @@
 ---
 phase: 06-packaging-private-feed-auth
-reviewed: 2026-07-15T00:00:00Z
+reviewed: 2026-07-15T18:00:00Z
 depth: standard
-files_reviewed: 9
+files_reviewed: 6
 files_reviewed_list:
   - .github/workflows/ci.yml
   - .github/workflows/release.yml
   - DbfTools/DbfTools.csproj
-  - Directory.Build.props
-  - Directory.Packages.props
-  - LICENSE
+  - DbfToolsTests/SmokeFixtureTests.cs
   - PackSmoke/PackSmoke.csproj.template
   - PackSmoke/Program.cs
-  - README.md
 findings:
   critical: 0
-  warning: 3
-  info: 2
+  warning: 1
+  info: 4
   total: 5
 status: issues_found
 ---
 
 # Phase 6: Code Review Report
 
-**Reviewed:** 2026-07-15T00:00:00Z
+**Reviewed:** 2026-07-15T18:00:00Z
 **Depth:** standard
-**Files Reviewed:** 9
+**Files Reviewed:** 6
 **Status:** issues_found
 
 ## Summary
 
-This is a packaging / CI-hardening phase: two GitHub Actions workflows, the packable
-library `.csproj`, the two repo-wide build-invariant files, a MIT `LICENSE`, and a
-net48 pack-smoke consumer (template + `Program.cs`). The work is unusually rigorous —
-bidirectional regex sentinels, negative controls, red-first guard landings, an
-independent minver-cli version oracle, PEReader-based embedded-PDB verification, and a
-real net48 `PackageReference` restore against both a throwaway and the real private
-feed. I deliberately treated the documented doctrine (trim ban, obfuscation guard,
-red-first sentinels, the AUTH-01 "fail red on PAT expiry" acceptance) as correct-by-design
-and did not flag it.
+Adversarial review of the six source files that ship DbfTools as a versioned NuGet package on
+a private GitHub Packages feed: both GitHub Actions workflows, the packable library `.csproj`,
+the pack-smoke consumer rig (template + `Program.cs`), and the smoke-fixture tests.
 
-No BLOCKER-class defects were found. Secret handling is clean throughout — the only
-tokens in the tree are `%DBFTOOLS_READ_PAT%` env references and `${{ secrets.* }}`
-expressions; nothing is echoed, traced, or written to a committed file, and no inline
-`Version=` violates CPM. The findings below are guard-completeness gaps, an operational
-availability issue with a required check, and documentation-clarity items. All fail
-closed (loud), none corrupt data or break the core "Crossbow restores from a clean
-checkout" path.
+This is unusually defensive infrastructure. The workflows are saturated with self-testing guards
+(bidirectional regex sentinels, tri-state `git grep` handling, independent `minver-cli`
+cross-checks, anti-false-green TRX floors, an embedded-PDB `/_/` determinism probe, negative
+credential controls). I actively tried to break each guard and could not find a false-green hole
+in them. No BLOCKER/Critical defects were found: no injection sink takes attacker-controlled
+input, no secret is written to disk or printed to logs, the packaging invariants (netstandard2.0,
+zero package dependencies via `MinVer PrivateAssets="all"`, CPM with no inline `Version=`, single
+packable project, embedded PDB / no `.snupkg`) all hold, and the trim/AOT ban is proven
+fail-closed.
+
+The findings below are one least-privilege hardening item (secret scope on the reusable-workflow
+call) plus four INFO-level observations about credential handling ergonomics, an unexplained
+test-floor divergence, and a build-provenance nuance in the release path. None block shipping.
+
+Adversarial note on scope limits: correctness of the packaged binary rests on the *builders* this
+review does not cover — `DbfFileBuilder` (drives `SmokeFixtureTests` and the `smoke.dbf`
+tamper-evidence pin) and `Directory.Build.props` / `Directory.Packages.props` (which supply the
+`BanPublishTrimmed` target, the `MinVer` version pin, and `ContinuousIntegrationBuild`). Those are
+out of this file set. Several guards reviewed here are only as strong as those inputs; they were
+taken as ground truth per the phase's own CI evidence.
 
 ## Warnings
 
-### WR-01: AUTH-01 required check hard-fails in every secretless PR context (Dependabot, forks)
+### WR-01: `secrets: inherit` forwards every repository secret to the reusable workflow
 
-**File:** `.github/workflows/ci.yml:60-68`
-**Issue:** The `test` job is a required status check (matched literally by
-`rulesets/master.json`) and runs on every `pull_request` to master. Its first step,
-AUTH-01, does:
-```bash
-if [ -z "$DBFTOOLS_READ_PAT" ]; then
-  echo "::error::DBFTOOLS_READ_PAT secret is empty or unset ..."
-  exit 1
-fi
-```
-GitHub does **not** expose repository secrets to `pull_request`-triggered runs from
-forks, nor to **Dependabot**-created PRs (Dependabot runs get their own isolated,
-secret-less context). Any such PR therefore fails AUTH-01 with "secret is empty",
-turning a *required* check permanently red and making the PR unmergeable — including
-the automated NuGet/Actions-pin bump PRs Dependabot would open against the seven
-`PackageVersion` pins and the SHA-pinned actions in these very workflows. This is a
-foreseeable failure mode distinct from the documented "PAT expiry" acceptance (D-19),
-which reasoned only about the credential going stale, not about contexts where the
-secret is *structurally* unavailable.
-**Fix:** Gate the AUTH-01 step so it does not hard-fail when the secret cannot exist,
-while still failing loud when it *should* be present. For example, skip on Dependabot /
-fork head refs:
+**File:** `.github/workflows/release.yml:18-20`
+**Issue:** `release.yml` calls `ci.yml` as a reusable workflow with `secrets: inherit`, which
+passes the *entire* secret set of the repository into the called workflow. The called workflow
+only consumes `DBFTOOLS_READ_PAT` (AUTH-01/AUTH-02) and the automatic `GITHUB_TOKEN`. `inherit`
+is broader than least-privilege requires: any secret added to the repo in the future is
+automatically exposed to every step of `ci.yml`, including the third-party `minver-cli` tool
+invocation that the phase's own threat register (`T-06-03`) explicitly flags as running
+third-party code in a required check. The inline comment asserts `inherit` is "REQUIRED," but
+that is not accurate — a reusable workflow can receive individually named secrets. Blast radius
+today is low (same-repo, single-maintainer, trusted callee), which is why this is a WARNING and
+not a Critical, but the posture is looser than it needs to be.
+**Fix:** Forward only the secret actually needed, and add the matching `secrets:` input to the
+top of `ci.yml`:
 ```yaml
-- name: Verify the read PAT is actually valid (AUTH-01)
-  if: >-
-    github.actor != 'dependabot[bot]' &&
-    (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-  ...
+# release.yml
+call-ci:
+  uses: ./.github/workflows/ci.yml
+  secrets:
+    DBFTOOLS_READ_PAT: ${{ secrets.DBFTOOLS_READ_PAT }}
 ```
-Or split AUTH-01 into a separate non-required job so a missing-secret context does not
-gate merges. If the intent really is "no PR merges without a live PAT ever," document
-that Dependabot/fork PRs are unsupported so the next maintainer is not surprised.
-
-### WR-02: Positive-control greps bypass the file's own tri-state git-grep discipline
-
-**File:** `.github/workflows/ci.yml:359-363, 381-386`
-**Issue:** This same step goes to great lengths (lines 301-347) to capture `git grep`'s
-exit code with `set +e`/`set -e` and branch on all three states (0 match / 1 no-match /
-≥2 git error), precisely because GitHub's bash runs with `-eo pipefail` and a collapsed
-exit handling yields false results. But the *positive controls* in the same step abandon
-that discipline:
-```bash
-PV_COUNT="$(grep -c '<PackageVersion ' Directory.Packages.props)"   # line 359
-...
-PROJECT_REF_FILES="$(git grep -l -E "$PROJREF_PATTERN" -- '*.csproj' | wc -l)"  # line 381
+```yaml
+# ci.yml (workflow_call trigger)
+on:
+  workflow_call:
+    secrets:
+      DBFTOOLS_READ_PAT:
+        required: true
 ```
-`grep -c` exits 1 when the count is 0, and `git grep -l` exits 1 (no match) or ≥2 (git
-error). Under `-eo pipefail`, either causes the command substitution / pipeline to abort
-the **step** *before* reaching the intended diagnostic (`-lt 6` / `-lt 3`). The guard
-still fails closed (loud red), so this is not a false-green hole — but the specific,
-actionable error message the author wrote ("REPO-03's positive control failed", etc.) is
-unreachable in exactly the zero-match case it was written to explain, replaced by a bare
-"process exited 1". That is the diagnostic-during-incident quality the rest of this file
-explicitly protects.
-**Fix:** Apply the same `set +e` capture used elsewhere in the step, or make the
-substitutions total, e.g.:
-```bash
-PV_COUNT="$(grep -c '<PackageVersion ' Directory.Packages.props || true)"
-PROJECT_REF_FILES="$(git grep -l -E "$PROJREF_PATTERN" -- '*.csproj' | wc -l || true)"
-```
-so the explicit `-lt` checks below run and emit their intended messages.
-
-### WR-03: REPO-02 inline-version guard matches only attribute form, not child-element `<Version>`
-
-**File:** `.github/workflows/ci.yml:267,302`
-**Issue:** `INLINE_VERSION_PATTERN='PackageReference[^/]*Version='` is line-oriented and
-only catches the self-closing attribute form
-`<PackageReference Include="X" Version="1.0" />`. The equally-legal multi-line
-child-element form is invisible to it:
-```xml
-<PackageReference Include="X">
-  <Version>1.0</Version>
-</PackageReference>
-```
-This is exactly the shape a hand-edit or an IDE "add package" action can produce, and it
-is the same class of CPM violation REPO-02 exists to prevent. NuGet's own NU1008 does
-reject it at restore, so the invariant is still enforced by a second mechanism and this
-is not a correctness hole — but the CI guard's stated job is to be the enforcing control,
-and it silently passes a real violation form.
-**Fix:** Add a second scan (line-anchored is insufficient; use a multiline/child-element
-check), e.g. grep for `<Version>` inside a `<PackageReference>` block, or add a companion
-pattern and sentinel pair for the child-element form matching the existing bidirectional
-sentinel doctrine.
+(`GITHUB_TOKEN` is provided automatically to called workflows and does not need forwarding.)
 
 ## Info
 
-### IN-01: README nuget.config example is not well-formed XML if pasted verbatim
+### IN-01: read PAT is passed on the `curl` command line via `-u`
 
-**File:** `README.md:59-62`
-**Issue:** The documented `nuget.config` embeds angle-bracket placeholders inside XML
-attribute values:
-```xml
-<add key="Username" value="<your-username>" />
+**File:** `.github/workflows/ci.yml:77`
+**Issue:** AUTH-01 authenticates with `curl -s -w '...' -u "jbailey2900:${DBFTOOLS_READ_PAT}" "$URL"`.
+The token is expanded into a process argument, so it is visible to anything that can read the
+process table / `/proc/<pid>/cmdline` for the lifetime of the request. On single-tenant ephemeral
+GitHub-hosted runners this is low risk, and the token is correctly sourced from `env:` (not a
+`${{ }}` string interpolation) and is never printed — the error branch deliberately prints only
+the search-response body, not credentials. Still, argument-list exposure is avoidable.
+**Fix:** Feed the credential to curl off the argument list, e.g. `--user "jbailey2900:$DBFTOOLS_READ_PAT"`
+is the same exposure; prefer `-H "Authorization: Bearer $DBFTOOLS_READ_PAT"` written via a
+`--config`/stdin file, or `curl --netrc-file <(printf 'machine nuget.pkg.github.com login jbailey2900 password %s\n' "$DBFTOOLS_READ_PAT")`. Optional hardening only.
+
+### IN-02: `GITHUB_TOKEN` is string-interpolated into the push command instead of passed via `env`
+
+**File:** `.github/workflows/release.yml:97-101`
+**Issue:** The `dotnet nuget push` step embeds `--api-key ${{ secrets.GITHUB_TOKEN }}` directly in
+the `run:` script. This is the canonical documented pattern and GitHub masks the value in logs, so
+there is no injection risk (the value is not attacker-controlled). For consistency with AUTH-01/
+AUTH-02 — which correctly route secrets through an `env:` block rather than template interpolation —
+and to keep the token off the rendered command line, this could use the same convention.
+**Fix:**
+```yaml
+- name: Push to GitHub Packages
+  env:
+    NUGET_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  run: >
+    dotnet nuget push artifacts/release/*.nupkg
+    --api-key "$NUGET_AUTH_TOKEN"
+    --source https://nuget.pkg.github.com/jbailey2900/index.json
 ```
-Raw `<` / `>` are not permitted inside an XML attribute value, so a reader who runs
-`dotnet restore` before substituting `<your-username>` gets a cryptic XML parse error
-rather than an auth error — the opposite of this section's intent ("verify the token
-before touching MSBuild"). Every reader is expected to substitute, but the bracket
-convention here collides with XML syntax specifically.
-**Fix:** Use bracket-free placeholders, e.g. `value="YOUR_GITHUB_USERNAME"`, and note it
-must be replaced. (The `ClearTextPassword` line is already fine — `%DBFTOOLS_READ_PAT%`
-is valid.) The correct absence of `<clear />` here — a consumer legitimately needs
-nuget.org alongside the private feed, unlike the CI pack-smoke config — is right and
-should be kept.
 
-### IN-02: Release-pushed artifact is never itself run through the REPO-04 nuspec/PDB verification
+### IN-03: net10.0 anti-false-green floor (77) and net48 floor (71) diverge without an in-file explanation
 
-**File:** `.github/workflows/release.yml:62-63,68-101`
-**Issue:** `call-ci` runs the full REPO-04 guard (nuspec metadata, embedded PDB,
-deterministic `/_/` paths, minver cross-check) on `windows-latest`, but the artifact
-actually pushed to the immutable feed is produced by a *separate* `dotnet pack` in the
-`publish` job on `ubuntu-latest` (line 63) and is validated only by the lighter pre-push
-assertion (1 nupkg / 0 snupkg / no 0.0.0, lines 68-91). Because the pack is deterministic
-and driven by the same `.csproj` + tag, the two artifacts should be equivalent, so this
-is not a defect today — but the one artifact that is irreversibly published is the one
-that skips the deep nuspec/PDB checks. Worth being aware of if the deep checks ever catch
-something the pre-push assertion does not.
-**Fix (optional):** Either have the `publish` job download/reuse the CI-verified artifact,
-or run the same nuspec/PDB assertions against `artifacts/release/*.nupkg` before push, so
-the deep verification and the pushed bytes are the same artifact.
+**File:** `.github/workflows/ci.yml:132` (FLOOR=77) and `.github/workflows/ci.yml:880` ($FLOOR = 71)
+**Issue:** `DbfToolsTests` multi-targets net48 + net10.0 from one source tree, yet the two
+anti-false-green gates assert different floors (77 vs 71). A six-test gap implies six
+framework-conditional tests (e.g. `#if NET`), which is legitimate — but neither comment states
+*why* the counts differ, so a future maintainer reconciling them could "fix" the apparent
+mismatch by lowering 77 to 71 (silently un-covering six net10 tests) or raising 71 to 77 (turning
+the net48 gate permanently red). The WR-01 comment blocks in these steps are otherwise meticulous
+about justifying every constant; this divergence is the one that most needs a one-line rationale
+and does not have one.
+**Fix:** Add a comment at one or both floors noting the intended delta, e.g.
+`# net10.0 runs 6 framework-gated tests absent on net48 (see #if NET ... in <file>); the floors are intentionally not equal.`
+
+### IN-04: the pushed release artifact is a different build than the one REPO-04 inspects
+
+**File:** `.github/workflows/release.yml:62-63` vs `.github/workflows/ci.yml:590-817`
+**Issue:** The 7-check REPO-04 package-correctness guard (nuspec metadata, zip layout, embedded
+PDB `/_/` determinism, `minver-cli` cross-check) runs in `net48-smoke` against a *solution* pack
+into `artifacts/packguard`. The artifact actually pushed to the immutable feed is a *separate*,
+freshly built project pack produced by the `publish` job (`dotnet pack DbfTools/DbfTools.csproj`,
+no `--no-build`), validated only by the lighter pre-push assertion (1 `.nupkg`, 0 `.snupkg`, no
+`0.0.0`). The design explicitly splits detection (REPO-04, solution) from containment (release,
+project path, per the D-16 comments), and deterministic builds on the same tagged commit should
+make the two byte-identical — but the thorough guard never inspects the exact bytes that ship.
+This is a provenance nuance, not a defect; determinism (`ContinuousIntegrationBuild`) is what
+makes it safe. Worth being aware of if determinism ever regresses.
+**Fix:** Optional. Either pack once and have the release job consume that same artifact, or add the
+embedded-PDB/nuspec subset of the REPO-04 checks to the `publish` job's pre-push assertion so the
+exact shipped bytes are validated, not a determinism-equivalent sibling.
 
 ---
 
-_Reviewed: 2026-07-15T00:00:00Z_
+_Reviewed: 2026-07-15T18:00:00Z_
 _Reviewer: Claude (gsd-code-reviewer)_
 _Depth: standard_
