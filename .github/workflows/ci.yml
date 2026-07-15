@@ -66,6 +66,18 @@ jobs:
       # expires, for a reason that has nothing to do with the code. Weighed against the doctrine
       # "a control that is not continuously executed is not a control", and the doctrine won.
       - name: Verify the read PAT is actually valid (AUTH-01)
+        # WR-01: skip (never hard-fail) on PRs that structurally cannot see repo secrets. A
+        # fork-originated PR -- and a Dependabot PR if Dependabot is ever enabled -- never receives
+        # DBFTOOLS_READ_PAT by GitHub's design, so an empty PAT there is NOT a misconfiguration.
+        # Hard-failing would make such a PR's required checks permanently un-greenable for a reason
+        # unrelated to the change under review. On same-repo pushes/PRs an empty secret IS a genuine
+        # misconfiguration and still hard-fails in the run: body below (the D-19 expiry doctrine is
+        # preserved for the same-repo case). If Dependabot is intended, also register the PAT under
+        # Dependabot secrets so its PRs can pass rather than be skipped.
+        if: >-
+          github.actor != 'dependabot[bot]' &&
+          (github.event_name != 'pull_request' ||
+           github.event.pull_request.head.repo.full_name == github.repository)
         shell: bash
         env:
           DBFTOOLS_READ_PAT: ${{ secrets.DBFTOOLS_READ_PAT }}
@@ -1047,6 +1059,14 @@ jobs:
       # is written to a temp work dir ONLY -- never to the repo root (D-21 explicitly prohibits
       # that; it would risk reordering source resolution for the repo's own restores).
       - name: Restore DbfTools from the REAL private feed (AUTH-02)
+        # WR-01: same guard as AUTH-01 -- skip (never hard-fail) on fork / Dependabot PRs, which
+        # cannot see DBFTOOLS_READ_PAT by GitHub's design, so an empty PAT there is not a
+        # misconfiguration and must not permanently redden a required check. Same-repo pushes/PRs
+        # still hard-fail on an empty secret in the run: body below.
+        if: >-
+          github.actor != 'dependabot[bot]' &&
+          (github.event_name != 'pull_request' ||
+           github.event.pull_request.head.repo.full_name == github.repository)
         shell: pwsh
         env:
           DBFTOOLS_READ_PAT: ${{ secrets.DBFTOOLS_READ_PAT }}
