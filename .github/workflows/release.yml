@@ -1,0 +1,94 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  # D-13: calls ci.yml as a REUSABLE WORKFLOW rather than duplicating its steps. This makes "the
+  # release tests the same way CI tests" a build-time fact instead of a copy-paste promise -- the
+  # SDK pin, TFM literals, TRX floors (77/71), the obfuscation guard, the CPM guard, pack-smoke, and
+  # the trim-ban proof cannot drift out of lockstep with what gates master.
+  #
+  # secrets: inherit is REQUIRED -- without it the called workflow silently lacks
+  # DBFTOOLS_READ_PAT (needed once 06-07 lands) and the tagged run goes red for an invisible reason.
+  call-ci:
+    uses: ./.github/workflows/ci.yml
+    secrets: inherit
+
+  # D-14: the publish gate is STRUCTURAL, not merely reasoned about. A job with `needs:` inherits a
+  # default `if: success()` -- if the dependency fails, errors, times out, or is cancelled, THIS JOB
+  # IS SKIPPED, not run, not merely conditioned. A called reusable workflow's status is the AND of
+  # all its internal jobs, so `needs: [call-ci]` transitively depends on BOTH `test` and
+  # `net48-smoke` passing. DO NOT add `if: always()` or `if: success() || failure()` to this job --
+  # either would defeat exactly the gate that IS CI-05. There must be NO `if:` key on this job.
+  publish:
+    needs: [call-ci]
+    runs-on: ubuntu-latest
+    # CI-06/D-16: packages: write is scoped to THIS JOB ONLY. publish is a sibling job to call-ci,
+    # not nested inside it, so the downgrade-only permission propagation of reusable workflows does
+    # not apply here -- it must be declared on this job, never hoisted to the workflow level above.
+    permissions:
+      packages: write
+    steps:
+      # D-02: fetch-depth: 0 -- MinVer needs the tag history that triggered this run, or it fails
+      # OPEN (not closed) to 0.0.0-alpha.0. Same pinned SHA as ci.yml's checkout steps -- do not
+      # introduce a second, differently-pinned copy of this action.
+      - name: Checkout
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          dotnet-version: |
+            10.0.x
+
+      # D-16: pack BY EXPLICIT PROJECT PATH, never by solution -- this is REPO-04's containment
+      # half (a project that accidentally becomes packable can never be pushed to the feed). The
+      # net48-smoke job's REPO-04 guard in ci.yml keeps packing the whole solution -- the detection
+      # half. Both are required; do not unify them.
+      - name: Pack DbfTools (explicit project path, D-16)
+        run: dotnet pack DbfTools/DbfTools.csproj -c Release -o artifacts/release
+
+      # Pre-push assertion -- this repo's guard doctrine applied to the one truly irreversible
+      # step in the whole pipeline. Publishing to GitHub Packages is immutable: a wrong version can
+      # never be un-pushed.
+      - name: Assert exactly one .nupkg, zero .snupkg, no 0.0.0 version
+        shell: bash
+        run: |
+          shopt -s nullglob
+          nupkgs=(artifacts/release/*.nupkg)
+          snupkgs=(artifacts/release/*.snupkg)
+
+          if [ "${#nupkgs[@]}" -ne 1 ]; then
+            echo "::error::Expected exactly 1 .nupkg in artifacts/release, found ${#nupkgs[@]}: ${nupkgs[*]}"
+            exit 1
+          fi
+
+          if [ "${#snupkgs[@]}" -ne 0 ]; then
+            echo "::error::Expected ZERO .snupkg files (GitHub Packages rejects symbol packages; D-04), found ${#snupkgs[@]}: ${snupkgs[*]}"
+            exit 1
+          fi
+
+          nupkg_name="$(basename "${nupkgs[0]}")"
+          if [[ "$nupkg_name" == *0.0.0* ]]; then
+            echo "::error::Artifact name '$nupkg_name' contains 0.0.0 -- this is MinVer's shallow-clone fail-open fallback, not an intentional version. Check fetch-depth (D-02)."
+            exit 1
+          fi
+
+          echo "Pre-push assertion passed: exactly 1 nupkg ($nupkg_name), 0 snupkg, no 0.0.0 version."
+
+      # D-16: GITHUB_TOKEN is sufficient on its own for a SAME-REPO publish -- no nuget.config with
+      # packageSourceCredentials is needed for PUSH; that ceremony is a restore-side concern
+      # (06-07). DBFTOOLS_READ_PAT is NOT used here. No GitHub Release page is created by this
+      # workflow (D-17 -- scope creep; the definition of done is a restorable, runnable package).
+      - name: Push to GitHub Packages
+        run: >
+          dotnet nuget push artifacts/release/*.nupkg
+          --api-key ${{ secrets.GITHUB_TOKEN }}
+          --source https://nuget.pkg.github.com/jbailey2900/index.json
