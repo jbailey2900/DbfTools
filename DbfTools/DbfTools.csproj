@@ -7,26 +7,18 @@
     <!--
       WR-06: package identity, declared explicitly.
 
-      Before this, the project was IsPackable=true with NO metadata at all, and CI packed it on every
-      run. `dotnet pack` therefore emitted DbfTools.1.0.0.nupkg using the SDK's DEFAULT Version, while
-      AssemblyVersion/FileVersion said 1.0.0716.2252. The package version and the assembly identity
-      INSIDE that package were already inconsistent, on a milestone whose Core Value is shipping "a
-      properly versioned NuGet package".
+      The old hand-edited version literal (previously hardcoded as "1.0.0") is GONE. Version is now
+      derived by MinVer from the nearest `v`-prefixed git tag (PKG-06); AssemblyVersion/FileVersion
+      stay unset, so the SDK derives both from the MinVer-supplied version and package/assembly
+      identity cannot drift apart. The REPO-04 guard in CI no longer reads a hardcoded version element
+      at all: it cross-checks the produced .nupkg filename against an INDEPENDENT minver-cli
+      computation of the same tag, so an accidental default (or a stale hand-edited number) can no
+      longer pass as intentional.
 
-      Version is now the single source of truth: AssemblyVersion and FileVersion are DELIBERATELY not
-      set, so the SDK derives both from Version and the two cannot drift apart again. The old
-      1.0.0716.2252 literal was a date-stamped (0716 = a build date) obfuscation-era leftover, not a
-      semantic version, and is removed.
-
-      The REPO-04 pack guard in CI now reads this Version and asserts the produced .nupkg is named
-      DbfTools.<Version>.nupkg, so an accidental default can no longer pass as intentional.
-
-      NOTE: PackageLicenseExpression is deliberately NOT set. This repo has no LICENSE file, and
-      asserting a license the project does not actually carry would be worse than omitting it. Add
-      both together when the license is decided.
+      PackageLicenseExpression is now MIT, landing in this same change together with the LICENSE file
+      at the repo root, never the expression alone (D-07).
     -->
     <PackageId>DbfTools</PackageId>
-    <Version>1.0.0</Version>
     <Authors>Jon Bailey</Authors>
     <Company>Jon Bailey</Company>
     <Description>Reads legacy dBASE/DBF files into typed objects or an ADO.NET DataTable. Targets netstandard2.0 and is consumable from .NET Framework 4.8 as well as modern .NET. Malformed input throws DbfFormatException rather than being silently swallowed.</Description>
@@ -34,6 +26,21 @@
     <RepositoryUrl>https://github.com/jbailey2900/DbfTools</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+
+    <!--
+      WR-05/D-05: PublishRepositoryUrl populates the nuspec <repository> element with url + commit.
+      No dedicated GitHub-flavored source-link PackageReference is added: that capability has been
+      bundled in the .NET SDK since 8.0 and is triggered by the SDK performing the build, not by the
+      project's TFM; this netstandard2.0 project, built by the .NET 10 SDK, gets it free.
+      EmbedUntrackedSources defaults true under SDK 8+; left unset deliberately.
+
+      MinVerTagPrefix must agree with the `minver -t v` invocation in the 06-01 CI guard; this
+      repo's tags are `v`-prefixed (v0.0.1-alpha, v1.0.0). Without it MinVer ignores every tag and
+      falls back to 0.0.0-alpha.0.
+    -->
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <MinVerTagPrefix>v</MinVerTagPrefix>
 
     <!--
       WR-10: PlatformTarget x64 was REMOVED. Nothing in this library requires a bitness: the struct
@@ -41,21 +48,34 @@
       forces it on every consumer, blocking AnyCPU and x86 callers and complicating the
       netstandard2.0 retarget. It looks like a leftover from the obfuscation-era build.
 
-      WR-10: DebugType none becomes portable, in BOTH configurations. No PDB was produced, ever, so
-      the library could not be stepped into and no consumer's stack trace carried a file or line
-      number. That is untenable for a library whose entire value proposition this milestone is
-      "shippable, debuggable, reproducible from a clean checkout." Symbols are published as a .snupkg
-      alongside the package.
+      WR-10/D-04: symbols are EMBEDDED in the DLL (DebugType=embedded), not published as a separate
+      symbol package. GitHub Packages has no symbol server and REJECTS a pushed symbol package
+      outright; with embedded PDB there is no second file to push at all. The two properties that used
+      to opt into a separate symbol package are DELETED entirely, not merely left false: their
+      presence would re-emit the exact second-file hazard the 06-01 guard checks for. Combined with
+      ContinuousIntegrationBuild (Directory.Build.props, keyed off GITHUB_ACTIONS), every embedded PDB
+      document name is deterministically rooted at `/_/`.
     -->
-    <DebugType>portable</DebugType>
-    <IncludeSymbols>true</IncludeSymbols>
-    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <DebugType>embedded</DebugType>
     <IsPackable>true</IsPackable>
   </PropertyGroup>
 
   <ItemGroup>
     <!-- WR-06: PackageReadmeFile above requires the file to actually be packed. -->
     <None Include="..\README.md" Pack="true" PackagePath="\" Visible="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!--
+      PKG-06/D-01: MinVer derives Version from the nearest `v`-prefixed git tag at build time.
+      PrivateAssets="all" is what preserves this library's zero-package-dependency rule: MinVer is a
+      build-time MSBuild-targets package with no lib/ assets, so it NEVER enters the produced nuspec
+      and Crossbow (net48) never has to resolve it from the private feed. Do not remove this reference
+      as a "dependency violation"; it is not one. No Version= attribute here: Central Package
+      Management (Directory.Packages.props) owns the pin; REPO-02 fails CI on an inline version and
+      NU1008 rejects it too.
+    -->
+    <PackageReference Include="MinVer" PrivateAssets="all" />
   </ItemGroup>
 
 </Project>
