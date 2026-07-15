@@ -69,7 +69,7 @@ repo and NOT part of this milestone. No library source change. No GitHub Release
   re-pushed under that number, so the tag is the one truly irreversible step and gets an
   explicit checklist, consistent with this repo's structural-gate doctrine (not vibes).
   Iterate `rc2`, `rc3`… only if a prior rc fails.
-- **D-08: The go/no-go checklist must assert (at minimum):** rc pipeline green end-to-end;
+- **D-08: The go/no-go checklist must assert (at minimum).** rc pipeline green end-to-end;
   rc package listed on the feed; net48 clean-environment restore + execute succeeded (CI +
   manual); README usage complete; `MIGRATION.md` complete. Only when all are TRUE is the bare
   tag cut.
