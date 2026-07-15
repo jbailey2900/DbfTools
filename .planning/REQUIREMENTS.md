@@ -104,7 +104,7 @@ The crux of the milestone. Compiling to netstandard2.0 is NOT proof it loads und
 
 ### Documentation (DOCS)
 
-- [ ] **DOCS-01**: README documents what the library is, how to install it from GitHub Packages (including the auth setup), and basic usage
+- [x] **DOCS-01**: README documents what the library is, how to install it from GitHub Packages (including the auth setup), and basic usage
 - [x] **DOCS-02**: Breaking changes from the previous (unversioned) library are documented, so the Crossbow cutover has a migration note to follow
 
 ---
@@ -206,7 +206,7 @@ Populated during roadmap creation (2026-07-13). Phase names are in `.planning/RO
 | CI-07 | Phase 7 | Pending |
 | REL-01 | Phase 7 | Pending |
 | REL-02 | Phase 7 | Pending |
-| DOCS-01 | Phase 7 | Pending |
+| DOCS-01 | Phase 7 | Complete |
 | DOCS-02 | Phase 7 | Complete |
 
 **Coverage:**
