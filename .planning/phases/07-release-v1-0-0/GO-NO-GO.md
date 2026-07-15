@@ -22,7 +22,7 @@ Per D-08 (`07-CONTEXT.md`), all five items below must be TRUE before `v1.0.0` is
   the filename matches minver-cli's independent `1.0.0-rc1` (MinVer verbatim). Tag pushed
   on master HEAD `d3480d9`; `git merge-base --is-ancestor v1.0.0-rc1 master` exits 0.
 
-- [ ] **2. rc package listed on the feed.**
+- [x] **2. rc package listed on the feed.**
   ⚠️ Use a **prerelease-aware** query — the default AUTH-01 query
   (`query?q=DbfTools`, no `prerelease=true`) EXCLUDES prereleases per the NuGet v3
   SearchQueryService spec and will misreport a successful rc publish as "not found"
@@ -34,7 +34,7 @@ Per D-08 (`07-CONTEXT.md`), all five items below must be TRUE before `v1.0.0` is
   `1.0.0-rc1` and `0.0.1-packtest`. The prerelease `1.0.0-rc1` IS listed (confirmed via the
   authoritative `/versions` endpoint, not the prerelease-excluding default query).
 
-- [ ] **3. net48 clean-environment restore + execute succeeded (CI + manual).**
+- [x] **3. net48 clean-environment restore + execute succeeded (CI + manual).**
   Two distinct proofs are required (D-06):
   - **CI half:** the existing `AUTH-02` step in `ci.yml`'s `net48-smoke` job
     (cache-isolated restore from the real private feed, floating `Version="*-*"`
@@ -53,8 +53,17 @@ Per D-08 (`07-CONTEXT.md`), all five items below must be TRUE before `v1.0.0` is
   floating `Version="*-*"` to `1.0.0-rc1`, built and executed under net48. (This job also
   ran the pack-smoke that produced/consumed `DbfTools.1.0.0-rc1.nupkg`.)
 
-  Evidence (manual half): _(pending — to be filled at the manual-walkthrough checkpoint,
-  including which machine/environment it ran on)_
+  Evidence (manual half): **WAIVED — accepted override, not performed.** On 2026-07-15 the
+  human release owner elected to accept the CI-side AUTH-02 proof (above) as sufficient and to
+  NOT perform the separate manual fresh-machine walkthrough. This is a deliberate, recorded
+  scope decision, not an oversight. Rationale: the AUTH-02 job already restores the rc from the
+  REAL private feed on a cache-isolated runner with no local `DbfTools.dll`/ProjectReference
+  reachable, builds under net48, executes `ReadDbf<T>()`, and asserts correct field values —
+  i.e. it exercises the same feed + auth + net48 restore/execute path a fresh-machine human
+  would. The residual the manual half uniquely covers — that the README *prose* is followable
+  by a person without asking a question (DOCS-01 readability) — is accepted as an untested
+  residual for v1.0.0. Decision made via `/gsd-execute-phase 7` checkpoint (AskUserQuestion:
+  "Accept CI-only proof (override)"). No manual walkthrough was run; no machine is claimed.
 
 - [x] **4. README usage complete (DOCS-01, plan 07-02).**
   Full API tour: intro paragraph, `DbfReader.ReadDbf<T>(path)`, `DbfReader.ReadDataTable(...)`,
