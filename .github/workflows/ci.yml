@@ -43,6 +43,66 @@ jobs:
           dotnet-version: |
             10.0.x
 
+      # D-19: AUTH-01 must run BEFORE any MSBuild step (ROADMAP criterion 3), isolating "is the
+      # token valid" from "is nuget.config wrong". It targets `query?q=DbfTools`, NOT
+      # `index.json` -- CORRECTED 2026-07-14: live-testing proved the service-index endpoint
+      # returns 200 + a full valid body for `-u bogus:alsobogus` (it checks only that SOME auth
+      # header is present, never validates the credential). `query?q=DbfTools` is GitHub
+      # Packages' own SearchQueryService, the endpoint that actually gates on credential
+      # validity: 200 with a NuGet v3 search body ({"totalHits":N,"data":[...]}) on a valid
+      # token, 401 with a GitHub Packages auth-error JSON body on a bad one. The next maintainer
+      # WILL be tempted to "simplify" this back to the service index -- do not. See
+      # 06-RESEARCH.md's live transcript for the raw evidence.
+      #
+      # Accepted cost (D-19): this makes `test` -- a REQUIRED check -- go red the day the PAT
+      # expires, for a reason that has nothing to do with the code. Weighed against the doctrine
+      # "a control that is not continuously executed is not a control", and the doctrine won.
+      - name: Verify the read PAT is actually valid (AUTH-01)
+        shell: bash
+        env:
+          DBFTOOLS_READ_PAT: ${{ secrets.DBFTOOLS_READ_PAT }}
+        run: |
+          if [ -z "$DBFTOOLS_READ_PAT" ]; then
+            echo "::error::DBFTOOLS_READ_PAT secret is empty or unset -- refusing to silently skip this check. Set the repository secret (see 06-02-SUMMARY.md)."
+            exit 1
+          fi
+
+          URL='https://nuget.pkg.github.com/jbailey2900/query?q=DbfTools'
+
+          # --- The real check: a 200 status AND a totalHits key in the body. A 200 with a junk
+          # body must not pass. Note: "totalHits": 0 IS a legitimate PASS (a valid authenticated
+          # response against a feed with no matching package) -- assert the KEY, never a
+          # non-zero count, or this couples to the feed's contents rather than the credential's
+          # validity. ---
+          RESPONSE="$(curl -s -w '\n%{http_code}' -u "jbailey2900:${DBFTOOLS_READ_PAT}" "$URL")"
+          REAL_CODE="$(echo "$RESPONSE" | tail -n1)"
+          REAL_BODY="$(echo "$RESPONSE" | sed '$d')"
+
+          if [ "$REAL_CODE" != "200" ]; then
+            echo "::error::Expected HTTP 200 from $URL with the real token, got $REAL_CODE. Body (no credential material -- safe to print): $REAL_BODY"
+            exit 1
+          fi
+          if ! echo "$REAL_BODY" | grep -q '"totalHits"'; then
+            echo "::error::HTTP 200 but the body does not carry a totalHits key -- a 200 with a junk body must not pass. Body: $REAL_BODY"
+            exit 1
+          fi
+          echo "Real token: HTTP $REAL_CODE, totalHits key present."
+
+          # --- The permanent negative control (sentinel doctrine applied to a network check): the
+          # SAME URL with deliberately bogus credentials MUST return 401. If it returns 200, the
+          # endpoint has stopped validating credentials -- the same false-green mode this check
+          # exists to prevent -- and this guard must fail loudly rather than keep reporting
+          # green. This is what proves the check is falsifiable on EVERY run, not just once at
+          # landing. ---
+          BOGUS_CODE="$(curl -s -o /dev/null -w '%{http_code}' -u 'bogus:alsobogus' "$URL")"
+          if [ "$BOGUS_CODE" != "401" ]; then
+            echo "::error::Negative control failed: bogus credentials against $URL returned $BOGUS_CODE, expected 401. The endpoint may have stopped validating credentials -- this guard can no longer prove anything and must not report green."
+            exit 1
+          fi
+          echo "Negative control: bogus credentials correctly rejected with HTTP $BOGUS_CODE."
+
+          echo "AUTH-01 passed: token is valid (200 + totalHits) and the check is proven falsifiable (401 on bogus creds)."
+
       - name: Restore (library + library tests)
         run: dotnet restore DbfTools.CI.slnf
 
