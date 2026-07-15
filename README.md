@@ -148,3 +148,30 @@ property. `ReadDataTable()` does **not** trim — `'C'` values come back space-p
 field's declared width. This is a pinned, by-design difference between the two readers (Phase 2,
 `EdgeCaseTests.PaddedStringFields_*`), not a bug. A consumer reading via `ReadDataTable()` who
 wants trimmed strings must call `.Trim()` themselves.
+
+### Error contract
+
+Both reader paths share one failure contract:
+
+- **Malformed / structurally invalid input throws `DbfFormatException`.** It is a `sealed` class
+  deriving directly from `System.Exception` — **not** `IOException` — so a caller's
+  `catch (IOException)` will not accidentally swallow a format defect. It carries:
+  - `DbfFormatReason Reason` — which specific defect was detected (e.g.
+    `FileTooShortForHeader`, `MissingFieldDescriptorTerminator`, `TruncatedRecordData`,
+    `UnsupportedFieldType`, `DuplicateFieldName`).
+  - `long Offset` — the byte offset within the file at which the defect was found.
+- **A missing file throws `FileNotFoundException`, unwrapped.** The parser never read a byte, so
+  wrapping it in `DbfFormatException` would misrepresent what failed.
+- **A structurally valid file with zero records is not an error.** `ReadDbf<T>()` returns an
+  empty `List<T>`; `ReadDataTable()` returns a `DataTable` with the correct columns and zero rows.
+  Neither throws. Do not write defensive code around an empty result — it is the normal outcome
+  for an empty table, not a failure signal.
+
+### A note on schema/statistics analysis (`DbfFieldReader`)
+
+The library also contains a schema/min-max-statistics reader, `DbfFieldReader`, which computes
+per-field min/max values for numeric columns. It is declared `internal` in the current source and
+is **not part of this package's public API surface** — an external consumer cannot reference it at
+all, and no usage example is shown here for that reason. This is a deliberate, documented gap
+against the original v1.0.0 usage-tour goal (finding #4): making the type `public` is a library
+source change, and that is out of scope for this documentation phase.
