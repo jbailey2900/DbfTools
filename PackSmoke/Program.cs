@@ -42,7 +42,7 @@ namespace PackSmoke
             // returning overload, which is what SmokeFixtureTests.cs asserts against with a
             // fixed-width, space-padded comparison). Comparing against a padded string here would
             // fail for the wrong reason.
-            if (first.NAME != "Wrong Name")
+            if (first.NAME != "Anchor Bay Trading")
             {
                 Console.Error.WriteLine("Record 0 NAME mismatch: expected 'Anchor Bay Trading', got '" + first.NAME + "'");
                 return 1;
