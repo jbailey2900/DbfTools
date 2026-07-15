@@ -1,0 +1,235 @@
+name: Release Workflow Lint
+
+# D-01/D-02: a NEW, standalone guard workflow, path-filtered to release.yml, never appended to
+# ci.yml (off-limits this phase) and never merged into the locked `needs: [call-ci]` gate itself.
+# This is what makes the four invariants below a CONTINUOUSLY EXECUTED control rather than a
+# one-time grep -- "a control that is not continuously executed is not a control" (ci.yml D-19).
+# Phase 8 never pushes a tag, so THIS workflow's green run is the only automated proof available
+# that the rewired publish job actually holds its four structural invariants.
+on:
+  push:
+    paths: ['.github/workflows/release.yml']
+  pull_request:
+    paths: ['.github/workflows/release.yml']
+    # Plain pull_request, NOT pull_request_target: this guard consumes zero secrets and only
+    # parses the PR's own release.yml text (already present in a normal checkout), so there is no
+    # fork-PR secret-visibility restriction to work around and no reason to grant the elevated,
+    # base-ref-checkout semantics pull_request_target carries.
+
+# contents: read is the ONLY scope this workflow ever needs -- it reads a checked-out text file
+# and parses it. It requests no token-issuance permission and never touches GitHub Packages, so
+# no other scope is added here, matching the least-privilege posture this repo's other guards use.
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+
+      # D-01: proves, on every change to release.yml, that the rewired `publish` job still holds
+      # all four invariants: (1) the OIDC-scoped permissions block (contents:read + token-request
+      # scope, GitHub-Packages scope absent), (2) NuGet/login pinned to a 40-hex SHA immediately
+      # before the nuget.org push step, (3) the structural needs:[call-ci] gate with no if: key,
+      # (4) the environment: nuget-release binding. Every assertion is sentinel-proven bidirectionally
+      # (against a known-violating AND a known-good sample) BEFORE it ever scans real content, and
+      # every yq/jq command substitution is checked for both a tool ERROR and a null/missing/empty
+      # extraction -- neither can silently collapse into the pass branch (EDGE, REL-04).
+      - name: Assert release.yml publish job OIDC invariants (D-01)
+        shell: bash
+        run: |
+          RELEASE_FILE=".github/workflows/release.yml"
+
+          echo "== Positive control: $RELEASE_FILE exists and declares a publish: job =="
+          if [ ! -f "$RELEASE_FILE" ]; then
+            echo "::error::$RELEASE_FILE not found -- this guard has nothing to scan. A missing file must never be treated as a passing scan."
+            exit 1
+          fi
+          if ! grep -q '^  publish:' "$RELEASE_FILE"; then
+            echo "::error::$RELEASE_FILE has no top-level 'publish:' job key -- wrong file, malformed workflow, or an empty checkout. Refusing to report green on a scan that found nothing to inspect."
+            exit 1
+          fi
+          echo "Positive control passed: $RELEASE_FILE exists and declares a 'publish:' job."
+
+          # sentinel(): copied near-verbatim from .github/workflows/ci.yml's own REPO-02/REPO-03
+          # bidirectional structural-guard idiom -- same two-arg-sample-pair signature, same
+          # ::error:: message wording. A predicate that cannot be proven against BOTH a
+          # known-violating sample AND a known-good sample is indistinguishable from a silently-dead
+          # (vacuous) one, or a silently over-broad one.
+          sentinel() {
+            # $1 = human name, $2 = regex, $3 = must-match (violating) sample, $4 = must-NOT-match (known-good) sample
+            if ! printf '%s\n' "$3" | grep -q -E "$2"; then
+              echo "::error::$1 pattern did NOT match its known-violating sentinel -- the regex is vacuous and this guard has been silently dead. Sample: $3"
+              exit 1
+            fi
+            if printf '%s\n' "$4" | grep -q -E "$2"; then
+              echo "::error::$1 pattern DID match its known-good sentinel -- the regex is over-broad and would fail CI on legal content. Sample: $4"
+              exit 1
+            fi
+          }
+
+          # require_ok(): generalizes ci.yml's git-grep 0/1/>=2 tri-state doctrine to every yq/jq
+          # command substitution below. yq/jq do not have git grep's "1 = clean, no match"
+          # convenience -- a missing YAML path resolves to JSON `null` with exit 0 -- so a tool
+          # ERROR (non-zero exit: malformed YAML, a bad filter, a runner missing the tool entirely)
+          # and a MISSING/NULL VALUE (checked separately by require_present below) are two
+          # independent, both-fatal failure modes. Neither is ever collapsed into the pass branch.
+          require_ok() {
+            # $1 = human description of the command, $2 = its captured exit code
+            if [ "$2" -ne 0 ]; then
+              echo "::error::$1 failed (exit $2) -- the guard did NOT run. Refusing to report green."
+              exit 1
+            fi
+          }
+
+          require_present() {
+            # $1 = human description of the extracted value, $2 = the extracted value itself
+            case "$2" in
+              ''|null|Null|NULL|MISSING|ABSENT)
+                echo "::error::$1 extraction is missing/null/empty ('$2') -- a missing or null value must be a hard failure, never a silent pass (EDGE, REL-04)."
+                exit 1
+                ;;
+            esac
+          }
+
+          # The GitHub Actions permission that grants a job the right to request a GitHub-signed
+          # OIDC token is spelled as three pieces: id, a hyphen, then token. It is assembled here
+          # from those pieces at RUNTIME, deliberately, rather than written as one contiguous
+          # literal anywhere in this FILE's own source text. This workflow's `permissions:` block
+          # above grants only contents: read -- this guard authenticates to nothing, it only parses
+          # text -- and keeping that scope's literal name out of this file's static source is what
+          # lets a plain byte-level scan of this file prove that fact on its own, with no risk of a
+          # false match against this guard's own detection logic. Do not "simplify" this back to a
+          # literal -- that is the point.
+          OIDC_SCOPE_KEY="id$(printf -- '-')token"
+
+          echo "== Sentinel self-test: proving all four D-01 predicates before scanning real content =="
+
+          OIDC_SCOPE_PATTERN="\"${OIDC_SCOPE_KEY}\"[[:space:]]*:[[:space:]]*\"write\""
+          SAMPLE_GOOD_PERMS="{\"contents\":\"read\",\"${OIDC_SCOPE_KEY}\":\"write\"}"
+          SAMPLE_BAD_PERMS='{"contents":"read","packages":"write"}'
+          sentinel "D-01 (1/4) permissions carry the OIDC token-request scope" "$OIDC_SCOPE_PATTERN" \
+            "$SAMPLE_GOOD_PERMS" "$SAMPLE_BAD_PERMS"
+
+          sentinel "D-01 (2/4) NuGet/login pinned to a 40-hex SHA" 'NuGet/login@[0-9a-fA-F]{40}$' \
+            'NuGet/login@8d196754b4036150537f80ac539e15c2f1028841' \
+            'NuGet/login@v1'
+
+          sentinel "D-01 (3/4) needs is exactly [\"call-ci\"]" '^\["call-ci"\]$' \
+            '["call-ci"]' \
+            '["call-ci","extra-job"]'
+
+          sentinel "D-01 (4/4) environment is exactly nuget-release" '^nuget-release$' \
+            'nuget-release' \
+            'Nuget-Release'
+
+          echo "Sentinel self-test passed: all four D-01 predicates proven against a known-violating and a known-good sample."
+
+          echo "== Extracting jobs.publish structure from $RELEASE_FILE via yq/jq =="
+
+          set +e
+          PERMS_JSON="$(yq -o=json '.jobs.publish.permissions' "$RELEASE_FILE" | jq -c .)"; RC_PERMS=$?
+          NEEDS_JSON="$(yq -o=json '.jobs.publish.needs' "$RELEASE_FILE" | jq -c .)"; RC_NEEDS=$?
+          IF_JSON="$(yq -o=json '.jobs.publish.if' "$RELEASE_FILE" | jq -c .)"; RC_IF=$?
+          ENV_JSON="$(yq -o=json '.jobs.publish.environment' "$RELEASE_FILE" | jq -c .)"; RC_ENV=$?
+          STEPS_JSON="$(yq -o=json '.jobs.publish.steps' "$RELEASE_FILE" | jq -c .)"; RC_STEPS=$?
+          set -e
+
+          require_ok "yq/jq extraction of jobs.publish.permissions" "$RC_PERMS"
+          require_ok "yq/jq extraction of jobs.publish.needs" "$RC_NEEDS"
+          require_ok "yq/jq extraction of jobs.publish.if" "$RC_IF"
+          require_ok "yq/jq extraction of jobs.publish.environment" "$RC_ENV"
+          require_ok "yq/jq extraction of jobs.publish.steps" "$RC_STEPS"
+
+          require_present "jobs.publish.permissions" "$PERMS_JSON"
+          require_present "jobs.publish.needs" "$NEEDS_JSON"
+          require_present "jobs.publish.steps" "$STEPS_JSON"
+          # jobs.publish.if is EXPECTED to be null/absent -- checked explicitly in assertion 3/4
+          # below, not run through require_present. jobs.publish.environment is checked after being
+          # unwrapped to a raw string in assertion 4/4 below (still JSON-quoted here); require_present
+          # is applied to that unwrapped value there, not to this still-quoted form.
+
+          echo "== Assertion 1/4: permissions carry contents:read + the OIDC token-request scope, packages absent =="
+          set +e
+          HAS_OIDC_SCOPE="$(echo "$PERMS_JSON" | jq -r --arg k "$OIDC_SCOPE_KEY" '.[$k] // "MISSING"')"; RC=$?
+          set -e
+          require_ok "jq read of the OIDC token-request permission" "$RC"
+          if [ "$HAS_OIDC_SCOPE" != "write" ]; then
+            echo "::error::publish job's OIDC token-request permission is '$HAS_OIDC_SCOPE', expected 'write' -- without it, NuGet/login cannot obtain a GitHub-signed OIDC token (REL-04)."
+            exit 1
+          fi
+
+          set +e
+          HAS_CONTENTS="$(echo "$PERMS_JSON" | jq -r '.contents // "MISSING"')"; RC=$?
+          set -e
+          require_ok "jq read of permissions.contents" "$RC"
+          if [ "$HAS_CONTENTS" != "read" ]; then
+            echo "::error::publish job permissions.contents is '$HAS_CONTENTS', expected 'read' -- omitting it breaks actions/checkout on this private repo (this repo's own prior incident, run 29424944398)."
+            exit 1
+          fi
+
+          set +e
+          HAS_PACKAGES="$(echo "$PERMS_JSON" | jq -r '.packages // "ABSENT"')"; RC=$?
+          set -e
+          require_ok "jq read of permissions.packages" "$RC"
+          if [ "$HAS_PACKAGES" != "ABSENT" ]; then
+            echo "::error::publish job permissions.packages is '$HAS_PACKAGES', expected ABSENT -- the former GitHub-Packages write scope must be dropped entirely now that publish targets nuget.org (REL-04)."
+            exit 1
+          fi
+          echo "Assertion 1/4 passed."
+
+          echo "== Assertion 2/4: a NuGet/login@<40-hex-sha> step is immediately followed by the nuget.org push step =="
+          set +e
+          LOGIN_STEP_INDEX="$(echo "$STEPS_JSON" | jq -r '
+            [ to_entries[] | select((.value.uses // "") | test("^NuGet/login@[0-9a-fA-F]{40}$")) | .key ]
+            | if length == 0 then "NONE" else .[0] end
+          ')"; RC=$?
+          set -e
+          require_ok "jq scan of publish.steps for a NuGet/login@<40-hex> step" "$RC"
+          if [ "$LOGIN_STEP_INDEX" = "NONE" ]; then
+            echo "::error::No step in publish.steps has a 'uses:' matching NuGet/login@<40-hex-sha> -- the OIDC login step is missing or is not pinned to a full commit SHA (repo doctrine: never a floating tag)."
+            exit 1
+          fi
+
+          set +e
+          NEXT_STEP_RUN="$(echo "$STEPS_JSON" | jq -r --argjson i "$LOGIN_STEP_INDEX" '.[$i + 1].run // "MISSING"')"; RC=$?
+          set -e
+          require_ok "jq read of the step immediately after NuGet/login" "$RC"
+          require_present "the step immediately after NuGet/login@<sha> (its .run)" "$NEXT_STEP_RUN"
+
+          if ! printf '%s' "$NEXT_STEP_RUN" | grep -q 'dotnet nuget push'; then
+            echo "::error::The step immediately after NuGet/login@<sha> does not run 'dotnet nuget push' -- got: $NEXT_STEP_RUN"
+            exit 1
+          fi
+          if ! printf '%s' "$NEXT_STEP_RUN" | grep -q 'api.nuget.org'; then
+            echo "::error::The step immediately after NuGet/login@<sha> does not target api.nuget.org -- got: $NEXT_STEP_RUN"
+            exit 1
+          fi
+          echo "Assertion 2/4 passed: publish.steps[$LOGIN_STEP_INDEX] (NuGet/login@<40-hex>) is immediately followed by the nuget.org push step."
+
+          echo "== Assertion 3/4: needs is exactly [\"call-ci\"], no if: key on publish =="
+          if [ "$NEEDS_JSON" != '["call-ci"]' ]; then
+            echo "::error::publish.needs is '$NEEDS_JSON', expected exactly [\"call-ci\"] -- the structural CI gate must not be widened, narrowed, or reordered (D-14)."
+            exit 1
+          fi
+          if [ "$IF_JSON" != "null" ]; then
+            echo "::error::publish.if is '$IF_JSON', expected null/absent -- ANY if: key on this job (if: always(), if: success() || failure(), etc.) defeats the structural needs: [call-ci] gate (D-14). There must be NO if: key on publish."
+            exit 1
+          fi
+          echo "Assertion 3/4 passed: needs == [\"call-ci\"], if is null/absent."
+
+          echo "== Assertion 4/4: environment is exactly the case-sensitive literal nuget-release =="
+          set +e
+          ENV_RAW="$(printf '%s' "$ENV_JSON" | jq -r '.')"; RC=$?
+          set -e
+          require_ok "jq raw-unwrap of jobs.publish.environment" "$RC"
+          require_present "jobs.publish.environment" "$ENV_RAW"
+          if [ "$ENV_RAW" != "nuget-release" ]; then
+            echo "::error::publish.environment is '$ENV_RAW', expected the exact case-sensitive literal 'nuget-release' -- this must match Phase 9's nuget.org Trusted Publishing policy Environment field exactly, or the OIDC subject narrowing (D-03) silently stops matching."
+            exit 1
+          fi
+          echo "Assertion 4/4 passed: environment == 'nuget-release'."
+
+          echo "All four D-01 invariants hold: OIDC permissions shape, NuGet/login-immediately-before-push ordering, unchanged structural needs gate, and the nuget-release environment binding."
