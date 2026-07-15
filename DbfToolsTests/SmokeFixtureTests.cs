@@ -72,8 +72,11 @@ namespace DbfToolsTests
             Assert.AreEqual("OPENED", table.Columns[3].ColumnName);
             Assert.AreEqual("ACTIVE", table.Columns[4].ColumnName);
 
+            // THROWAWAY RED-TEST COMMIT (06-05 Task 3, CI-05 proof) -- deliberately wrong expected
+            // row count (3 instead of 2). This commit WILL BE REVERTED immediately after the
+            // v0.0.0-redtest1 tag's CI run is observed. Do not merge; do not build on this state.
             // The header declares 3 records; the middle one is delete-flagged, so exactly 2 survive.
-            Assert.AreEqual(2, table.Rows.Count);
+            Assert.AreEqual(3, table.Rows.Count);
 
             DataRow row0 = table.Rows[0];
             Assert.AreEqual(100234L, row0["CUST_NO"]);
