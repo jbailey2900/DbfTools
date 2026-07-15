@@ -87,8 +87,8 @@ The crux of the milestone. Compiling to netstandard2.0 is NOT proof it loads und
 
 ### Consumer Auth (AUTH)
 
-- [ ] **AUTH-01**: A classic PAT with `read:packages` scope is created and verified against the private feed
-- [ ] **AUTH-02**: The consumer-side `nuget.config` pattern is documented and proven by an actual restore from a clean machine/runner
+- [x] **AUTH-01**: A classic PAT with `read:packages` scope is created and verified against the private feed
+- [x] **AUTH-02**: The consumer-side `nuget.config` pattern is documented and proven by an actual restore from a clean machine/runner
 - [ ] **AUTH-03**: Documentation explicitly states that `GITHUB_TOKEN` CANNOT restore cross-repo, and that encrypted `nuget.config` credentials are machine-bound and will not work in CI
 
 ### Console Tools (TOOLS)
@@ -197,8 +197,8 @@ Populated during roadmap creation (2026-07-13). Phase names are in `.planning/RO
 | PKG-05 | Phase 6 | Complete |
 | PKG-06 | Phase 6 | Complete |
 | COMPAT-04 | Phase 6 | Complete |
-| AUTH-01 | Phase 6 | Pending |
-| AUTH-02 | Phase 6 | Pending |
+| AUTH-01 | Phase 6 | Complete |
+| AUTH-02 | Phase 6 | Complete |
 | AUTH-03 | Phase 6 | Pending |
 | CI-04 | Phase 6 | Complete |
 | CI-05 | Phase 6 | Complete |
