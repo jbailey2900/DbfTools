@@ -279,7 +279,7 @@ Plans:
 
 **Wave 2** *(blocked on Wave 1 — docs must merge to master before tagging)*
 
-- [ ] 07-03-PLAN.md — GO-NO-GO checklist + `v1.0.0-rc1` dry-run drive on master HEAD + prerelease-aware feed check + manual net48 walkthrough (CI-07, REL-02) [wave 2]
+- [x] 07-03-PLAN.md — GO-NO-GO checklist + `v1.0.0-rc1` dry-run drive on master HEAD + prerelease-aware feed check + manual net48 walkthrough (CI-07, REL-02) [wave 2] *(manual walkthrough waived — human-accepted CI-only override)*
 
 **Wave 3** *(blocked on Wave 2 — go/no-go all-TRUE gate)*
 
@@ -297,7 +297,7 @@ Plans:
 | 4. Consolidation & De-Obfuscation | 3/3 | Complete    | 2026-07-14 |
 | 5. Repo Restructure & Console Tool Modernization | 5/5 | Complete    | 2026-07-14 |
 | 6. Packaging & Private Feed Auth | 8/8 | Complete    | 2026-07-15 |
-| 7. Release v1.0.0 | 2/4 | In Progress|  |
+| 7. Release v1.0.0 | 3/4 | In Progress|  |
 
 ---
 
