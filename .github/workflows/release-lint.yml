@@ -42,6 +42,14 @@ jobs:
         run: |
           RELEASE_FILE=".github/workflows/release.yml"
 
+          # WR-01: pipefail persists across set +e/set -e toggles (it is a separate shell option),
+          # so it is enabled ONCE, here, rather than re-toggled per pipeline. Without it, `$?` after
+          # `yq ... | jq ...` below only reflects jq's exit code -- a yq failure (malformed YAML, a
+          # bad filter, a runner missing yq entirely) that produces empty/no stdout would still
+          # report RC=0, because `jq -c .` exits 0 on empty input. This closes that gap for every
+          # yq/jq pipeline in the "Extracting jobs.publish structure" block below.
+          set -o pipefail
+
           echo "== Positive control: $RELEASE_FILE exists and declares a publish: job =="
           if [ ! -f "$RELEASE_FILE" ]; then
             echo "::error::$RELEASE_FILE not found -- this guard has nothing to scan. A missing file must never be treated as a passing scan."
@@ -105,27 +113,72 @@ jobs:
           # literal -- that is the point.
           OIDC_SCOPE_KEY="id$(printf -- '-')token"
 
+          # CR-01 fix: the sentinel self-test must exercise the SAME code the real assertion runs
+          # further down, not a parallel, independently-typed literal (mirrors ci.yml's REPO-02/
+          # REPO-03 idiom, ci.yml:305-306,320-326,340, where $PATTERN is defined once and used both
+          # in sentinel() and in the real scan). Each predicate below is defined ONCE, here, as
+          # either a shared pattern variable or a shared function, and is referenced by BOTH the
+          # sentinel call and the real assertion below -- never re-derived a second time.
+
+          # D-01 (1/4): the real jq lookup used to read the OIDC token-request permission.
+          test_oidc_scope() {
+            # $1 = permissions JSON; echoes the looked-up value, or "MISSING" if the key is absent.
+            echo "$1" | jq -r --arg k "$OIDC_SCOPE_KEY" '.[$k] // "MISSING"'
+          }
+
+          # D-01 (2/4): NuGet/login pin regex, shared VERBATIM (including the leading ^ anchor)
+          # between the sentinel() call and the real jq test() filter in Assertion 2/4 below -- one
+          # variable, so the anchor cannot silently drift out of sync between two copies again.
+          LOGIN_SHA_PATTERN='^NuGet/login@[0-9a-fA-F]{40}$'
+
+          # D-01 (3/4): the real bash comparison used by Assertion 3/4 below.
+          test_needs_exact() {
+            # $1 = needs JSON; echoes "MATCH" or "NOMATCH".
+            if [ "$1" = '["call-ci"]' ]; then echo "MATCH"; else echo "NOMATCH"; fi
+          }
+
+          # D-01 (4/4): the real bash comparison used by Assertion 4/4 below.
+          test_environment_exact() {
+            # $1 = raw environment string; echoes "MATCH" or "NOMATCH".
+            if [ "$1" = "nuget-release" ]; then echo "MATCH"; else echo "NOMATCH"; fi
+          }
+
           echo "== Sentinel self-test: proving all four D-01 predicates before scanning real content =="
 
-          OIDC_SCOPE_PATTERN="\"${OIDC_SCOPE_KEY}\"[[:space:]]*:[[:space:]]*\"write\""
           SAMPLE_GOOD_PERMS="{\"contents\":\"read\",\"${OIDC_SCOPE_KEY}\":\"write\"}"
           SAMPLE_BAD_PERMS='{"contents":"read","packages":"write"}'
-          sentinel "D-01 (1/4) permissions carry the OIDC token-request scope" "$OIDC_SCOPE_PATTERN" \
-            "$SAMPLE_GOOD_PERMS" "$SAMPLE_BAD_PERMS"
+          if [ "$(test_oidc_scope "$SAMPLE_GOOD_PERMS")" != "write" ]; then
+            echo "::error::D-01 (1/4) real lookup (test_oidc_scope) did NOT accept its known-good sample -- the sentinel is vacuous and this guard has been silently dead. Sample: $SAMPLE_GOOD_PERMS"
+            exit 1
+          fi
+          if [ "$(test_oidc_scope "$SAMPLE_BAD_PERMS")" = "write" ]; then
+            echo "::error::D-01 (1/4) real lookup (test_oidc_scope) DID accept its known-bad sample -- the sentinel is over-broad and would pass CI on illegal content. Sample: $SAMPLE_BAD_PERMS"
+            exit 1
+          fi
 
-          sentinel "D-01 (2/4) NuGet/login pinned to a 40-hex SHA" 'NuGet/login@[0-9a-fA-F]{40}$' \
+          sentinel "D-01 (2/4) NuGet/login pinned to a 40-hex SHA" "$LOGIN_SHA_PATTERN" \
             'NuGet/login@8d196754b4036150537f80ac539e15c2f1028841' \
             'NuGet/login@v1'
 
-          sentinel "D-01 (3/4) needs is exactly [\"call-ci\"]" '^\["call-ci"\]$' \
-            '["call-ci"]' \
-            '["call-ci","extra-job"]'
+          if [ "$(test_needs_exact '["call-ci"]')" != "MATCH" ]; then
+            echo "::error::D-01 (3/4) real comparison (test_needs_exact) did NOT accept its known-good sample -- the sentinel is vacuous and this guard has been silently dead."
+            exit 1
+          fi
+          if [ "$(test_needs_exact '["call-ci","extra-job"]')" = "MATCH" ]; then
+            echo "::error::D-01 (3/4) real comparison (test_needs_exact) DID accept its known-bad sample -- the sentinel is over-broad and would pass CI on illegal content."
+            exit 1
+          fi
 
-          sentinel "D-01 (4/4) environment is exactly nuget-release" '^nuget-release$' \
-            'nuget-release' \
-            'Nuget-Release'
+          if [ "$(test_environment_exact 'nuget-release')" != "MATCH" ]; then
+            echo "::error::D-01 (4/4) real comparison (test_environment_exact) did NOT accept its known-good sample -- the sentinel is vacuous and this guard has been silently dead."
+            exit 1
+          fi
+          if [ "$(test_environment_exact 'Nuget-Release')" = "MATCH" ]; then
+            echo "::error::D-01 (4/4) real comparison (test_environment_exact) DID accept its known-bad sample -- the sentinel is over-broad and would pass CI on illegal content."
+            exit 1
+          fi
 
-          echo "Sentinel self-test passed: all four D-01 predicates proven against a known-violating and a known-good sample."
+          echo "Sentinel self-test passed: all four D-01 predicates proven against a known-violating and a known-good sample, using the SAME code the real assertions below call."
 
           echo "== Extracting jobs.publish structure from $RELEASE_FILE via yq/jq =="
 
@@ -151,11 +204,11 @@ jobs:
           # unwrapped to a raw string in assertion 4/4 below (still JSON-quoted here); require_present
           # is applied to that unwrapped value there, not to this still-quoted form.
 
-          echo "== Assertion 1/4: permissions carry contents:read + the OIDC token-request scope, packages absent =="
+          echo "== Assertion 1/4: permissions carry contents:read + the OIDC token-request scope, packages absent, and NO other keys =="
           set +e
-          HAS_OIDC_SCOPE="$(echo "$PERMS_JSON" | jq -r --arg k "$OIDC_SCOPE_KEY" '.[$k] // "MISSING"')"; RC=$?
+          HAS_OIDC_SCOPE="$(test_oidc_scope "$PERMS_JSON")"; RC=$?
           set -e
-          require_ok "jq read of the OIDC token-request permission" "$RC"
+          require_ok "jq read of the OIDC token-request permission (test_oidc_scope)" "$RC"
           if [ "$HAS_OIDC_SCOPE" != "write" ]; then
             echo "::error::publish job's OIDC token-request permission is '$HAS_OIDC_SCOPE', expected 'write' -- without it, NuGet/login cannot obtain a GitHub-signed OIDC token (REL-04)."
             exit 1
@@ -178,12 +231,28 @@ jobs:
             echo "::error::publish job permissions.packages is '$HAS_PACKAGES', expected ABSENT -- the former GitHub-Packages write scope must be dropped entirely now that publish targets nuget.org (REL-04)."
             exit 1
           fi
+
+          # WR-02: the three checks above only confirm the named keys individually -- they never
+          # reject an EXTRA elevated scope (e.g. actions: write, security-events: write) added
+          # alongside the two expected keys. Compare the whole normalized object against the exact
+          # expected shape so nothing else can be present, matching release.yml:46-47's "exact
+          # shape" intent (T-08-01).
+          set +e
+          NORMALIZED_PERMS="$(echo "$PERMS_JSON" | jq -cS .)"; RC=$?
+          set -e
+          require_ok "jq normalize of jobs.publish.permissions" "$RC"
+          EXPECTED_PERMS="{\"contents\":\"read\",\"${OIDC_SCOPE_KEY}\":\"write\"}"
+          NORMALIZED_EXPECTED="$(echo "$EXPECTED_PERMS" | jq -cS .)"
+          if [ "$NORMALIZED_PERMS" != "$NORMALIZED_EXPECTED" ]; then
+            echo "::error::publish job permissions is '$NORMALIZED_PERMS', expected exactly '$NORMALIZED_EXPECTED' -- no extra scopes permitted (WR-02)."
+            exit 1
+          fi
           echo "Assertion 1/4 passed."
 
           echo "== Assertion 2/4: a NuGet/login@<40-hex-sha> step is immediately followed by the nuget.org push step =="
           set +e
-          LOGIN_STEP_INDEX="$(echo "$STEPS_JSON" | jq -r '
-            [ to_entries[] | select((.value.uses // "") | test("^NuGet/login@[0-9a-fA-F]{40}$")) | .key ]
+          LOGIN_STEP_INDEX="$(echo "$STEPS_JSON" | jq -r --arg pat "$LOGIN_SHA_PATTERN" '
+            [ to_entries[] | select((.value.uses // "") | test($pat)) | .key ]
             | if length == 0 then "NONE" else .[0] end
           ')"; RC=$?
           set -e
@@ -210,7 +279,7 @@ jobs:
           echo "Assertion 2/4 passed: publish.steps[$LOGIN_STEP_INDEX] (NuGet/login@<40-hex>) is immediately followed by the nuget.org push step."
 
           echo "== Assertion 3/4: needs is exactly [\"call-ci\"], no if: key on publish =="
-          if [ "$NEEDS_JSON" != '["call-ci"]' ]; then
+          if [ "$(test_needs_exact "$NEEDS_JSON")" != "MATCH" ]; then
             echo "::error::publish.needs is '$NEEDS_JSON', expected exactly [\"call-ci\"] -- the structural CI gate must not be widened, narrowed, or reordered (D-14)."
             exit 1
           fi
@@ -226,7 +295,7 @@ jobs:
           set -e
           require_ok "jq raw-unwrap of jobs.publish.environment" "$RC"
           require_present "jobs.publish.environment" "$ENV_RAW"
-          if [ "$ENV_RAW" != "nuget-release" ]; then
+          if [ "$(test_environment_exact "$ENV_RAW")" != "MATCH" ]; then
             echo "::error::publish.environment is '$ENV_RAW', expected the exact case-sensitive literal 'nuget-release' -- this must match Phase 9's nuget.org Trusted Publishing policy Environment field exactly, or the OIDC subject narrowing (D-03) silently stops matching."
             exit 1
           fi
