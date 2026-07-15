@@ -16,7 +16,15 @@ on:
   # duplicate `test` / `net48-smoke` entries. That is expected -- branch protection targets
   # ~DEFAULT_BRANCH and is satisfied by the push/pull_request runs on master, not by the
   # tag-triggered invocation. Do not "fix" it.
+  #
+  # release.yml forwards DBFTOOLS_READ_PAT explicitly (least privilege, not `secrets: inherit`),
+  # so it must be declared here for the wiring to match. `required: true` makes a missing PAT a
+  # loud config error at call time rather than a silent red run deep inside AUTH-01/AUTH-02.
+  # GITHUB_TOKEN is provided to called workflows automatically and is NOT declared here.
   workflow_call:
+    secrets:
+      DBFTOOLS_READ_PAT:
+        required: true
 
 permissions:
   contents: read
