@@ -1,0 +1,72 @@
+# Go/No-Go Checklist — v1.0.0 Release
+
+**Purpose:** This is the human gate before the irreversible `v1.0.0` tag. GitHub Packages
+versions are immutable — a botched `v1.0.0` can never be re-pushed under that number. The
+`v1.0.0-rc1` prerelease dry run (plan 07-03) must exercise the full pipeline and prove the
+definition of done TWICE (CI + manual) before the bare tag (plan 07-04) is cut.
+
+Per D-08 (`07-CONTEXT.md`), all five items below must be TRUE before `v1.0.0` is tagged.
+
+---
+
+## Checklist
+
+- [ ] **1. rc pipeline green end-to-end.**
+  Evidence: release-run URL for the `v1.0.0-rc1` tag push — `call-ci` (both `test` and
+  `net48-smoke` jobs) green, AND the `publish` job green. Nupkg produced:
+  `DbfTools.1.0.0-rc1.nupkg` (MinVer verbatim tag rendering).
+
+  Evidence: _(to be filled during Task 2)_
+
+- [ ] **2. rc package listed on the feed.**
+  ⚠️ Use a **prerelease-aware** query — the default AUTH-01 query
+  (`query?q=DbfTools`, no `prerelease=true`) EXCLUDES prereleases per the NuGet v3
+  SearchQueryService spec and will misreport a successful rc publish as "not found"
+  (Pitfall 2). Use either:
+  - `gh api user/packages/nuget/DbfTools/versions` (authoritative, all versions), OR
+  - `curl -u "<user>:$DBFTOOLS_READ_PAT" 'https://nuget.pkg.github.com/jbailey2900/query?q=DbfTools&prerelease=true'`
+
+  Evidence: _(to be filled during Task 2 — paste `versions` output or query result)_
+
+- [ ] **3. net48 clean-environment restore + execute succeeded (CI + manual).**
+  Two distinct proofs are required (D-06):
+  - **CI half:** the existing `AUTH-02` step in `ci.yml`'s `net48-smoke` job
+    (cache-isolated restore from the real private feed, floating `Version="*-*"`
+    auto-resolves to `1.0.0-rc1`). Evidence: AUTH-02 job run URL.
+  - **Manual half:** a human follows `README.md` §1-7 verbatim on a real machine/VM
+    that has never built this repo (or with the global NuGet cache cleared and no
+    local `DbfTools.dll`/project reference reachable). Pins
+    `Version="1.0.0-rc1"` explicitly, restores, builds, runs a program calling
+    `DbfReader.ReadDbf<T>()` (or `ReadDataTable`) against the non-PII synthetic
+    `sample.dbf`/`smoke.dbf` fixture, and confirms the printed field values are
+    CORRECT — not merely that the process exits 0.
+
+  Evidence: _(CI half — to be filled during Task 2; manual half — to be filled at
+  the manual-walkthrough checkpoint, including which machine/environment it ran on)_
+
+- [ ] **4. README usage complete (DOCS-01, plan 07-02).**
+  Full API tour: intro paragraph, `DbfReader.ReadDbf<T>(path)`, `DbfReader.ReadDataTable(...)`,
+  the internal (non-public) `DbfFieldReader` documented honestly, the error contract
+  (`DbfFormatException`/`DbfFormatReason`/`Offset`, empty-file-is-not-an-error), and the
+  `C`-field trim divergence between the two reader paths.
+
+  Evidence: `07-02-SUMMARY.md` — README.md usage tour committed and complete.
+
+- [ ] **5. MIGRATION.md complete (DOCS-02, plan 07-01).**
+  Standalone `MIGRATION.md` at repo root with before/after code snippets covering the
+  namespace change (`DbfToolsNet` → `DbfTools`), `ArrayList` → `List<FieldDescriptor>`,
+  exceptions now propagate (`DbfFormatException` instead of silent swallow), and the two
+  correctness corrections (Defect A `'T'`-field misalignment, Defect B unmapped-column
+  cursor desync) that will change Crossbow's output values even though the source Aloha
+  data did not change.
+
+  Evidence: `07-01-SUMMARY.md` — MIGRATION.md committed and complete.
+
+---
+
+## Gate
+
+**The bare `v1.0.0` tag (plan 07-04) is cut ONLY when ALL FIVE items above are checked TRUE.**
+
+If any rc check fails, do NOT reuse `v1.0.0-rc1` — iterate with `v1.0.0-rc2`, `v1.0.0-rc3`, …
+per D-07, and re-run this checklist against the new rc tag.
