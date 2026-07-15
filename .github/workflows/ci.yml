@@ -99,7 +99,7 @@ jobs:
           # on the command line, so the token never lands in the process argument list /
           # /proc/<pid>/cmdline. `printf` is a bash builtin -- it runs in-process and spawns no
           # child, so the expanded token stays in shell memory and is not exposed via argv either.
-          # The token is still sourced from env: (never a ${{ }} interpolation) and is never
+          # The token is still sourced from env: (never a GitHub Actions expression interpolation) and is never
           # printed -- the error branches below echo only the response body.
           RESPONSE="$(printf 'user = "jbailey2900:%s"\n' "$DBFTOOLS_READ_PAT" | curl -sS -w '\n%{http_code}' --max-time 20 --retry 3 --retry-connrefused --config - "$URL")"
           REAL_CODE="$(echo "$RESPONSE" | tail -n1)"

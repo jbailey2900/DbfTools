@@ -110,7 +110,7 @@ jobs:
       # packageSourceCredentials is needed for PUSH; that ceremony is a restore-side concern
       # (06-07). DBFTOOLS_READ_PAT is NOT used here. No GitHub Release page is created by this
       # workflow (D-17 -- scope creep; the definition of done is a restorable, runnable package).
-      # IN-02: route GITHUB_TOKEN through env: rather than interpolating ${{ }} into the run:
+      # IN-02: route GITHUB_TOKEN through env: rather than interpolating an expression into the run:
       # command line, matching AUTH-01/AUTH-02's convention and keeping the token off the rendered
       # command line. No functional change -- GitHub masks the value either way and it is not
       # attacker-controlled.
