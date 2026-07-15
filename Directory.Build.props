@@ -21,6 +21,21 @@
     <IsPackable Condition="'$(IsPackable)' == ''">false</IsPackable>
   </PropertyGroup>
 
+  <PropertyGroup>
+    <!--
+      D-06 / PKG-04: deterministic builds, keyed off the standard GitHub Actions env var, live at the
+      REAL build step -- not passed as a `dotnet pack` CLI flag anywhere. This property controls Roslyn
+      PathMap, which is baked in at COMPILE time. The REPO-04 guard packs with `--no-build`, which
+      recompiles nothing, so setting this flag on the pack invocation would be a no-op that LOOKS
+      satisfied but changes nothing in the already-built DLL/PDB. Living here, keyed off GITHUB_ACTIONS,
+      it is live at the real `dotnet build DbfTools.sln -c Release --no-restore` in every CI job, local
+      dev builds are completely unaffected, and no workflow YAML has to remember to pass a flag on the
+      right step. The 06-01 guard asserts the EFFECT (every embedded PDB document name begins with
+      `/_/`), never the flag itself -- so this is the only place that can make that assertion true.
+    -->
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+
   <!--
     CR-01 / TOOLS-02: trimming and AOT are banned REPO-WIDE, not per-project. A code comment cannot
     fail a build, so this is an MSBuild Target, not prose.
