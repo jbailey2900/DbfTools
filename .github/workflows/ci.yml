@@ -1136,9 +1136,10 @@ jobs:
       # intent.
       #
       # AUTH-06/D-12: fully anonymous -- no PAT, no env: binding, no empty-secret guard, and no
-      # fork-PR/Dependabot if: skip-condition. That conditional existed solely because
-      # DBFTOOLS_READ_PAT was invisible to fork-originated PRs; an anonymous restore has no secret
-      # to be invisible, so every PR, including fork/Dependabot, now runs this step unconditionally.
+      # fork-PR/Dependabot if: skip-condition. That conditional existed solely because the
+      # retired read-PAT secret was invisible to fork-originated PRs; an anonymous restore has no
+      # secret to be invisible, so every PR, including fork/Dependabot, now runs this step
+      # unconditionally.
       #
       # AUTH-07 (windows/pwsh half): wrapped in the D-09/D-10 pwsh backoff ladder tolerating
       # nuget.org's documented indexing lag (6 attempts, 10/20/40/60/60/60s +/-20% jitter). A
