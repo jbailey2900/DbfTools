@@ -1141,7 +1141,9 @@ jobs:
       # to be invisible, so every PR, including fork/Dependabot, now runs this step unconditionally.
       #
       # AUTH-07 (windows/pwsh half): wrapped in the D-09/D-10 pwsh backoff ladder tolerating
-      # nuget.org's documented indexing lag -- see the next task's rework of this same run: body.
+      # nuget.org's documented indexing lag (6 attempts, 10/20/40/60/60/60s +/-20% jitter). A
+      # cheap curl.exe HEAD probe against the flat-container blob URL gates each dotnet restore
+      # attempt (fast early-exit) -- see the run: body below.
       - name: Restore DbfTools anonymously from nuget.org (net48 consumer, AUTH-04)
         shell: pwsh
         run: |
@@ -1188,9 +1190,50 @@ jobs:
 
           $work_csproj = Join-Path $work 'PackSmoke.csproj'
 
-          dotnet restore $work_csproj --configfile $nugetConfigPath
-          if ($LASTEXITCODE -ne 0) {
-            Write-Error "dotnet restore $work_csproj against anonymous nuget.org failed (exit $LASTEXITCODE)."
+          # --- D-09/D-10: pwsh backoff ladder wrapping BOTH the cheap probe (fast early-exit)
+          # AND the authoritative dotnet restore -- tolerates nuget.org's documented indexing lag
+          # (minutes to occasionally 3+ hours) without either flaking on transient lag or masking
+          # a genuine absence. A cheap curl.exe HEAD against the flat-container blob URL gates
+          # each dotnet restore attempt: only invoke the comparatively slow dotnet restore once
+          # the cheap probe reports 200, since the registration/search backend `dotnet restore`
+          # walks and the flat-container blob backend the probe hits may lag on independent
+          # timelines. Any non-zero dotnet restore exit code (not just NU1102) is retry-worthy
+          # within the bounded ladder -- a genuinely different transient failure deserves the same
+          # bounded retry as an indexing-lag NU1102 (Pitfall 3). D-08: id + version are explicitly
+          # lowercased before interpolation -- the flat-container endpoint does not case-fold the
+          # URL path server-side.
+          $idLower = "DbfTools".ToLowerInvariant()
+          $verLower = "1.0.0-rc.1".ToLowerInvariant()
+          $probeUrl = "https://api.nuget.org/v3-flatcontainer/$idLower/$verLower/$idLower.$verLower.nupkg"
+          # Expected resolved URL: https://api.nuget.org/v3-flatcontainer/dbftools/1.0.0-rc.1/dbftools.1.0.0-rc.1.nupkg
+
+          $delays = @(10, 20, 40, 60, 60, 60)
+          $attempt = 0
+          $succeeded = $false
+          foreach ($base in $delays) {
+            $attempt++
+            $probeCode = (curl.exe -sS -I -o NUL -w '%{http_code}' --max-time 20 --retry 3 --retry-connrefused $probeUrl)
+            if ($probeCode -eq '200') {
+              $restoreOutput = & dotnet restore $work_csproj --configfile $nugetConfigPath 2>&1 | Out-String
+              if ($LASTEXITCODE -eq 0) {
+                Write-Host "Attempt $attempt/$($delays.Count): probe 200, dotnet restore succeeded."
+                $succeeded = $true
+                break
+              }
+              Write-Host "Attempt $attempt/$($delays.Count): probe was 200 but dotnet restore failed (exit $LASTEXITCODE) -- registration index may still lag the flat-container blob endpoint, or this is a genuinely different failure. Restore output:`n$restoreOutput"
+            } else {
+              Write-Host "Attempt $attempt/$($delays.Count): probe returned $probeCode, not yet 200."
+            }
+            if ($attempt -eq $delays.Count) {
+              Write-Error "Anonymous restore backoff ladder exhausted all $($delays.Count) attempts (~250s) against $probeUrl without a successful dotnet restore -- hard-failing, not silently passing. Last restore output above (if any) shows whether this is still-indexing (NU1102) or a genuinely different failure (e.g. 401/XML parse error) that must not be masked as 'still indexing'."
+              exit 1
+            }
+            $jitterRange = [int]($base * 0.2)
+            $jitter = Get-Random -Minimum (-$jitterRange) -Maximum ($jitterRange + 1)
+            Start-Sleep -Seconds ($base + $jitter)
+          }
+          if (-not $succeeded) {
+            Write-Error "Anonymous restore did not succeed and the ladder did not exit -- refusing to silently proceed."
             exit 1
           }
 
