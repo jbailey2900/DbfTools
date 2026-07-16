@@ -33,7 +33,7 @@
       deliberate: RESEARCH.md live-verified that the floating wildcard-prerelease pin used by
       PackSmoke.csproj.template, against nuget.org's flat-container resource, resolves an UNLISTED
       version too (NuGet/Home#10931), and would silently start resolving the real 1.0.0 the instant
-      Phase 12 publishes it -- defeating D-04's "pin now, flip explicitly in Phase 12" intent. This
+      Phase 12 publishes it, defeating D-04's "pin now, flip explicitly in Phase 12" intent. This
       bracket pin also fails loudly with NU1102 if pointed at a not-yet-published version, which is
       exactly the failure signature the AUTH-07 backoff loop must retry against.
     -->
