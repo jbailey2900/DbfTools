@@ -5,26 +5,15 @@ on:
     branches: [master]
   pull_request:
     branches: [master]
-  # D-13: widening only -- release.yml invokes this file as a reusable workflow so that the
-  # release tests the same way CI tests, as a BUILD-TIME FACT rather than a copy-paste promise.
-  # This does NOT rename, reorder, add, or remove a single job. The job ids `test` and
-  # `net48-smoke` below are matched LITERALLY by rulesets/master.json as required status checks --
-  # renaming either one silently un-gates master. Do not touch that.
-  #
-  # Expected, harmless side effect: when invoked via workflow_call, the Checks UI namespaces the
-  # re-emitted check-run names by the calling context, so a tagged run's Checks tab appears to show
-  # duplicate `test` / `net48-smoke` entries. That is expected -- branch protection targets
-  # ~DEFAULT_BRANCH and is satisfied by the push/pull_request runs on master, not by the
-  # tag-triggered invocation. Do not "fix" it.
-  #
-  # release.yml forwards DBFTOOLS_READ_PAT explicitly (least privilege, not `secrets: inherit`),
-  # so it must be declared here for the wiring to match. `required: true` makes a missing PAT a
-  # loud config error at call time rather than a silent red run deep inside AUTH-01/AUTH-02.
-  # GITHUB_TOKEN is provided to called workflows automatically and is NOT declared here.
+  # AUTH-06/D-12: this workflow is still callable as a reusable workflow (release.yml's `call-ci`
+  # job invokes it via `uses: ./.github/workflows/ci.yml`), but it declares NO secrets contract:
+  # both restore-proof sites (AUTH-05 below, and the net48-smoke job's nuget.org restore) are
+  # anonymous and need no credential at all, so there is nothing for a caller to forward. The
+  # trigger is kept bare (no `secrets:` block) rather than removed entirely, because a called
+  # workflow MUST declare `workflow_call` or the caller fails at dispatch. (Job ids `test` and
+  # `net48-smoke` below remain the required status checks GitHub branch protection matches
+  # literally -- do not rename either one.)
   workflow_call:
-    secrets:
-      DBFTOOLS_READ_PAT:
-        required: true
 
 permissions:
   contents: read
@@ -51,86 +40,155 @@ jobs:
           dotnet-version: |
             10.0.x
 
-      # D-19: AUTH-01 must run BEFORE any MSBuild step (ROADMAP criterion 3), isolating "is the
-      # token valid" from "is nuget.config wrong". It targets `query?q=DbfTools`, NOT
-      # `index.json` -- CORRECTED 2026-07-14: live-testing proved the service-index endpoint
-      # returns 200 + a full valid body for `-u bogus:alsobogus` (it checks only that SOME auth
-      # header is present, never validates the credential). `query?q=DbfTools` is GitHub
-      # Packages' own SearchQueryService, the endpoint that actually gates on credential
-      # validity: 200 with a NuGet v3 search body ({"totalHits":N,"data":[...]}) on a valid
-      # token, 401 with a GitHub Packages auth-error JSON body on a bad one. The next maintainer
-      # WILL be tempted to "simplify" this back to the service index -- do not. See
-      # 06-RESEARCH.md's live transcript for the raw evidence.
+      # AUTH-05 must run BEFORE any MSBuild step (ROADMAP criterion 3), isolating "is the
+      # published rc reachable" from "is nuget.config wrong" -- same placement doctrine the old
+      # AUTH-01 PAT-validity check used. It targets the flat-container per-version `.nupkg` blob
+      # endpoint (D-06) -- the only nuget.org public API that gives a true 200-present/404-absent
+      # at the exact version level (the v3 search endpoint and `dotnet package search` both return
+      # 200 even for an absent package; `index.json` 404s only at the package level, never the
+      # version level).
       #
-      # Accepted cost (D-19): this makes `test` -- a REQUIRED check -- go red the day the PAT
-      # expires, for a reason that has nothing to do with the code. Weighed against the doctrine
-      # "a control that is not continuously executed is not a control", and the doctrine won.
-      - name: Verify the read PAT is actually valid (AUTH-01)
-        # WR-01: skip (never hard-fail) on PRs that structurally cannot see repo secrets. A
-        # fork-originated PR -- and a Dependabot PR if Dependabot is ever enabled -- never receives
-        # DBFTOOLS_READ_PAT by GitHub's design, so an empty PAT there is NOT a misconfiguration.
-        # Hard-failing would make such a PR's required checks permanently un-greenable for a reason
-        # unrelated to the change under review. On same-repo pushes/PRs an empty secret IS a genuine
-        # misconfiguration and still hard-fails in the run: body below (the D-19 expiry doctrine is
-        # preserved for the same-repo case). If Dependabot is intended, also register the PAT under
-        # Dependabot secrets so its PRs can pass rather than be skipped.
-        if: ${{ github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+      # D-12: this step is fully anonymous -- no PAT, no credentials, no nuget.config. The old
+      # AUTH-01 step's fork-PR/Dependabot `if:` skip-condition and empty-secret guard existed
+      # solely because the retired read-PAT secret was invisible to fork-originated PRs; an
+      # anonymous probe has no secret to be invisible, so both are removed and every PR (including
+      # fork/Dependabot) now runs this step unconditionally.
+      - name: Probe DbfTools rc exists on nuget.org (anonymous, AUTH-05)
         shell: bash
-        env:
-          DBFTOOLS_READ_PAT: ${{ secrets.DBFTOOLS_READ_PAT }}
         run: |
-          if [ -z "$DBFTOOLS_READ_PAT" ]; then
-            echo "::error::DBFTOOLS_READ_PAT secret is empty or unset -- refusing to silently skip this check. Set the repository secret (see 06-02-SUMMARY.md)."
+          # D-08: explicitly lowercase id + version before interpolation -- the flat-container
+          # endpoint does NOT case-fold the URL path server-side; a mixed-case segment 404s even
+          # when the version genuinely exists (live-verified, 11-RESEARCH.md Pitfall 2).
+          ID="DbfTools"
+          VER="1.0.0-rc.1"
+          ID_LOWER="${ID,,}"
+          VER_LOWER="${VER,,}"
+          URL="https://api.nuget.org/v3-flatcontainer/${ID_LOWER}/${VER_LOWER}/${ID_LOWER}.${VER_LOWER}.nupkg"
+          # Expected resolved URL: https://api.nuget.org/v3-flatcontainer/dbftools/1.0.0-rc.1/dbftools.1.0.0-rc.1.nupkg
+
+          # D-09: reusable backoff-ladder function -- 6 attempts, base delays 10/20/40/60/60/60s
+          # (+/-20% jitter), ~250s ceiling. Hard-fails with a clear ::error:: message on exhaustion;
+          # it never silently passes. This exact function body is reused (not forked into a
+          # divergent copy) by the RESOLVED-2 fast self-test step added in a later task, called with
+          # overridden short delays against the guaranteed-absent sentinel instead of the real rc URL.
+          run_backoff_probe() {
+            local url="$1"
+            local expect_code="$2"
+            shift 2
+            local delays=("$@")
+            local attempt=0
+            for base_delay in "${delays[@]}"; do
+              attempt=$((attempt + 1))
+              local code
+              code=$(curl -sS -I -o /dev/null -w '%{http_code}' --max-time 20 --retry 3 --retry-connrefused "$url")
+              echo "Attempt $attempt/${#delays[@]}: probe returned $code (expecting $expect_code)."
+              if [ "$code" = "$expect_code" ]; then
+                return 0
+              fi
+              if [ "$attempt" -eq "${#delays[@]}" ]; then
+                echo "::error::Backoff ladder exhausted all ${#delays[@]} attempts without HTTP $expect_code from $url -- hard-failing, not silently passing."
+                return 1
+              fi
+              local jitter=$(( (RANDOM % (base_delay * 40 / 100 + 1)) - (base_delay * 20 / 100) ))
+              local sleep_for=$((base_delay + jitter))
+              echo "Sleeping ${sleep_for}s before retry."
+              sleep "$sleep_for"
+            done
+            return 1
+          }
+
+          DELAYS=(10 20 40 60 60 60)
+          if ! run_backoff_probe "$URL" "200" "${DELAYS[@]}"; then
+            exit 1
+          fi
+          echo "Positive probe: HTTP 200 confirmed for $URL."
+
+          # D-07: separate, NON-retried negative control -- a permanently-absent sentinel version
+          # must return 404 on every run, proving this probe can still prove something. Deliberately
+          # NOT wrapped in run_backoff_probe: its pass condition is 404, not 200, and retrying a
+          # permanent absence would pay the full ~250s ceiling every run for nothing.
+          SENTINEL_ID="DbfTools"
+          SENTINEL_VER="0.0.0-ci-probe-negative-control"
+          SENTINEL_ID_LOWER="${SENTINEL_ID,,}"
+          SENTINEL_VER_LOWER="${SENTINEL_VER,,}"
+          SENTINEL_URL="https://api.nuget.org/v3-flatcontainer/${SENTINEL_ID_LOWER}/${SENTINEL_VER_LOWER}/${SENTINEL_ID_LOWER}.${SENTINEL_VER_LOWER}.nupkg"
+          # Expected resolved URL: https://api.nuget.org/v3-flatcontainer/dbftools/0.0.0-ci-probe-negative-control/dbftools.0.0.0-ci-probe-negative-control.nupkg
+          SENTINEL_CODE=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 --retry 3 --retry-connrefused "$SENTINEL_URL")
+          if [ "$SENTINEL_CODE" != "404" ]; then
+            echo "::error::Negative control failed: sentinel $SENTINEL_URL returned $SENTINEL_CODE, expected 404. The endpoint may have stopped 404-ing absent versions -- this probe can no longer prove anything and must not report green."
+            exit 1
+          fi
+          echo "Negative control: sentinel correctly 404'd."
+
+          echo "AUTH-05 passed: rc reachable (HTTP 200, falsifiable via backoff) and the probe is proven non-vacuous (404 on the permanent-absence sentinel)."
+
+      - name: 'Backoff ladder self-test: exhaustion hard-fails, not silently passes (AUTH-07)'
+        shell: bash
+        run: |
+          # RESOLVED-2: exercises the SAME backoff-ladder function used by the probe step above
+          # (identical body -- see "Probe DbfTools rc exists on nuget.org"), but with the delays
+          # overridden to short values and pointed at the guaranteed-absent
+          # 0.0.0-ci-probe-negative-control sentinel, so it always exhausts. Proves the ladder's
+          # shape (exactly 6 attempts, hard-fail on exhaustion, correct message) in ~6s instead of
+          # paying the ~250s production ceiling. The production probe step's real DELAYS
+          # (10 20 40 60 60 60) are untouched above -- this override is local to this self-test only.
+          run_backoff_probe() {
+            local url="$1"
+            local expect_code="$2"
+            shift 2
+            local delays=("$@")
+            local attempt=0
+            for base_delay in "${delays[@]}"; do
+              attempt=$((attempt + 1))
+              local code
+              code=$(curl -sS -I -o /dev/null -w '%{http_code}' --max-time 20 --retry 3 --retry-connrefused "$url")
+              echo "Attempt $attempt/${#delays[@]}: probe returned $code (expecting $expect_code)."
+              if [ "$code" = "$expect_code" ]; then
+                return 0
+              fi
+              if [ "$attempt" -eq "${#delays[@]}" ]; then
+                echo "::error::Backoff ladder exhausted all ${#delays[@]} attempts without HTTP $expect_code from $url -- hard-failing, not silently passing."
+                return 1
+              fi
+              local jitter=$(( (RANDOM % (base_delay * 40 / 100 + 1)) - (base_delay * 20 / 100) ))
+              local sleep_for=$((base_delay + jitter))
+              echo "Sleeping ${sleep_for}s before retry."
+              sleep "$sleep_for"
+            done
+            return 1
+          }
+
+          SELFTEST_ID="DbfTools"
+          SELFTEST_VER="0.0.0-ci-probe-negative-control"
+          SELFTEST_ID_LOWER="${SELFTEST_ID,,}"
+          SELFTEST_VER_LOWER="${SELFTEST_VER,,}"
+          SELFTEST_URL="https://api.nuget.org/v3-flatcontainer/${SELFTEST_ID_LOWER}/${SELFTEST_VER_LOWER}/${SELFTEST_ID_LOWER}.${SELFTEST_VER_LOWER}.nupkg"
+          SHORT_DELAYS=(1 1 1 1 1 1)
+
+          set +e
+          OUTPUT="$(run_backoff_probe "$SELFTEST_URL" "200" "${SHORT_DELAYS[@]}" 2>&1)"
+          RC=$?
+          set -e
+
+          echo "$OUTPUT"
+
+          ATTEMPT_COUNT=$(printf '%s\n' "$OUTPUT" | grep -c '^Attempt [0-9]*/6:')
+          if [ "$ATTEMPT_COUNT" -ne 6 ]; then
+            echo "::error::Self-test expected exactly 6 attempts, counted $ATTEMPT_COUNT in the captured output."
             exit 1
           fi
 
-          URL='https://nuget.pkg.github.com/jbailey2900/query?q=DbfTools'
-
-          # --- The real check: a 200 status AND a totalHits key in the body. A 200 with a junk
-          # body must not pass. Note: "totalHits": 0 IS a legitimate PASS (a valid authenticated
-          # response against a feed with no matching package) -- assert the KEY, never a
-          # non-zero count, or this couples to the feed's contents rather than the credential's
-          # validity. ---
-          # WR-02: bounded --max-time plus a small --retry budget so a hung TCP connection cannot
-          # stall this REQUIRED check and a transient 429/5xx is retried instead of reddening the
-          # gate. --retry only retries transient failures (connection issues + 408/429/5xx), so a
-          # 200 (pass) or a 401 (expiry -- the D-19 redness we deliberately keep) is never retried.
-          # IN-01: feed the credential to curl via a --config directive on stdin rather than `-u`
-          # on the command line, so the token never lands in the process argument list /
-          # /proc/<pid>/cmdline. `printf` is a bash builtin -- it runs in-process and spawns no
-          # child, so the expanded token stays in shell memory and is not exposed via argv either.
-          # The token is still sourced from env: (never a GitHub Actions expression interpolation) and is never
-          # printed -- the error branches below echo only the response body.
-          RESPONSE="$(printf 'user = "jbailey2900:%s"\n' "$DBFTOOLS_READ_PAT" | curl -sS -w '\n%{http_code}' --max-time 20 --retry 3 --retry-connrefused --config - "$URL")"
-          REAL_CODE="$(echo "$RESPONSE" | tail -n1)"
-          REAL_BODY="$(echo "$RESPONSE" | sed '$d')"
-
-          if [ "$REAL_CODE" != "200" ]; then
-            echo "::error::Expected HTTP 200 from $URL with the real token, got $REAL_CODE. Body (no credential material -- safe to print): $REAL_BODY"
+          if [ "$RC" -eq 0 ]; then
+            echo "::error::Self-test's run_backoff_probe call against the guaranteed-absent sentinel returned success (0) -- the ladder silently passed instead of hard-failing."
             exit 1
           fi
-          if ! echo "$REAL_BODY" | grep -q '"totalHits"'; then
-            echo "::error::HTTP 200 but the body does not carry a totalHits key -- a 200 with a junk body must not pass. Body: $REAL_BODY"
+
+          if ! printf '%s\n' "$OUTPUT" | grep -q '::error::Backoff ladder exhausted all 6 attempts'; then
+            echo "::error::Self-test did not find the expected exhaustion message in the captured output."
             exit 1
           fi
-          echo "Real token: HTTP $REAL_CODE, totalHits key present."
 
-          # --- The permanent negative control (sentinel doctrine applied to a network check): the
-          # SAME URL with deliberately bogus credentials MUST return 401. If it returns 200, the
-          # endpoint has stopped validating credentials -- the same false-green mode this check
-          # exists to prevent -- and this guard must fail loudly rather than keep reporting
-          # green. This is what proves the check is falsifiable on EVERY run, not just once at
-          # landing. ---
-          # WR-02: same bounded timeout + retry budget as the real-token probe above, so a network
-          # blip on the negative control cannot stall or falsely redden this required gate either.
-          BOGUS_CODE="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 --retry 3 --retry-connrefused -u 'bogus:alsobogus' "$URL")"
-          if [ "$BOGUS_CODE" != "401" ]; then
-            echo "::error::Negative control failed: bogus credentials against $URL returned $BOGUS_CODE, expected 401. The endpoint may have stopped validating credentials -- this guard can no longer prove anything and must not report green."
-            exit 1
-          fi
-          echo "Negative control: bogus credentials correctly rejected with HTTP $BOGUS_CODE."
-
-          echo "AUTH-01 passed: token is valid (200 + totalHits) and the check is proven falsifiable (401 on bogus creds)."
+          echo "Backoff self-test passed: exactly 6 attempts made, exhaustion hard-failed (rc=$RC), expected exhaustion message present."
 
       - name: Restore (library + library tests)
         run: dotnet restore DbfTools.CI.slnf
@@ -1065,47 +1123,39 @@ jobs:
 
           Write-Host "Pack-smoke passed: net48 PackageReference restored from a throwaway feed on an isolated cache, ReadDbf<T>() returned correct field values from the packaged DbfTools $packedVersion."
 
-      # D-19/D-21: AUTH-02 -- the REAL-feed twin of the pack-smoke step above: same materialize +
-      # cache-isolation mechanics, different feed (the real private GitHub Packages feed, not a
-      # throwaway local one) and different credentials (the real DBFTOOLS_READ_PAT secret, not
-      # none). Positioned immediately after pack-smoke and before the trim-ban step below, which
-      # MUST stay last (it destroys bin/ output -- see that step's own "STEP ORDER IS
-      # LOAD-BEARING" comment).
+      # D-02/D-04: AUTH-04 -- the anonymous nuget.org twin of the pack-smoke step above: same
+      # materialize + cache-isolation mechanics, different feed (anonymous api.nuget.org, not the
+      # retired private GitHub Packages feed) and NO credentials at all. Positioned immediately
+      # after pack-smoke and before the trim-ban step below, which MUST stay last (it destroys
+      # bin/ output -- see that step's own "STEP ORDER IS LOAD-BEARING" comment).
       #
-      # This step is landed only after 06-06 published DbfTools 0.0.1-packtest to the real feed
-      # (D-19/D-20) -- so it is never a permanently-red required check; there was nothing to
-      # restore before that.
+      # D-04: materializes the EXACT-pinned PackSmoke.NugetOrg.csproj.template
+      # (Version="[1.0.0-rc.1]"), never the floating PackSmoke.csproj.template used by the
+      # pack-smoke step above -- a floating pin would silently start resolving the real 1.0.0 the
+      # instant Phase 12 publishes it, defeating D-04's "pin now, flip explicitly in Phase 12"
+      # intent.
       #
-      # The nuget.config written here is the EXACT pattern the README documents (06-08), so it
-      # doubles as a living example: ClearTextPassword + %DBFTOOLS_READ_PAT%, NEVER a literal
-      # token -- NuGet substitutes it at restore time. Env-var substitution works ONLY with
-      # ClearTextPassword; the encrypted Password key is DPAPI-encrypted on Windows and
-      # unsupported on Linux/macOS, so it fails silently on any second machine (D-21). This file
-      # is written to a temp work dir ONLY -- never to the repo root (D-21 explicitly prohibits
-      # that; it would risk reordering source resolution for the repo's own restores).
-      - name: Restore DbfTools from the REAL private feed (AUTH-02)
-        # WR-01: same guard as AUTH-01 -- skip (never hard-fail) on fork / Dependabot PRs, which
-        # cannot see DBFTOOLS_READ_PAT by GitHub's design, so an empty PAT there is not a
-        # misconfiguration and must not permanently redden a required check. Same-repo pushes/PRs
-        # still hard-fail on an empty secret in the run: body below.
-        if: ${{ github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+      # AUTH-06/D-12: fully anonymous -- no PAT, no env: binding, no empty-secret guard, and no
+      # fork-PR/Dependabot if: skip-condition. That conditional existed solely because the
+      # retired read-PAT secret was invisible to fork-originated PRs; an anonymous restore has no
+      # secret to be invisible, so every PR, including fork/Dependabot, now runs this step
+      # unconditionally.
+      #
+      # AUTH-07 (windows/pwsh half): wrapped in the D-09/D-10 pwsh backoff ladder tolerating
+      # nuget.org's documented indexing lag (6 attempts, 10/20/40/60/60/60s +/-20% jitter). A
+      # cheap curl.exe HEAD probe against the flat-container blob URL gates each dotnet restore
+      # attempt (fast early-exit) -- see the run: body below.
+      - name: Restore DbfTools anonymously from nuget.org (net48 consumer, AUTH-04)
         shell: pwsh
-        env:
-          DBFTOOLS_READ_PAT: ${{ secrets.DBFTOOLS_READ_PAT }}
         run: |
-          if ([string]::IsNullOrEmpty($env:DBFTOOLS_READ_PAT)) {
-            Write-Error "DBFTOOLS_READ_PAT secret is empty or unset -- refusing to silently skip this check. Set the repository secret (see 06-02-SUMMARY.md)."
-            exit 1
-          }
-
-          $work  = Join-Path $env:RUNNER_TEMP 'realfeed-work'
-          $cache = Join-Path $env:RUNNER_TEMP 'realfeed-cache'
+          $work  = Join-Path $env:RUNNER_TEMP 'nugetorg-work'
+          $cache = Join-Path $env:RUNNER_TEMP 'nugetorg-cache'
           New-Item -ItemType Directory -Force -Path $work, $cache | Out-Null
 
-          # --- MATERIALIZE the same consumer used by the pack-smoke step, into a SEPARATE work
+          # --- MATERIALIZE the exact-pinned nuget.org consumer template into a SEPARATE work
           # dir -- then PROVE the copy actually happened (a copy step that silently no-ops must
           # not pass, False-Green #5). ---
-          Copy-Item 'PackSmoke\PackSmoke.csproj.template' (Join-Path $work 'PackSmoke.csproj')
+          Copy-Item 'PackSmoke\PackSmoke.NugetOrg.csproj.template' (Join-Path $work 'PackSmoke.csproj')
           Copy-Item 'PackSmoke\Program.cs' (Join-Path $work 'Program.cs')
           Copy-Item 'DbfToolsTests\smoke.dbf' (Join-Path $work 'smoke.dbf')
 
@@ -1117,23 +1167,18 @@ jobs:
           }
           Write-Host "Materialize step verified: all 3 files present at $work."
 
-          # --- CI-JOB-LOCAL nuget.config, written to the temp work dir ONLY (D-21) -- never the
-          # repo root. <clear /> first: restore has structurally nowhere else to resolve from but
-          # the real private feed below. ---
+          # --- CI-JOB-LOCAL nuget.config, written to the temp work dir ONLY -- never the repo
+          # root. <clear /> first: restore has structurally nowhere else to resolve from but the
+          # single anonymous nuget.org source below. No source-credentials block at all --
+          # anonymous, no PAT (D-12). ---
           $nugetConfigPath = Join-Path $work 'nuget.config'
           $nugetConfigLines = @(
             '<?xml version="1.0" encoding="utf-8"?>',
             '<configuration>',
             '  <packageSources>',
             '    <clear />',
-            '    <add key="github-dbftools" value="https://nuget.pkg.github.com/jbailey2900/index.json" />',
+            '    <add key="nugetorg" value="https://api.nuget.org/v3/index.json" />',
             '  </packageSources>',
-            '  <packageSourceCredentials>',
-            '    <github-dbftools>',
-            '      <add key="Username" value="jbailey2900" />',
-            '      <add key="ClearTextPassword" value="%DBFTOOLS_READ_PAT%" />',
-            '    </github-dbftools>',
-            '  </packageSourceCredentials>',
             '</configuration>'
           )
           Set-Content -Path $nugetConfigPath -Value $nugetConfigLines -Encoding UTF8
@@ -1145,34 +1190,78 @@ jobs:
           $env:NUGET_PACKAGES = $cache
 
           $work_csproj = Join-Path $work 'PackSmoke.csproj'
-          dotnet restore $work_csproj --configfile $nugetConfigPath
-          if ($LASTEXITCODE -ne 0) {
-            Write-Error "dotnet restore $work_csproj against the REAL private feed failed (exit $LASTEXITCODE). If AUTH-01 (the test job's curl -u check, in this same workflow run) passed 200, this is likely an AUTHORIZATION-shaped failure (403 / package not found despite existing) -- the token may need the repo scope in addition to read:packages for a private repo's feed (RESEARCH.md Pitfall 5). An AUTHENTICATION-shaped failure (401) with AUTH-01 passing would instead point at this nuget.config, not the token."
+
+          # --- D-09/D-10: pwsh backoff ladder wrapping BOTH the cheap probe (fast early-exit)
+          # AND the authoritative dotnet restore -- tolerates nuget.org's documented indexing lag
+          # (minutes to occasionally 3+ hours) without either flaking on transient lag or masking
+          # a genuine absence. A cheap curl.exe HEAD against the flat-container blob URL gates
+          # each dotnet restore attempt: only invoke the comparatively slow dotnet restore once
+          # the cheap probe reports 200, since the registration/search backend `dotnet restore`
+          # walks and the flat-container blob backend the probe hits may lag on independent
+          # timelines. Any non-zero dotnet restore exit code (not just NU1102) is retry-worthy
+          # within the bounded ladder -- a genuinely different transient failure deserves the same
+          # bounded retry as an indexing-lag NU1102 (Pitfall 3). D-08: id + version are explicitly
+          # lowercased before interpolation -- the flat-container endpoint does not case-fold the
+          # URL path server-side.
+          $idLower = "DbfTools".ToLowerInvariant()
+          $verLower = "1.0.0-rc.1".ToLowerInvariant()
+          $probeUrl = "https://api.nuget.org/v3-flatcontainer/$idLower/$verLower/$idLower.$verLower.nupkg"
+          # Expected resolved URL: https://api.nuget.org/v3-flatcontainer/dbftools/1.0.0-rc.1/dbftools.1.0.0-rc.1.nupkg
+
+          $delays = @(10, 20, 40, 60, 60, 60)
+          $attempt = 0
+          $succeeded = $false
+          foreach ($base in $delays) {
+            $attempt++
+            $probeCode = (curl.exe -sS -I -o NUL -w '%{http_code}' --max-time 20 --retry 3 --retry-connrefused $probeUrl)
+            if ($probeCode -eq '200') {
+              $restoreOutput = & dotnet restore $work_csproj --configfile $nugetConfigPath 2>&1 | Out-String
+              if ($LASTEXITCODE -eq 0) {
+                Write-Host "Attempt $attempt/$($delays.Count): probe 200, dotnet restore succeeded."
+                $succeeded = $true
+                break
+              }
+              Write-Host "Attempt $attempt/$($delays.Count): probe was 200 but dotnet restore failed (exit $LASTEXITCODE) -- registration index may still lag the flat-container blob endpoint, or this is a genuinely different failure. Restore output:`n$restoreOutput"
+            } else {
+              Write-Host "Attempt $attempt/$($delays.Count): probe returned $probeCode, not yet 200."
+            }
+            if ($attempt -eq $delays.Count) {
+              Write-Error "Anonymous restore backoff ladder exhausted all $($delays.Count) attempts (~250s) against $probeUrl without a successful dotnet restore -- hard-failing, not silently passing. Last restore output above (if any) shows whether this is still-indexing (NU1102) or a genuinely different failure (e.g. 401/XML parse error) that must not be masked as 'still indexing'."
+              exit 1
+            }
+            $jitterRange = [int]($base * 0.2)
+            $jitter = Get-Random -Minimum (-$jitterRange) -Maximum ($jitterRange + 1)
+            Start-Sleep -Seconds ($base + $jitter)
+          }
+          if (-not $succeeded) {
+            Write-Error "Anonymous restore did not succeed and the ladder did not exit -- refusing to silently proceed."
             exit 1
           }
 
           dotnet build $work_csproj -c Release --no-restore
           if ($LASTEXITCODE -ne 0) {
-            Write-Error "dotnet build $work_csproj failed (exit $LASTEXITCODE) after a successful restore from the real feed."
+            Write-Error "dotnet build $work_csproj failed (exit $LASTEXITCODE) after a successful restore from nuget.org."
             exit 1
           }
 
-          # --- Positive control: the package genuinely came DOWN from the real private feed into
-          # a cache that was empty moments ago. Do NOT hard-code 0.0.1-packtest -- Phase 7 will
-          # publish v1.0.0-rc1 and then v1.0.0, and this step must keep working against whatever
-          # version the feed currently resolves highest (the template floats Version="*-*"). ---
+          # --- Positive control: the package genuinely came DOWN from nuget.org into a cache that
+          # was empty moments ago, and resolved to the EXACT pinned rc -- not merely "some
+          # version". ---
           $dbfToolsCacheDir = Join-Path $cache 'dbftools'
           if (-not (Test-Path $dbfToolsCacheDir)) {
-            Write-Error "Redirected NUGET_PACKAGES cache has no 'dbftools' entry at $dbfToolsCacheDir -- restore did not pull from the real feed into the isolated cache."
+            Write-Error "Redirected NUGET_PACKAGES cache has no 'dbftools' entry at $dbfToolsCacheDir -- restore did not pull from nuget.org into the isolated cache."
             exit 1
           }
           $versionDirs = Get-ChildItem $dbfToolsCacheDir -Directory
-          if ($versionDirs.Count -lt 1) {
-            Write-Error "Redirected NUGET_PACKAGES cache's 'dbftools' entry has no version folder -- restore did not land a real package."
+          if ($versionDirs.Count -ne 1) {
+            Write-Error "Expected exactly 1 cached DbfTools version folder, found $($versionDirs.Count): $($versionDirs.Name -join ', ')"
             exit 1
           }
-          $resolvedVersion = $versionDirs[0].Name
-          Write-Host "Cache-isolation control passed: real-feed restore landed DbfTools $resolvedVersion into a previously-empty cache."
+          if ($versionDirs[0].Name -ne '1.0.0-rc.1') {
+            Write-Error "Cached DbfTools version is '$($versionDirs[0].Name)', expected the exact-pinned '1.0.0-rc.1' -- resolved something other than the intended pin."
+            exit 1
+          }
+          Write-Host "Cache-isolation control passed: anonymous nuget.org restore landed exactly DbfTools 1.0.0-rc.1 into a previously-empty cache."
 
           # --- Run the REAL exe. pwsh does NOT fail a step on a non-zero native exit code by
           # default -- $LASTEXITCODE must be checked explicitly, same doctrine as every other
@@ -1184,11 +1273,11 @@ jobs:
           }
           & $exe
           if ($LASTEXITCODE -ne 0) {
-            Write-Error "PackSmoke.exe exited $LASTEXITCODE -- ReadDbf<T>() field-value assertions failed against the REAL-feed package. See its output above."
+            Write-Error "PackSmoke.exe exited $LASTEXITCODE -- ReadDbf<T>() field-value assertions failed against the anonymously-restored nuget.org package. See its output above."
             exit 1
           }
 
-          Write-Host "AUTH-02 passed: restored DbfTools $resolvedVersion from the REAL private feed on a cache that was empty, using ONLY the documented nuget.config + %ENV_VAR% pattern, then built and RAN as net48 and read correct field values."
+          Write-Host "AUTH-04 passed: restored DbfTools 1.0.0-rc.1 anonymously from nuget.org on a cache that was empty, then built and RAN as net48 and read correct field values."
 
       # WR-04: BanPublishTrimmed (Directory.Build.props) is the ONLY control standing between a
       # trimmer and SILENT, exception-free DBF column mis-mapping -- DbfTools maps columns to CLR
