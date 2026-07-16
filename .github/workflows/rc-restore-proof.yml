@@ -6,6 +6,16 @@ name: RC Restore Proof (throwaway)
 # never promoted to a permanent CI gate (that is Phase 11, AUTH-04/AUTH-07). The persistent half of
 # this proof is scripts/probe-nuget-flatcontainer.sh, which stays.
 #
+# TRIGGER (deviation from D-03's literal "workflow_dispatch only"): GitHub only makes a
+# workflow_dispatch workflow dispatchable when its file is present on the repository DEFAULT branch,
+# but this throwaway must NOT land on master. A `push` trigger scoped to this file's own path runs
+# from a non-default branch (as CI does on any feature branch) and fires EXACTLY ONCE — on the
+# add-commit that introduces the file — and never again (the delete-commit removes the workflow, so
+# there is nothing to run). That one-shot, self-scoped behavior faithfully realizes D-03's intent
+# ("a one-time proof, never a permanent CI gate") under GitHub's default-branch constraint. All
+# other D-03 properties are unchanged: throwaway, deleted same session, contents:read only, no
+# secrets, no login step.
+#
 # ANONYMITY IS STRUCTURAL (D-03): a fresh GitHub-hosted runner has no ambient PAT and no warm cache;
 # this workflow declares `permissions: contents: read` ONLY, references NO repository or environment
 # secret values, and has NO registry-login step. That is what defeats the dominant false-pass risk —
@@ -17,7 +27,9 @@ name: RC Restore Proof (throwaway)
 # purely anonymous.
 
 on:
-  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/rc-restore-proof.yml
 
 permissions:
   contents: read
