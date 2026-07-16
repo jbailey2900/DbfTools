@@ -97,7 +97,26 @@ jobs:
           if ! run_backoff_probe "$URL" "200" "${DELAYS[@]}"; then
             exit 1
           fi
-          echo "AUTH-05 passed: rc reachable at $URL (HTTP 200, falsifiable via backoff)."
+          echo "Positive probe: HTTP 200 confirmed for $URL."
+
+          # D-07: separate, NON-retried negative control -- a permanently-absent sentinel version
+          # must return 404 on every run, proving this probe can still prove something. Deliberately
+          # NOT wrapped in run_backoff_probe: its pass condition is 404, not 200, and retrying a
+          # permanent absence would pay the full ~250s ceiling every run for nothing.
+          SENTINEL_ID="DbfTools"
+          SENTINEL_VER="0.0.0-ci-probe-negative-control"
+          SENTINEL_ID_LOWER="${SENTINEL_ID,,}"
+          SENTINEL_VER_LOWER="${SENTINEL_VER,,}"
+          SENTINEL_URL="https://api.nuget.org/v3-flatcontainer/${SENTINEL_ID_LOWER}/${SENTINEL_VER_LOWER}/${SENTINEL_ID_LOWER}.${SENTINEL_VER_LOWER}.nupkg"
+          # Expected resolved URL: https://api.nuget.org/v3-flatcontainer/dbftools/0.0.0-ci-probe-negative-control/dbftools.0.0.0-ci-probe-negative-control.nupkg
+          SENTINEL_CODE=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 --retry 3 --retry-connrefused "$SENTINEL_URL")
+          if [ "$SENTINEL_CODE" != "404" ]; then
+            echo "::error::Negative control failed: sentinel $SENTINEL_URL returned $SENTINEL_CODE, expected 404. The endpoint may have stopped 404-ing absent versions -- this probe can no longer prove anything and must not report green."
+            exit 1
+          fi
+          echo "Negative control: sentinel correctly 404'd."
+
+          echo "AUTH-05 passed: rc reachable (HTTP 200, falsifiable via backoff) and the probe is proven non-vacuous (404 on the permanent-absence sentinel)."
 
       - name: Restore (library + library tests)
         run: dotnet restore DbfTools.CI.slnf
