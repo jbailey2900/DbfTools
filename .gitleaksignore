@@ -1,16 +1,14 @@
-# Post-rewrite secret scan (PUB-01, D-01/D-02/D-03) — gitleaks findings re-triaged 2026-07-16
-# after the plan 10-05 single coordinated `git filter-repo --path .planning/ --invert-paths`
-# rewrite reassigned every commit SHA.
+# Post-rewrite secret-scan allowlist (PUB-01, D-01/D-02/D-03).
 #
-# The 2 findings below are confirmed non-secrets: the literal string "bogus:alsobogus", a
-# deliberately-committed negative-control credential used by the AUTH-01 PAT-validity CI check
-# (.github/workflows/ci.yml) to prove the token-validation check is falsifiable (asserts 401 on
-# a known-bad credential). Same finding as the pre-rewrite baseline (10-04); only the commit SHA
-# component of the fingerprint changed because filter-repo reassigns every SHA.
+# Regenerated 2026-07-16 after the Phase 10 SECOND `git filter-repo` pass
+# (strip rulesets/, .claude/CLAUDE.md, docs/decisions/0001-*) reassigned every
+# commit SHA again. Fingerprints are commit-SHA-keyed, so they are refreshed
+# whenever history is rewritten.
 #
-# The 6 pre-rewrite entries referencing .planning/ paths are gone — that content no longer
-# exists anywhere in history after the D-06 strip, so no fingerprint is produced for it and no
-# entry is needed here.
-
-5283000e5594062b3fb546d62a4bd48e2e0c6a63:.github/workflows/ci.yml:curl-auth-user:123
-b3ac9ff71828dcec27fbce6f871073eb7c844256:.github/workflows/ci.yml:curl-auth-user:97
+# Both findings below are the SAME confirmed non-secret: the literal string
+# "bogus:alsobogus", a deliberately-committed negative-control credential used
+# by the AUTH-01 PAT-validity check in .github/workflows/ci.yml to prove the
+# token-validation step is falsifiable (asserts 401 on a known-bad credential).
+# trufflehog (--only-verified) reports zero findings on this history.
+10152f363ee2dd2c886d00c251b12313e1d37b8b:.github/workflows/ci.yml:curl-auth-user:123
+f7bcb47bd242a5141a7db589acae26be59810d51:.github/workflows/ci.yml:curl-auth-user:97
