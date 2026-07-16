@@ -1,5 +1,8 @@
 # DbfTools
 
+[![CI](https://img.shields.io/github/actions/workflow/status/jbailey2900/DbfTools/ci.yml?branch=master)](https://github.com/jbailey2900/DbfTools/actions/workflows/ci.yml)
+[![NuGet](https://img.shields.io/nuget/v/DbfTools)](https://www.nuget.org/packages/DbfTools/)
+
 A .NET library that reads legacy dBASE/DBF files — parsing the binary format byte-by-byte via
 struct marshalling — and maps records into strongly-typed objects or an ADO.NET `DataTable`.
 
@@ -36,9 +39,8 @@ property name) or to an ADO.NET `DataTable`.
 dotnet add package DbfTools
 ```
 
-`DbfTools` is not yet published to nuget.org — this command will not resolve a package until the
-1.0.0 release lands there. Once it does, the command above is the full install step; no private
-feed, no credentials, no `nuget.config` changes required.
+The command above is the full install step — `DbfTools` is published on nuget.org, so no private
+feed, no credentials, and no `nuget.config` changes are required.
 
 ## Usage
 
