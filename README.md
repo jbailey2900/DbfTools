@@ -121,9 +121,3 @@ source change, and that is out of scope for this documentation phase.
 ## License
 
 MIT — see [LICENSE](LICENSE). Copyright (c) 2026 Jon Bailey.
-
-## A note on repository history
-
-This repository's git history predates its public release and carries the author's real email
-address on every commit; see [docs/decisions/0001-author-email-history-not-scrubbed.md](docs/decisions/0001-author-email-history-not-scrubbed.md)
-for the recorded decision not to rewrite it.

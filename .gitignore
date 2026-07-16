@@ -417,3 +417,12 @@ FodyWeavers.xsd
 # untracked going forward -- do not re-add it.
 # ---------------------------------------------------------------------------
 /.planning/
+
+# ---------------------------------------------------------------------------
+# Internal-only config stripped from history in Phase 10 before going public
+# and kept untracked going forward -- do not re-add:
+#   .claude/     Claude Code project instructions/config (CLAUDE.md et al.)
+#   /rulesets/   committed copy of branch-ruleset config + gate write-up
+# ---------------------------------------------------------------------------
+.claude/
+/rulesets/
