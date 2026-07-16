@@ -5,11 +5,15 @@ on:
     branches: [master]
   pull_request:
     branches: [master]
-  # AUTH-06/D-12: this workflow no longer declares a reusable-workflow secrets contract of any
-  # kind -- both restore-proof sites (AUTH-05 below, and the net48-smoke job's nuget.org restore)
-  # are anonymous and need no credential at all, so there is nothing for a caller to forward and
-  # nothing to require here. (Job ids `test` and `net48-smoke` below remain the required status
-  # checks GitHub branch protection matches literally -- do not rename either one.)
+  # AUTH-06/D-12: this workflow is still callable as a reusable workflow (release.yml's `call-ci`
+  # job invokes it via `uses: ./.github/workflows/ci.yml`), but it declares NO secrets contract:
+  # both restore-proof sites (AUTH-05 below, and the net48-smoke job's nuget.org restore) are
+  # anonymous and need no credential at all, so there is nothing for a caller to forward. The
+  # trigger is kept bare (no `secrets:` block) rather than removed entirely, because a called
+  # workflow MUST declare `workflow_call` or the caller fails at dispatch. (Job ids `test` and
+  # `net48-smoke` below remain the required status checks GitHub branch protection matches
+  # literally -- do not rename either one.)
+  workflow_call:
 
 permissions:
   contents: read
