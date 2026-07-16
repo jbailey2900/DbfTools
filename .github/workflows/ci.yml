@@ -118,6 +118,74 @@ jobs:
 
           echo "AUTH-05 passed: rc reachable (HTTP 200, falsifiable via backoff) and the probe is proven non-vacuous (404 on the permanent-absence sentinel)."
 
+      - name: 'Backoff ladder self-test: exhaustion hard-fails, not silently passes (AUTH-07)'
+        shell: bash
+        run: |
+          # RESOLVED-2: exercises the SAME backoff-ladder function used by the probe step above
+          # (identical body -- see "Probe DbfTools rc exists on nuget.org"), but with the delays
+          # overridden to short values and pointed at the guaranteed-absent
+          # 0.0.0-ci-probe-negative-control sentinel, so it always exhausts. Proves the ladder's
+          # shape (exactly 6 attempts, hard-fail on exhaustion, correct message) in ~6s instead of
+          # paying the ~250s production ceiling. The production probe step's real DELAYS
+          # (10 20 40 60 60 60) are untouched above -- this override is local to this self-test only.
+          run_backoff_probe() {
+            local url="$1"
+            local expect_code="$2"
+            shift 2
+            local delays=("$@")
+            local attempt=0
+            for base_delay in "${delays[@]}"; do
+              attempt=$((attempt + 1))
+              local code
+              code=$(curl -sS -I -o /dev/null -w '%{http_code}' --max-time 20 --retry 3 --retry-connrefused "$url")
+              echo "Attempt $attempt/${#delays[@]}: probe returned $code (expecting $expect_code)."
+              if [ "$code" = "$expect_code" ]; then
+                return 0
+              fi
+              if [ "$attempt" -eq "${#delays[@]}" ]; then
+                echo "::error::Backoff ladder exhausted all ${#delays[@]} attempts without HTTP $expect_code from $url -- hard-failing, not silently passing."
+                return 1
+              fi
+              local jitter=$(( (RANDOM % (base_delay * 40 / 100 + 1)) - (base_delay * 20 / 100) ))
+              local sleep_for=$((base_delay + jitter))
+              echo "Sleeping ${sleep_for}s before retry."
+              sleep "$sleep_for"
+            done
+            return 1
+          }
+
+          SELFTEST_ID="DbfTools"
+          SELFTEST_VER="0.0.0-ci-probe-negative-control"
+          SELFTEST_ID_LOWER="${SELFTEST_ID,,}"
+          SELFTEST_VER_LOWER="${SELFTEST_VER,,}"
+          SELFTEST_URL="https://api.nuget.org/v3-flatcontainer/${SELFTEST_ID_LOWER}/${SELFTEST_VER_LOWER}/${SELFTEST_ID_LOWER}.${SELFTEST_VER_LOWER}.nupkg"
+          SHORT_DELAYS=(1 1 1 1 1 1)
+
+          set +e
+          OUTPUT="$(run_backoff_probe "$SELFTEST_URL" "200" "${SHORT_DELAYS[@]}" 2>&1)"
+          RC=$?
+          set -e
+
+          echo "$OUTPUT"
+
+          ATTEMPT_COUNT=$(printf '%s\n' "$OUTPUT" | grep -c '^Attempt [0-9]*/6:')
+          if [ "$ATTEMPT_COUNT" -ne 6 ]; then
+            echo "::error::Self-test expected exactly 6 attempts, counted $ATTEMPT_COUNT in the captured output."
+            exit 1
+          fi
+
+          if [ "$RC" -eq 0 ]; then
+            echo "::error::Self-test's run_backoff_probe call against the guaranteed-absent sentinel returned success (0) -- the ladder silently passed instead of hard-failing."
+            exit 1
+          fi
+
+          if ! printf '%s\n' "$OUTPUT" | grep -q '::error::Backoff ladder exhausted all 6 attempts'; then
+            echo "::error::Self-test did not find the expected exhaustion message in the captured output."
+            exit 1
+          fi
+
+          echo "Backoff self-test passed: exactly 6 attempts made, exhaustion hard-failed (rc=$RC), expected exhaustion message present."
+
       - name: Restore (library + library tests)
         run: dotnet restore DbfTools.CI.slnf
 
