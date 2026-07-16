@@ -1,0 +1,29 @@
+# Pre-rewrite baseline secret scan (PUB-01, D-01/D-02) — gitleaks findings triaged 2026-07-15.
+#
+# All 8 findings below are confirmed non-secrets:
+#   - 7 are the literal string "bogus:alsobogus", a deliberately-committed negative-control
+#     credential used by the AUTH-01 PAT-validity CI check (.github/workflows/ci.yml) and its
+#     accompanying phase-06 planning docs to prove the token-validation check is falsifiable
+#     (asserts 401 on a known-bad credential). See commit 2c18b29 message: "permanent
+#     bogus-credential negative control."
+#   - 1 is the literal placeholder text "jbailey2900:<PASTE_TOKEN>" from a planning doc's
+#     example curl command — never filled in with a real token value.
+#
+# NOTE for plan 10-05/10-06 (post-rewrite re-scan, D-03): git filter-repo reassigns every
+# commit SHA during the single coordinated history-rewrite pass. gitleaks fingerprints are
+# keyed on commit SHA (commit:file:rule:line), so ALL fingerprints below will be stale and
+# will NOT match after the rewrite — even for the 2 entries whose file (.github/workflows/ci.yml)
+# survives the .planning/ strip unchanged. The other 6 entries reference paths under
+# .planning/, which is being stripped from history entirely (D-06) and will produce no
+# fingerprint at all post-rewrite. This file MUST be re-triaged and its fingerprints
+# regenerated against the mandatory post-rewrite re-scan (D-03) before the flip — do not
+# assume this file is still accurate after plan 10-05 runs.
+
+60f33ac02d7127bb6d332d64f0a5989303cb56d4:.github/workflows/ci.yml:curl-auth-user:123
+2c18b29fa77facf1e62a97319fc3321b2a4d91a1:.github/workflows/ci.yml:curl-auth-user:97
+c21779704a006a77175c650e66ae384c2eb4667b:.planning/phases/06-packaging-private-feed-auth/06-02-PLAN.md:curl-auth-user:22
+c21779704a006a77175c650e66ae384c2eb4667b:.planning/phases/06-packaging-private-feed-auth/06-02-PLAN.md:curl-auth-user:102
+c21779704a006a77175c650e66ae384c2eb4667b:.planning/phases/06-packaging-private-feed-auth/06-02-PLAN.md:curl-auth-user:111
+7df2c98a88420693e1ae5a88efb56d167a7d9374:.planning/phases/06-packaging-private-feed-auth/06-RESEARCH.md:curl-auth-user:131
+7df2c98a88420693e1ae5a88efb56d167a7d9374:.planning/phases/06-packaging-private-feed-auth/06-RESEARCH.md:curl-auth-user:144
+7df2c98a88420693e1ae5a88efb56d167a7d9374:.planning/phases/06-packaging-private-feed-auth/06-RESEARCH.md:curl-auth-user:156
