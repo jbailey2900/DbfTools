@@ -122,6 +122,44 @@ jobs:
 
           echo "AUTH-05 passed: rc reachable (HTTP 200, falsifiable via backoff) and the probe is proven non-vacuous (404 on the permanent-absence sentinel)."
 
+      # D-10/REL-06: "restorable" (proven above by AUTH-05's flat-container 200) is NOT the same
+      # claim as "listed" (visible in nuget.org gallery search). The v3 search endpoint returns
+      # HTTP 200 even for a package id that does not exist at all -- a bare status check would be
+      # a false-green machine, so this step parses the JSON body itself: totalHits >= 1 AND at
+      # least one data[].id equal to DbfTools (case-insensitive). Short BOUNDED retry (a handful of
+      # short-sleep attempts), deliberately NOT the ~250s AUTH-05/AUTH-04 backoff ladder -- this is
+      # a cheap permanent gate, not a post-publish indexing-lag tolerance mechanism. Hard-fails
+      # with ::error:: on exhaustion; never silently passes.
+      - name: Assert DbfTools 1.0.0 is listed on nuget.org (v3 search, REL-06)
+        shell: bash
+        run: |
+          SEARCH_URL="https://azuresearch-usnc.nuget.org/query?q=packageid:DbfTools"
+          LISTED_DELAYS=(3 5 8)
+          attempt=0
+          ok=0
+          BODY=""
+          for delay in "${LISTED_DELAYS[@]}"; do
+            attempt=$((attempt + 1))
+            BODY=$(curl -sS --max-time 20 --retry 3 --retry-connrefused "$SEARCH_URL")
+            TOTAL_HITS=$(printf '%s' "$BODY" | python3 -c "import json,sys; d=json.load(sys.stdin); print(int(d.get('totalHits',0)))" 2>/dev/null) || TOTAL_HITS=0
+            MATCH=$(printf '%s' "$BODY" | python3 -c "import json,sys; d=json.load(sys.stdin); ids=[x.get('id','') for x in d.get('data',[])]; print('yes' if any(i.lower()=='dbftools' for i in ids) else 'no')" 2>/dev/null) || MATCH=no
+            echo "Attempt $attempt/${#LISTED_DELAYS[@]}: totalHits=$TOTAL_HITS, data[].id match=$MATCH."
+            if [ "$TOTAL_HITS" -ge 1 ] 2>/dev/null && [ "$MATCH" = "yes" ]; then
+              ok=1
+              break
+            fi
+            if [ "$attempt" -lt "${#LISTED_DELAYS[@]}" ]; then
+              echo "Not yet listed; sleeping ${delay}s before retry."
+              sleep "$delay"
+            fi
+          done
+
+          if [ "$ok" -ne 1 ]; then
+            echo "::error::DbfTools is not listed on nuget.org after ${#LISTED_DELAYS[@]} attempts: v3-search totalHits/data[].id never satisfied (totalHits>=1 AND an id matching DbfTools). Last body: $BODY"
+            exit 1
+          fi
+          echo "REL-06 passed: DbfTools is listed on nuget.org (v3-search totalHits>=1 and a matching data[].id)."
+
       - name: 'Backoff ladder self-test: exhaustion hard-fails, not silently passes (AUTH-07)'
         shell: bash
         run: |
