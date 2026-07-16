@@ -5,26 +5,11 @@ on:
     branches: [master]
   pull_request:
     branches: [master]
-  # D-13: widening only -- release.yml invokes this file as a reusable workflow so that the
-  # release tests the same way CI tests, as a BUILD-TIME FACT rather than a copy-paste promise.
-  # This does NOT rename, reorder, add, or remove a single job. The job ids `test` and
-  # `net48-smoke` below are matched LITERALLY by rulesets/master.json as required status checks --
-  # renaming either one silently un-gates master. Do not touch that.
-  #
-  # Expected, harmless side effect: when invoked via workflow_call, the Checks UI namespaces the
-  # re-emitted check-run names by the calling context, so a tagged run's Checks tab appears to show
-  # duplicate `test` / `net48-smoke` entries. That is expected -- branch protection targets
-  # ~DEFAULT_BRANCH and is satisfied by the push/pull_request runs on master, not by the
-  # tag-triggered invocation. Do not "fix" it.
-  #
-  # release.yml forwards DBFTOOLS_READ_PAT explicitly (least privilege, not `secrets: inherit`),
-  # so it must be declared here for the wiring to match. `required: true` makes a missing PAT a
-  # loud config error at call time rather than a silent red run deep inside AUTH-01/AUTH-02.
-  # GITHUB_TOKEN is provided to called workflows automatically and is NOT declared here.
-  workflow_call:
-    secrets:
-      DBFTOOLS_READ_PAT:
-        required: true
+  # AUTH-06/D-12: this workflow no longer declares a reusable-workflow secrets contract of any
+  # kind -- both restore-proof sites (AUTH-05 below, and the net48-smoke job's nuget.org restore)
+  # are anonymous and need no credential at all, so there is nothing for a caller to forward and
+  # nothing to require here. (Job ids `test` and `net48-smoke` below remain the required status
+  # checks GitHub branch protection matches literally -- do not rename either one.)
 
 permissions:
   contents: read
@@ -51,86 +36,68 @@ jobs:
           dotnet-version: |
             10.0.x
 
-      # D-19: AUTH-01 must run BEFORE any MSBuild step (ROADMAP criterion 3), isolating "is the
-      # token valid" from "is nuget.config wrong". It targets `query?q=DbfTools`, NOT
-      # `index.json` -- CORRECTED 2026-07-14: live-testing proved the service-index endpoint
-      # returns 200 + a full valid body for `-u bogus:alsobogus` (it checks only that SOME auth
-      # header is present, never validates the credential). `query?q=DbfTools` is GitHub
-      # Packages' own SearchQueryService, the endpoint that actually gates on credential
-      # validity: 200 with a NuGet v3 search body ({"totalHits":N,"data":[...]}) on a valid
-      # token, 401 with a GitHub Packages auth-error JSON body on a bad one. The next maintainer
-      # WILL be tempted to "simplify" this back to the service index -- do not. See
-      # 06-RESEARCH.md's live transcript for the raw evidence.
+      # AUTH-05 must run BEFORE any MSBuild step (ROADMAP criterion 3), isolating "is the
+      # published rc reachable" from "is nuget.config wrong" -- same placement doctrine the old
+      # AUTH-01 PAT-validity check used. It targets the flat-container per-version `.nupkg` blob
+      # endpoint (D-06) -- the only nuget.org public API that gives a true 200-present/404-absent
+      # at the exact version level (the v3 search endpoint and `dotnet package search` both return
+      # 200 even for an absent package; `index.json` 404s only at the package level, never the
+      # version level).
       #
-      # Accepted cost (D-19): this makes `test` -- a REQUIRED check -- go red the day the PAT
-      # expires, for a reason that has nothing to do with the code. Weighed against the doctrine
-      # "a control that is not continuously executed is not a control", and the doctrine won.
-      - name: Verify the read PAT is actually valid (AUTH-01)
-        # WR-01: skip (never hard-fail) on PRs that structurally cannot see repo secrets. A
-        # fork-originated PR -- and a Dependabot PR if Dependabot is ever enabled -- never receives
-        # DBFTOOLS_READ_PAT by GitHub's design, so an empty PAT there is NOT a misconfiguration.
-        # Hard-failing would make such a PR's required checks permanently un-greenable for a reason
-        # unrelated to the change under review. On same-repo pushes/PRs an empty secret IS a genuine
-        # misconfiguration and still hard-fails in the run: body below (the D-19 expiry doctrine is
-        # preserved for the same-repo case). If Dependabot is intended, also register the PAT under
-        # Dependabot secrets so its PRs can pass rather than be skipped.
-        if: ${{ github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+      # D-12: this step is fully anonymous -- no PAT, no credentials, no nuget.config. The old
+      # AUTH-01 step's fork-PR/Dependabot `if:` skip-condition and empty-secret guard existed
+      # solely because the retired read-PAT secret was invisible to fork-originated PRs; an
+      # anonymous probe has no secret to be invisible, so both are removed and every PR (including
+      # fork/Dependabot) now runs this step unconditionally.
+      - name: Probe DbfTools rc exists on nuget.org (anonymous, AUTH-05)
         shell: bash
-        env:
-          DBFTOOLS_READ_PAT: ${{ secrets.DBFTOOLS_READ_PAT }}
         run: |
-          if [ -z "$DBFTOOLS_READ_PAT" ]; then
-            echo "::error::DBFTOOLS_READ_PAT secret is empty or unset -- refusing to silently skip this check. Set the repository secret (see 06-02-SUMMARY.md)."
+          # D-08: explicitly lowercase id + version before interpolation -- the flat-container
+          # endpoint does NOT case-fold the URL path server-side; a mixed-case segment 404s even
+          # when the version genuinely exists (live-verified, 11-RESEARCH.md Pitfall 2).
+          ID="DbfTools"
+          VER="1.0.0-rc.1"
+          ID_LOWER="${ID,,}"
+          VER_LOWER="${VER,,}"
+          URL="https://api.nuget.org/v3-flatcontainer/${ID_LOWER}/${VER_LOWER}/${ID_LOWER}.${VER_LOWER}.nupkg"
+          # Expected resolved URL: https://api.nuget.org/v3-flatcontainer/dbftools/1.0.0-rc.1/dbftools.1.0.0-rc.1.nupkg
+
+          # D-09: reusable backoff-ladder function -- 6 attempts, base delays 10/20/40/60/60/60s
+          # (+/-20% jitter), ~250s ceiling. Hard-fails with a clear ::error:: message on exhaustion;
+          # it never silently passes. This exact function body is reused (not forked into a
+          # divergent copy) by the RESOLVED-2 fast self-test step added in a later task, called with
+          # overridden short delays against the guaranteed-absent sentinel instead of the real rc URL.
+          run_backoff_probe() {
+            local url="$1"
+            local expect_code="$2"
+            shift 2
+            local delays=("$@")
+            local attempt=0
+            for base_delay in "${delays[@]}"; do
+              attempt=$((attempt + 1))
+              local code
+              code=$(curl -sS -I -o /dev/null -w '%{http_code}' --max-time 20 --retry 3 --retry-connrefused "$url")
+              echo "Attempt $attempt/${#delays[@]}: probe returned $code (expecting $expect_code)."
+              if [ "$code" = "$expect_code" ]; then
+                return 0
+              fi
+              if [ "$attempt" -eq "${#delays[@]}" ]; then
+                echo "::error::Backoff ladder exhausted all ${#delays[@]} attempts without HTTP $expect_code from $url -- hard-failing, not silently passing."
+                return 1
+              fi
+              local jitter=$(( (RANDOM % (base_delay * 40 / 100 + 1)) - (base_delay * 20 / 100) ))
+              local sleep_for=$((base_delay + jitter))
+              echo "Sleeping ${sleep_for}s before retry."
+              sleep "$sleep_for"
+            done
+            return 1
+          }
+
+          DELAYS=(10 20 40 60 60 60)
+          if ! run_backoff_probe "$URL" "200" "${DELAYS[@]}"; then
             exit 1
           fi
-
-          URL='https://nuget.pkg.github.com/jbailey2900/query?q=DbfTools'
-
-          # --- The real check: a 200 status AND a totalHits key in the body. A 200 with a junk
-          # body must not pass. Note: "totalHits": 0 IS a legitimate PASS (a valid authenticated
-          # response against a feed with no matching package) -- assert the KEY, never a
-          # non-zero count, or this couples to the feed's contents rather than the credential's
-          # validity. ---
-          # WR-02: bounded --max-time plus a small --retry budget so a hung TCP connection cannot
-          # stall this REQUIRED check and a transient 429/5xx is retried instead of reddening the
-          # gate. --retry only retries transient failures (connection issues + 408/429/5xx), so a
-          # 200 (pass) or a 401 (expiry -- the D-19 redness we deliberately keep) is never retried.
-          # IN-01: feed the credential to curl via a --config directive on stdin rather than `-u`
-          # on the command line, so the token never lands in the process argument list /
-          # /proc/<pid>/cmdline. `printf` is a bash builtin -- it runs in-process and spawns no
-          # child, so the expanded token stays in shell memory and is not exposed via argv either.
-          # The token is still sourced from env: (never a GitHub Actions expression interpolation) and is never
-          # printed -- the error branches below echo only the response body.
-          RESPONSE="$(printf 'user = "jbailey2900:%s"\n' "$DBFTOOLS_READ_PAT" | curl -sS -w '\n%{http_code}' --max-time 20 --retry 3 --retry-connrefused --config - "$URL")"
-          REAL_CODE="$(echo "$RESPONSE" | tail -n1)"
-          REAL_BODY="$(echo "$RESPONSE" | sed '$d')"
-
-          if [ "$REAL_CODE" != "200" ]; then
-            echo "::error::Expected HTTP 200 from $URL with the real token, got $REAL_CODE. Body (no credential material -- safe to print): $REAL_BODY"
-            exit 1
-          fi
-          if ! echo "$REAL_BODY" | grep -q '"totalHits"'; then
-            echo "::error::HTTP 200 but the body does not carry a totalHits key -- a 200 with a junk body must not pass. Body: $REAL_BODY"
-            exit 1
-          fi
-          echo "Real token: HTTP $REAL_CODE, totalHits key present."
-
-          # --- The permanent negative control (sentinel doctrine applied to a network check): the
-          # SAME URL with deliberately bogus credentials MUST return 401. If it returns 200, the
-          # endpoint has stopped validating credentials -- the same false-green mode this check
-          # exists to prevent -- and this guard must fail loudly rather than keep reporting
-          # green. This is what proves the check is falsifiable on EVERY run, not just once at
-          # landing. ---
-          # WR-02: same bounded timeout + retry budget as the real-token probe above, so a network
-          # blip on the negative control cannot stall or falsely redden this required gate either.
-          BOGUS_CODE="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 --retry 3 --retry-connrefused -u 'bogus:alsobogus' "$URL")"
-          if [ "$BOGUS_CODE" != "401" ]; then
-            echo "::error::Negative control failed: bogus credentials against $URL returned $BOGUS_CODE, expected 401. The endpoint may have stopped validating credentials -- this guard can no longer prove anything and must not report green."
-            exit 1
-          fi
-          echo "Negative control: bogus credentials correctly rejected with HTTP $BOGUS_CODE."
-
-          echo "AUTH-01 passed: token is valid (200 + totalHits) and the check is proven falsifiable (401 on bogus creds)."
+          echo "AUTH-05 passed: rc reachable at $URL (HTTP 200, falsifiable via backoff)."
 
       - name: Restore (library + library tests)
         run: dotnet restore DbfTools.CI.slnf
