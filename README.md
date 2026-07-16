@@ -1,102 +1,44 @@
 # DbfTools
 
-DbfTools is a `netstandard2.0` .NET library that reads legacy dBASE/DBF files — parsing the
-binary format byte-by-byte via struct marshalling — and maps records into strongly-typed objects
-or an ADO.NET `DataTable`. It is consumable from both **.NET Framework 4.8** and modern .NET from
-a single assembly.
+A .NET library that reads legacy dBASE/DBF files — parsing the binary format byte-by-byte via
+struct marshalling — and maps records into strongly-typed objects or an ADO.NET `DataTable`.
 
-## Installing from the private feed
+## Overview
 
-`DbfTools` is published to a **private** GitHub Packages feed:
-`https://nuget.pkg.github.com/jbailey2900/index.json`. There is no anonymous access — restoring
-the package requires a credential, on every machine and every CI runner that builds a consumer.
+DbfTools exists to make DBF files (the binary format behind dBASE, FoxPro, and many legacy
+point-of-sale systems) consumable from ordinary .NET code without hand-rolling a binary parser.
+It reads the header and field descriptors up front, validates the file structure before any
+record is read, and maps each record either to a typed object (by reflection, matched on
+property name) or to an ADO.NET `DataTable`.
 
-### 1. Create a classic personal access token
+## Key Features
 
-**Fine-grained tokens do not work.** GitHub Packages' NuGet registry has no fine-grained-token
-scope at all (verified 2026) — you must create a **classic** PAT. Scope it to `read:packages`.
+- **Typed mapping** — `DbfReader.ReadDbf<T>(path)` maps DBF records to instances of your own
+  class, matched to its public properties by name.
+- **`DataTable` mapping** — `DbfReader.ReadDataTable(path)` maps every field to a `DataColumn`
+  with no external dependency, for callers that want ADO.NET-shaped data instead of a POCO.
+- **Zero package dependencies** — the library is a pure `netstandard2.0` assembly over the BCL.
+  Nothing transitive to resolve.
+- **Fails loudly on corruption** — a malformed DBF throws `DbfFormatException` rather than
+  silently returning an empty or partial result.
+- **Single assembly, two runtimes** — one `netstandard2.0` build serves both .NET Framework 4.8
+  and modern .NET.
 
-This is a verified fact, not a guess: a `read:packages`-only classic PAT was proven, empirically,
-against this repo's real feed to be sufficient on its own — no additional `repo` scope was
-needed.
+## Supported Target Frameworks
 
-> "A classic PAT with `read:packages` alone IS sufficient to restore from a private repository's
-> GitHub Packages NuGet feed — verified 2026-07-15 against jbailey2900/DbfTools."
+| Package TFM | Consumable from |
+|-------------|------------------|
+| `netstandard2.0` | .NET Framework 4.8, .NET (Core) 3.1+, .NET 5–10 |
 
-### 2. ⚠ A classic PAT cannot be repo-scoped
-
-The token grants `read:packages` across **every private package the account can see**. There is
-no way to narrow it to just `DbfTools`. This is a constraint of GitHub's registry, not a
-configuration choice you failed to make — disclose the blast radius to whoever holds the token,
-do not bury it. If GitHub ever ships fine-grained PAT support for the NuGet registry, revisit
-this.
-
-### 3. Verify the token BEFORE touching MSBuild
-
-Confirm the token works with a direct HTTP call, before it ever reaches `nuget.config` or a
-`dotnet restore`:
+## Installation
 
 ```bash
-curl -s -w '\n%{http_code}' -u "<your-username>:<your-token>" \
-  'https://nuget.pkg.github.com/jbailey2900/query?q=DbfTools'
+dotnet add package DbfTools
 ```
 
-Expect HTTP **200** with a body containing a `totalHits` key (`{"totalHits":N,"data":[...]}`).
-`totalHits: 0` is still a legitimate pass — it means the credential is valid, not that a matching
-package exists.
-
-**Do not verify against `.../index.json`.** That endpoint returns HTTP **200 for any Basic-Auth
-header at all**, including deliberately bogus credentials — it checks only that a header is
-*present*, and never validates it. A check against it stays green with an expired token, a
-typo'd token, or someone else's token entirely. Confirm your check can actually fail by repeating
-the call with bogus credentials against the SAME `query?q=DbfTools` URL — expect HTTP **401**.
-
-### 4. The `nuget.config`
-
-```xml
-<?xml version="1.0" encoding="utf-8"?>
-<configuration>
-  <packageSources>
-    <clear />
-    <add key="github-dbftools" value="https://nuget.pkg.github.com/jbailey2900/index.json" />
-  </packageSources>
-  <packageSourceCredentials>
-    <github-dbftools>
-      <add key="Username" value="<your-username>" />
-      <add key="ClearTextPassword" value="%DBFTOOLS_READ_PAT%" />
-    </github-dbftools>
-  </packageSourceCredentials>
-</configuration>
-```
-
-The env var is read at restore time and the token itself never lands in the file — this file is
-safe to commit in the **consumer** repo (e.g. Crossbow) while the token itself stays in the
-environment or in CI secrets. Set `DBFTOOLS_READ_PAT` before running `dotnet restore`.
-
-### 5. ⚠ Hazard 1 — `GITHUB_TOKEN` cannot restore cross-repo
-
-The automatic `GITHUB_TOKEN` available inside a GitHub Actions run is scoped to **its own
-repository**. It is sufficient to *push* a package from the package's own repo (that's exactly
-what this repo's release workflow does) — it is **not** sufficient for a consumer in a different
-repository (Crossbow) to *restore* it. Crossbow needs the classic PAT above. Do not spend an
-afternoon wondering why the token that publishes cannot install.
-
-### 6. ⚠ Hazard 2 — machine-encrypted credentials will not work anywhere but the machine that wrote them
-
-Running `dotnet nuget add source ... --password X` **without** `--store-password-in-clear-text`
-writes an **encrypted** `Password` key. That encryption is Windows DPAPI, bound to the
-user+machine that created it, and it is **not supported at all on Linux/macOS**. It does not
-merely "not work in CI" — it fails silently on any second machine, including a fresh Windows box.
-Environment-variable substitution (`%VAR%`) only works with the `ClearTextPassword` key. Always
-use `ClearTextPassword` + `%ENV_VAR%` as shown above; never the encrypted form.
-
-### 7. Where to put the token
-
-- **Locally:** set an environment variable named `DBFTOOLS_READ_PAT`.
-- **In CI:** store it as a repository secret of the same name, and expose it to the restore step
-  via `env:`.
-
-Never commit it, never echo it, never enable shell tracing (`set -x`) on a step that handles it.
+`DbfTools` is not yet published to nuget.org — this command will not resolve a package until the
+1.0.0 release lands there. Once it does, the command above is the full install step; no private
+feed, no credentials, no `nuget.config` changes required.
 
 ## Usage
 
@@ -175,3 +117,13 @@ is **not part of this package's public API surface** — an external consumer ca
 all, and no usage example is shown here for that reason. This is a deliberate, documented gap
 against the original v1.0.0 usage-tour goal (finding #4): making the type `public` is a library
 source change, and that is out of scope for this documentation phase.
+
+## License
+
+MIT — see [LICENSE](LICENSE). Copyright (c) 2026 Jon Bailey.
+
+## A note on repository history
+
+This repository's git history predates its public release and carries the author's real email
+address on every commit; see [docs/decisions/0001-author-email-history-not-scrubbed.md](docs/decisions/0001-author-email-history-not-scrubbed.md)
+for the recorded decision not to rewrite it.
