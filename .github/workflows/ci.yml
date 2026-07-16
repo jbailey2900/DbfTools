@@ -160,6 +160,27 @@ jobs:
           fi
           echo "REL-06 passed: DbfTools is listed on nuget.org (v3-search totalHits>=1 and a matching data[].id)."
 
+      # DOCS-04/D-08: the README's two shields.io badges are a permanent, pinned contract, not a
+      # one-time edit. This guard makes T-12-14's stated mitigation ("grep asserts exactly two
+      # shields.io badges") a continuously-executed control: exactly two img.shields.io badges, one
+      # CI-status badge pinned to jbailey2900/DbfTools's ci.yml on branch=master, and one NuGet
+      # version badge for package DbfTools -- no third/other badge (license, downloads, TFM) may
+      # drift in, and neither existing badge may be de-pinned. This asserts badge SOURCE invariants
+      # (the regression surface a text edit can silently break); visual rendering on the public
+      # gallery remains a manual confirmation (see 12-VALIDATION.md Manual-Only).
+      - name: Assert README has exactly the two pinned shields.io badges (DOCS-04)
+        shell: bash
+        run: |
+          ci_badge=$(grep -c 'img.shields.io/github/actions/workflow/status/jbailey2900/DbfTools/ci.yml?branch=master' README.md)
+          nuget_badge=$(grep -c 'img.shields.io/nuget/v/DbfTools' README.md)
+          total_badges=$(grep -c 'img.shields.io' README.md)
+          echo "DOCS-04: ci_badge=$ci_badge nuget_badge=$nuget_badge total_shields_badges=$total_badges (expect 1/1/2)."
+          if [ "$ci_badge" != "1" ] || [ "$nuget_badge" != "1" ] || [ "$total_badges" != "2" ]; then
+            echo "::error::DOCS-04 badge invariant broken: expected exactly one pinned CI badge (jbailey2900/DbfTools ci.yml?branch=master), exactly one NuGet badge (nuget/v/DbfTools), and exactly two img.shields.io badges total in README.md. Found ci=$ci_badge, nuget=$nuget_badge, total=$total_badges."
+            exit 1
+          fi
+          echo "DOCS-04 passed: README carries exactly the two pinned shields.io badges (CI-status + NuGet-version), no drift."
+
       - name: 'Backoff ladder self-test: exhaustion hard-fails, not silently passes (AUTH-07)'
         shell: bash
         run: |
