@@ -29,6 +29,16 @@
 *.dbt binary
 
 ###############################################################################
+# Shell scripts MUST keep LF line endings — they run on Linux GitHub-hosted
+# runners (scripts/probe-nuget-flatcontainer.sh, invoked by the release/restore
+# workflows and reused in Phase 12). A CRLF checkout would break bash with
+# `$'\r': command not found` on the shebang and every line. `* text=auto` above
+# already normalizes to LF in the repo, but per this file's own doctrine an
+# execution-critical contract is declared EXPLICITLY, not left safe by accident.
+###############################################################################
+*.sh text eol=lf
+
+###############################################################################
 # Set default behavior for command prompt diff.
 #
 # This is need for earlier builds of msysgit that does not have it on by
