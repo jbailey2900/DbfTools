@@ -410,3 +410,10 @@ FodyWeavers.xsd
 # smoke.dbf byte-for-byte against that builder's output (tamper evidence).
 !DbfToolsTests/sample.dbf
 !DbfToolsTests/smoke.dbf
+
+# ---------------------------------------------------------------------------
+# Internal planning history (D-07, PUB-02): .planning/ was stripped from the
+# entire git history in Phase 10 ahead of the repo going public. It stays
+# untracked going forward -- do not re-add it.
+# ---------------------------------------------------------------------------
+/.planning/
