@@ -1,0 +1,87 @@
+name: PAT Regression Guard
+
+# D-13: a NEW, standalone guard workflow, path-filtered to '**.yml'/'**.yaml'/'README.md', mirroring
+# release-lint.yml's own doctrine -- AUTH-06's one-time grep-verification is not a control unless it
+# is CONTINUOUSLY EXECUTED. This guard hard-fails the moment the retired read-PAT secret name
+# reappears anywhere in a workflow file or the README (T-11-02).
+on:
+  push:
+    paths: ['**.yml', '**.yaml', 'README.md']
+  pull_request:
+    paths: ['**.yml', '**.yaml', 'README.md']
+    # Plain pull_request, NOT pull_request_target: this guard consumes zero secrets and only parses
+    # the PR's own already-checked-out text, so there is no fork-PR secret-visibility restriction to
+    # work around and no reason to grant pull_request_target's elevated base-ref-checkout semantics.
+
+# contents: read is the ONLY scope this workflow ever needs -- it reads checked-out text and greps
+# it. It requests no token-issuance permission and never touches GitHub Packages, matching the
+# least-privilege posture of this repo's other guards (release-lint.yml).
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+
+      # D-13: proves the retired read-PAT secret name never reappears in *.yml/*.yaml/README.md.
+      # Self-tested bidirectionally (against a known-violating AND a known-good sample) BEFORE it
+      # ever scans real content, and the needle is assembled at RUNTIME from split fragments so this
+      # file's own static source text can never self-match (mirrors release-lint.yml's
+      # OIDC_SCOPE_KEY="id$(printf -- '-')token" trick, for the identical reason: keeping the literal
+      # out of this file's own bytes is what lets a plain repo-wide scan cover this file too, with no
+      # risk of a false self-match). Do not "simplify" this back to a literal -- that is the point.
+      - name: Assert the retired read PAT has not reappeared (D-13)
+        shell: bash
+        run: |
+          set -o pipefail
+
+          echo "== Positive control: the files this guard cares about exist and are non-empty =="
+          for f in .github/workflows/ci.yml .github/workflows/release.yml; do
+            if [ ! -s "$f" ]; then
+              echo "::error::$f is missing or empty -- this guard has nothing meaningful to scan. A missing/empty file must never be treated as a passing scan."
+              exit 1
+            fi
+          done
+          echo "Positive control passed: ci.yml and release.yml both exist and are non-empty."
+
+          # The retired secret name, assembled here at RUNTIME from two fragments joined via printf
+          # -- deliberately never written as one contiguous literal anywhere in this file's own
+          # source text.
+          NEEDLE="DBFTOOLS_READ$(printf -- '_PAT')"
+
+          echo "== Sentinel self-test: proving the needle is neither vacuous nor over-broad =="
+          SAMPLE_BAD="env: { ${NEEDLE}: dummy }"
+          SAMPLE_GOOD='env: { NUGET_USER: dummy }'
+          if ! printf '%s\n' "$SAMPLE_BAD" | grep -qF -- "$NEEDLE"; then
+            echo "::error::Needle did NOT match its known-violating sentinel -- the guard is vacuous and has been silently dead. Sample: $SAMPLE_BAD"
+            exit 1
+          fi
+          if printf '%s\n' "$SAMPLE_GOOD" | grep -qF -- "$NEEDLE"; then
+            echo "::error::Needle DID match its known-good sentinel -- the guard is over-broad and would fail CI on legal content. Sample: $SAMPLE_GOOD"
+            exit 1
+          fi
+          echo "Sentinel self-test passed: needle matches a known-violating sample and rejects a known-good sample, using the SAME needle the real scan below uses."
+
+          echo "== Real scan: repo-wide git grep for the retired read-PAT secret name =="
+          set +e
+          HITS="$(git grep -n -F -- "$NEEDLE" -- '*.yml' '*.yaml' 'README.md')"
+          RC=$?
+          set -e
+
+          # git grep's tri-state exit code is honored explicitly: 1 (no match) is the PASS, 0 (match
+          # found) is a hard FAIL with the hits printed, and >=2 (a tool error -- bad pattern, missing
+          # git, corrupt index) is a DISTINCT hard failure that must never be folded into the "clean,
+          # no match" branch.
+          if [ "$RC" -eq 1 ]; then
+            echo "PAT regression guard passed: zero references to the retired read-PAT secret in *.yml/*.yaml/README.md."
+          elif [ "$RC" -eq 0 ]; then
+            echo "::error::The retired read-PAT secret has reappeared in *.yml/*.yaml/README.md -- see hits below. This must stay at zero references (AUTH-06)."
+            echo "$HITS"
+            exit 1
+          else
+            echo "::error::git grep exited $RC (a tool error, not 'no match') while scanning for the retired read-PAT secret -- refusing to report green on a scan that did not actually run."
+            exit 1
+          fi
