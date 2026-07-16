@@ -60,11 +60,11 @@ jobs:
           # endpoint does NOT case-fold the URL path server-side; a mixed-case segment 404s even
           # when the version genuinely exists (live-verified, 11-RESEARCH.md Pitfall 2).
           ID="DbfTools"
-          VER="1.0.0-rc.1"
+          VER="1.0.0"
           ID_LOWER="${ID,,}"
           VER_LOWER="${VER,,}"
           URL="https://api.nuget.org/v3-flatcontainer/${ID_LOWER}/${VER_LOWER}/${ID_LOWER}.${VER_LOWER}.nupkg"
-          # Expected resolved URL: https://api.nuget.org/v3-flatcontainer/dbftools/1.0.0-rc.1/dbftools.1.0.0-rc.1.nupkg
+          # Expected resolved URL: https://api.nuget.org/v3-flatcontainer/dbftools/1.0.0/dbftools.1.0.0.nupkg
 
           # D-09: reusable backoff-ladder function -- 6 attempts, base delays 10/20/40/60/60/60s
           # (+/-20% jitter), ~250s ceiling. Hard-fails with a clear ::error:: message on exhaustion;
@@ -1130,10 +1130,9 @@ jobs:
       # bin/ output -- see that step's own "STEP ORDER IS LOAD-BEARING" comment).
       #
       # D-04: materializes the EXACT-pinned PackSmoke.NugetOrg.csproj.template
-      # (Version="[1.0.0-rc.1]"), never the floating PackSmoke.csproj.template used by the
-      # pack-smoke step above -- a floating pin would silently start resolving the real 1.0.0 the
-      # instant Phase 12 publishes it, defeating D-04's "pin now, flip explicitly in Phase 12"
-      # intent.
+      # (Version="[1.0.0]"), never the floating PackSmoke.csproj.template used by the
+      # pack-smoke step above -- a floating pin would silently start resolving whatever version is
+      # latest instead of proving this specific, live 1.0.0.
       #
       # AUTH-06/D-12: fully anonymous -- no PAT, no env: binding, no empty-secret guard, and no
       # fork-PR/Dependabot if: skip-condition. That conditional existed solely because the
@@ -1204,9 +1203,9 @@ jobs:
           # lowercased before interpolation -- the flat-container endpoint does not case-fold the
           # URL path server-side.
           $idLower = "DbfTools".ToLowerInvariant()
-          $verLower = "1.0.0-rc.1".ToLowerInvariant()
+          $verLower = "1.0.0".ToLowerInvariant()
           $probeUrl = "https://api.nuget.org/v3-flatcontainer/$idLower/$verLower/$idLower.$verLower.nupkg"
-          # Expected resolved URL: https://api.nuget.org/v3-flatcontainer/dbftools/1.0.0-rc.1/dbftools.1.0.0-rc.1.nupkg
+          # Expected resolved URL: https://api.nuget.org/v3-flatcontainer/dbftools/1.0.0/dbftools.1.0.0.nupkg
 
           $delays = @(10, 20, 40, 60, 60, 60)
           $attempt = 0
@@ -1257,11 +1256,12 @@ jobs:
             Write-Error "Expected exactly 1 cached DbfTools version folder, found $($versionDirs.Count): $($versionDirs.Name -join ', ')"
             exit 1
           }
-          if ($versionDirs[0].Name -ne '1.0.0-rc.1') {
-            Write-Error "Cached DbfTools version is '$($versionDirs[0].Name)', expected the exact-pinned '1.0.0-rc.1' -- resolved something other than the intended pin."
+          if ($versionDirs[0].Name -eq '1.0.0') {
+            Write-Host "Cache-isolation control passed: anonymous nuget.org restore landed exactly DbfTools 1.0.0 into a previously-empty cache."
+          } else {
+            Write-Error "Cached DbfTools version is '$($versionDirs[0].Name)', expected the exact-pinned '1.0.0' -- resolved something other than the intended pin."
             exit 1
           }
-          Write-Host "Cache-isolation control passed: anonymous nuget.org restore landed exactly DbfTools 1.0.0-rc.1 into a previously-empty cache."
 
           # --- Run the REAL exe. pwsh does NOT fail a step on a non-zero native exit code by
           # default -- $LASTEXITCODE must be checked explicitly, same doctrine as every other
@@ -1277,7 +1277,7 @@ jobs:
             exit 1
           }
 
-          Write-Host "AUTH-04 passed: restored DbfTools 1.0.0-rc.1 anonymously from nuget.org on a cache that was empty, then built and RAN as net48 and read correct field values."
+          Write-Host "AUTH-04 passed: restored DbfTools 1.0.0 anonymously from nuget.org on a cache that was empty, then built and RAN as net48 and read correct field values."
 
       # WR-04: BanPublishTrimmed (Directory.Build.props) is the ONLY control standing between a
       # trimmer and SILENT, exception-free DBF column mis-mapping -- DbfTools maps columns to CLR
