@@ -1,0 +1,182 @@
+name: RC Restore Proof (throwaway)
+
+# THROWAWAY / D-03: this workflow exists ONLY to prove ROADMAP criterion 3 — an anonymous,
+# clean-cache restore of DbfTools 1.0.0-rc.1 from nuget.org on a fresh runner — and is DELETED in
+# the same working session it is added (add-commit + delete-commit, Phase 9 Plan 03 Task 3). It is
+# never promoted to a permanent CI gate (that is Phase 11, AUTH-04/AUTH-07). The persistent half of
+# this proof is scripts/probe-nuget-flatcontainer.sh, which stays.
+#
+# ANONYMITY IS STRUCTURAL (D-03): a fresh GitHub-hosted runner has no ambient PAT and no warm cache;
+# this workflow declares `permissions: contents: read` ONLY, references NO repository or environment
+# secret values, and has NO registry-login step. That is what defeats the dominant false-pass risk —
+# the maintainer's dev machine
+# carries an ambient PAT to the private GitHub Packages feed that hosts the SAME `DbfTools` id, so a
+# restore there could pass without proving the public nuget.org path works at all.
+#
+# It requests no OIDC token and performs no registry-login step of any kind — the restore below is
+# purely anonymous.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  prove-anonymous-restore:
+    runs-on: ubuntu-latest
+    steps:
+      # Checkout so scripts/probe-nuget-flatcontainer.sh is available on the runner. Pinned to the
+      # exact SHA already vetted in release.yml / ci.yml — never a floating tag.
+      - name: Checkout
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          dotnet-version: |
+            10.0.x
+
+      # POLL GATE (D-04): absorb nuget.org flat-container indexing lag BEFORE attempting the restore,
+      # so the restore step tests anonymity/provenance and never indexing timing. Exits non-zero
+      # (fail loud) if the version never indexes within the backoff window.
+      - name: Wait for 1.0.0-rc.1 to index on nuget.org (flat-container poll)
+        shell: bash
+        env:
+          PROBE_VERSION: 1.0.0-rc.1
+        run: bash scripts/probe-nuget-flatcontainer.sh "$PROBE_VERSION"
+
+      # Build the restore inputs OUTSIDE the checkout (in $RUNNER_TEMP). This is load-bearing: the
+      # repo root carries Central Package Management (Directory.Packages.props) and Directory.Build.props
+      # guards (IsPackable=false, BanPublishTrimmed) that would apply to any project created inside the
+      # checkout and break/skew this anonymous consumer restore. $RUNNER_TEMP is outside the checkout,
+      # so no Directory.*.props is discovered walking up from it. Paths are routed through env: rather
+      # than interpolated onto run: lines (IN-02 idiom), even though none are sensitive values.
+      - name: Prepare isolated anonymous consumer (nuget.org-only source, temp packages dir)
+        id: prep
+        shell: bash
+        env:
+          WORK: ${{ runner.temp }}/restore-proof
+        run: |
+          set -o errexit -o nounset -o pipefail
+          mkdir -p "$WORK/consumer" "$WORK/packages"
+
+          # nuget.org as the ONLY source: <clear/> drops any inherited/ambient source, then a single
+          # explicit nuget.org entry. No <packageSourceCredentials> anywhere — the restore is anonymous.
+          cat > "$WORK/nuget.config" <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <configuration>
+            <packageSources>
+              <clear />
+              <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+            </packageSources>
+          </configuration>
+          EOF
+
+          # Minimal consumer pinned to the EXACT prerelease version. An exact-version PackageReference
+          # restores the prerelease deterministically — the version identity itself selects it, so no
+          # `--prerelease` floating resolution is needed (and exactness is what we want to prove).
+          # ManagePackageVersionsCentrally=false defensively disables CPM even if one were ever present.
+          cat > "$WORK/consumer/consumer.csproj" <<'EOF'
+          <Project Sdk="Microsoft.NET.Sdk">
+            <PropertyGroup>
+              <TargetFramework>netstandard2.0</TargetFramework>
+              <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+            </PropertyGroup>
+            <ItemGroup>
+              <PackageReference Include="DbfTools" Version="1.0.0-rc.1" />
+            </ItemGroup>
+          </Project>
+          EOF
+
+          echo "work=$WORK" >> "$GITHUB_OUTPUT"
+
+      # THE PROOF: restore forcing nuget.org as the only source, into a per-run packages dir. No
+      # credentials are supplied and none exist on this runner — a success here means the public
+      # anonymous path works.
+      - name: Anonymous clean-cache restore of DbfTools 1.0.0-rc.1 from nuget.org
+        shell: bash
+        env:
+          WORK: ${{ steps.prep.outputs.work }}
+        run: |
+          set -o errexit -o nounset -o pipefail
+          dotnet restore "$WORK/consumer/consumer.csproj" \
+            --configfile "$WORK/nuget.config" \
+            --packages "$WORK/packages" \
+            --source "https://api.nuget.org/v3/index.json"
+
+      # PROVENANCE (D-04): the restored .nupkg.metadata records the source the package actually came
+      # from — direct evidence, not an inference from "restore didn't error". Fail loud with the
+      # release.yml ::error::/exit 1 idiom if the metadata is missing or its source is not nuget.org.
+      - name: Assert restored .nupkg.metadata source is nuget.org
+        shell: bash
+        env:
+          WORK: ${{ steps.prep.outputs.work }}
+        run: |
+          set -o errexit -o nounset -o pipefail
+          META="$WORK/packages/dbftools/1.0.0-rc.1/.nupkg.metadata"
+
+          if [ ! -f "$META" ]; then
+            echo "::error::Expected restored metadata at $META — the package did not restore into the isolated packages dir."
+            exit 1
+          fi
+
+          echo "----- $META -----"
+          cat "$META"
+          echo
+          echo "-----------------"
+
+          if ! grep -Eq '"source"[[:space:]]*:[[:space:]]*"https://api\.nuget\.org/v3/index\.json"' "$META"; then
+            echo "::error::.nupkg.metadata 'source' is not https://api.nuget.org/v3/index.json — provenance not proven."
+            exit 1
+          fi
+
+          echo "PROVENANCE OK: DbfTools 1.0.0-rc.1 restored anonymously from https://api.nuget.org/v3/index.json"
+
+      # NEGATIVE CONTROL (D-04, optional but included): point ONLY at the private GitHub Packages feed
+      # with NO credentials and confirm the restore FAILS with an auth error. This positively shows the
+      # proof discriminates between feeds — a green restore above cannot be an accident of an ambient
+      # credential, because the credential-free private feed is rejected here. A SUCCESS in this step
+      # would be the alarming outcome (it would mean anonymity is NOT structural), so we fail loud on it.
+      - name: Negative control — anonymous GitHub Packages restore must be rejected (401/403)
+        shell: bash
+        env:
+          WORK: ${{ steps.prep.outputs.work }}
+        run: |
+          set -o nounset -o pipefail
+          NEG="$WORK/neg"
+          mkdir -p "$NEG/consumer" "$NEG/packages"
+
+          cat > "$NEG/nuget.config" <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <configuration>
+            <packageSources>
+              <clear />
+              <add key="github" value="https://nuget.pkg.github.com/jbailey2900/index.json" />
+            </packageSources>
+          </configuration>
+          EOF
+
+          cp "$WORK/consumer/consumer.csproj" "$NEG/consumer/consumer.csproj"
+
+          set +e
+          out="$(dotnet restore "$NEG/consumer/consumer.csproj" \
+            --configfile "$NEG/nuget.config" \
+            --packages "$NEG/packages" \
+            --source "https://nuget.pkg.github.com/jbailey2900/index.json" 2>&1)"
+          rc=$?
+          set -e
+
+          echo "$out"
+
+          if [ "$rc" -eq 0 ]; then
+            echo "::error::Negative control RESTORED from GitHub Packages with no credentials — anonymity is NOT structural; the positive proof is unreliable."
+            exit 1
+          fi
+
+          if printf '%s' "$out" | grep -Eq '401|403|Unauthorized|Forbidden'; then
+            echo "NEGATIVE CONTROL OK: credential-free GitHub Packages restore was rejected (auth error), as required."
+          else
+            echo "::error::Negative control failed, but NOT with an auth (401/403) error — cannot confirm the feed rejected the anonymous request specifically."
+            exit 1
+          fi
