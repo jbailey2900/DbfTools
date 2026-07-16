@@ -1,0 +1,51 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    This file is a .csproj TEMPLATE, not a tracked .csproj; the extension is load-bearing, not
+    cosmetic. It is materialized into a real PackSmoke.csproj inside a throwaway temp directory at
+    CI time (see the "Restore DbfTools anonymously from nuget.org (net10.0 consumer, REL-07)" step
+    in .github/workflows/ci.yml). It MUST NOT be renamed to PackSmoke.csproj and committed as such,
+    and MUST NOT be added to DbfTools.sln or DbfTools.CI.slnf.
+
+    Why: this project's whole purpose is to reference DbfTools as a PackageReference (below); the
+    one thing every other in-repo project is forbidden from doing. REPO-03 is a REQUIRED CI
+    check that greps every tracked '*.csproj' for exactly that PackageReference and fails the
+    build if it finds one. The '.template' extension never matches REPO-03's '*.csproj' pathspec,
+    so this consumer can exist as real, reviewable, locally-reproducible C# source without
+    weakening that guard at all. Renaming this file's extension would immediately trip REPO-03;
+    that is by design, not a bug to work around.
+
+    This is the net10.0 (modern-.NET) twin of PackSmoke.NugetOrg.csproj.template (the net48 half of
+    the REL-07 zero-credential proof); same reused Program.cs + smoke.dbf, same exact pin
+    discipline, different TargetFramework.
+
+    LangVersion is deliberately NOT set here: Directory.Build.props (LangVersion 12.0, Nullable
+    enable, ImplicitUsings enable) sits at the repo root and is picked up by every project via
+    MSBuild's upward directory walk, but this project is materialized OUTSIDE the repository
+    tree entirely (into a temp directory), so that walk never reaches it. net10.0's own SDK
+    defaults apply instead, and Program.cs (plain C#, classic Main) is valid under them.
+  -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!--
+      D-05: EXACT-pinned, not floating. Version="[1.0.0]" (NuGet bracket-exact syntax) is
+      deliberate; same rationale as the net48 twin (PackSmoke.NugetOrg.csproj.template): an
+      unpinned/floating pin would silently start resolving whatever version is latest instead of
+      proving this specific, live 1.0.0, and a future regression would be misattributed to
+      whatever commit happened to run CI that day rather than the commit that broke it. This
+      bracket pin also fails loudly with NU1102 if 1.0.0 is ever absent, which is exactly the
+      failure signature the REL-07 backoff ladder retries against.
+    -->
+    <PackageReference Include="DbfTools" Version="[1.0.0]" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="smoke.dbf" CopyToOutputDirectory="Always" />
+  </ItemGroup>
+
+</Project>

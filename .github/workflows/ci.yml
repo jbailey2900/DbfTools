@@ -60,11 +60,11 @@ jobs:
           # endpoint does NOT case-fold the URL path server-side; a mixed-case segment 404s even
           # when the version genuinely exists (live-verified, 11-RESEARCH.md Pitfall 2).
           ID="DbfTools"
-          VER="1.0.0-rc.1"
+          VER="1.0.0"
           ID_LOWER="${ID,,}"
           VER_LOWER="${VER,,}"
           URL="https://api.nuget.org/v3-flatcontainer/${ID_LOWER}/${VER_LOWER}/${ID_LOWER}.${VER_LOWER}.nupkg"
-          # Expected resolved URL: https://api.nuget.org/v3-flatcontainer/dbftools/1.0.0-rc.1/dbftools.1.0.0-rc.1.nupkg
+          # Expected resolved URL: https://api.nuget.org/v3-flatcontainer/dbftools/1.0.0/dbftools.1.0.0.nupkg
 
           # D-09: reusable backoff-ladder function -- 6 attempts, base delays 10/20/40/60/60/60s
           # (+/-20% jitter), ~250s ceiling. Hard-fails with a clear ::error:: message on exhaustion;
@@ -121,6 +121,44 @@ jobs:
           echo "Negative control: sentinel correctly 404'd."
 
           echo "AUTH-05 passed: rc reachable (HTTP 200, falsifiable via backoff) and the probe is proven non-vacuous (404 on the permanent-absence sentinel)."
+
+      # D-10/REL-06: "restorable" (proven above by AUTH-05's flat-container 200) is NOT the same
+      # claim as "listed" (visible in nuget.org gallery search). The v3 search endpoint returns
+      # HTTP 200 even for a package id that does not exist at all -- a bare status check would be
+      # a false-green machine, so this step parses the JSON body itself: totalHits >= 1 AND at
+      # least one data[].id equal to DbfTools (case-insensitive). Short BOUNDED retry (a handful of
+      # short-sleep attempts), deliberately NOT the ~250s AUTH-05/AUTH-04 backoff ladder -- this is
+      # a cheap permanent gate, not a post-publish indexing-lag tolerance mechanism. Hard-fails
+      # with ::error:: on exhaustion; never silently passes.
+      - name: Assert DbfTools 1.0.0 is listed on nuget.org (v3 search, REL-06)
+        shell: bash
+        run: |
+          SEARCH_URL="https://azuresearch-usnc.nuget.org/query?q=packageid:DbfTools"
+          LISTED_DELAYS=(3 5 8)
+          attempt=0
+          ok=0
+          BODY=""
+          for delay in "${LISTED_DELAYS[@]}"; do
+            attempt=$((attempt + 1))
+            BODY=$(curl -sS --max-time 20 --retry 3 --retry-connrefused "$SEARCH_URL")
+            TOTAL_HITS=$(printf '%s' "$BODY" | python3 -c "import json,sys; d=json.load(sys.stdin); print(int(d.get('totalHits',0)))" 2>/dev/null) || TOTAL_HITS=0
+            MATCH=$(printf '%s' "$BODY" | python3 -c "import json,sys; d=json.load(sys.stdin); ids=[x.get('id','') for x in d.get('data',[])]; print('yes' if any(i.lower()=='dbftools' for i in ids) else 'no')" 2>/dev/null) || MATCH=no
+            echo "Attempt $attempt/${#LISTED_DELAYS[@]}: totalHits=$TOTAL_HITS, data[].id match=$MATCH."
+            if [ "$TOTAL_HITS" -ge 1 ] 2>/dev/null && [ "$MATCH" = "yes" ]; then
+              ok=1
+              break
+            fi
+            if [ "$attempt" -lt "${#LISTED_DELAYS[@]}" ]; then
+              echo "Not yet listed; sleeping ${delay}s before retry."
+              sleep "$delay"
+            fi
+          done
+
+          if [ "$ok" -ne 1 ]; then
+            echo "::error::DbfTools is not listed on nuget.org after ${#LISTED_DELAYS[@]} attempts: v3-search totalHits/data[].id never satisfied (totalHits>=1 AND an id matching DbfTools). Last body: $BODY"
+            exit 1
+          fi
+          echo "REL-06 passed: DbfTools is listed on nuget.org (v3-search totalHits>=1 and a matching data[].id)."
 
       - name: 'Backoff ladder self-test: exhaustion hard-fails, not silently passes (AUTH-07)'
         shell: bash
@@ -482,6 +520,152 @@ jobs:
           fi
 
           echo "Guard passed: $PV_COUNT PackageVersion entries under CPM, no inline .csproj versions, no DbfTools PackageReference, $PROJECT_REF_FILES ProjectReference(s) to DbfTools.csproj confirmed."
+
+      # D-05/D-06/D-07/REL-07: the net10.0 (modern-.NET) twin of the net48-smoke job's AUTH-04
+      # anonymous-restore rig below -- same materialize + <clear/> nuget.config + NUGET_PACKAGES
+      # redirect + backoff-ladder + cache-isolation-control mechanics, run here in THIS job
+      # (`test`, ubuntu-latest) because it already installs the 10.0.x SDK above and no new SDK
+      # setup is needed. Added in the D-09 STEP-B follow-up commit, pinned exact [1.0.0] against
+      # the real, live package -- NOT in the tag-cutting commit (that commit's call-ci stayed
+      # rc-pinned and green, D-07/D-09). Permanent, continuously-executed gate (D-05) -- "a
+      # control that is not continuously executed is not a control" -- not a one-time check.
+      #
+      # Uses distinct RUNNER_TEMP work/cache directory NAMES from the net48-smoke job's AUTH-04
+      # rig (nugetorg-net10-work / nugetorg-net10-cache vs nugetorg-work / nugetorg-cache) so the
+      # two gates cannot cross-contaminate, even though they already run in separate jobs/runners.
+      #
+      # Runs the restored net10.0 consumer via `dotnet exec <dll>` -- the managed assembly, not an
+      # apphost .exe -- because the apphost filename differs by OS on hosted runners; dotnet exec
+      # sidesteps that drift entirely (T-12-11).
+      - name: Restore DbfTools anonymously from nuget.org (net10.0 consumer, REL-07)
+        shell: bash
+        run: |
+          WORK="$RUNNER_TEMP/nugetorg-net10-work"
+          CACHE="$RUNNER_TEMP/nugetorg-net10-cache"
+          mkdir -p "$WORK" "$CACHE"
+
+          # --- MATERIALIZE the exact-pinned net10.0 nuget.org consumer template into a
+          # SEPARATE work dir -- then PROVE the copy actually happened (a copy step that silently
+          # no-ops must not pass, False-Green #5). ---
+          cp 'PackSmoke/PackSmoke.NugetOrg.net10.csproj.template' "$WORK/PackSmoke.csproj"
+          cp 'PackSmoke/Program.cs' "$WORK/Program.cs"
+          cp 'DbfToolsTests/smoke.dbf' "$WORK/smoke.dbf"
+
+          for f in PackSmoke.csproj Program.cs smoke.dbf; do
+            if [ ! -f "$WORK/$f" ]; then
+              echo "::error::Materialize step silently no-op'd -- missing at destination: $WORK/$f"
+              exit 1
+            fi
+          done
+          echo "Materialize step verified: all 3 files present at $WORK."
+
+          # --- CI-JOB-LOCAL nuget.config, written to the temp work dir ONLY -- never the repo
+          # root. <clear /> first: restore has structurally nowhere else to resolve from but the
+          # single anonymous nuget.org source below. No source-credentials block at all --
+          # anonymous, no PAT. Written line-by-line via printf (not a heredoc) -- a multi-line
+          # heredoc inside this file's YAML block scalar previously broke parsing (see plan
+          # 12-02's SUMMARY), so this step avoids that shape entirely. ---
+          NUGET_CONFIG_PATH="$WORK/nuget.config"
+          printf '%s\n' \
+            '<?xml version="1.0" encoding="utf-8"?>' \
+            '<configuration>' \
+            '  <packageSources>' \
+            '    <clear />' \
+            '    <add key="nugetorg" value="https://api.nuget.org/v3/index.json" />' \
+            '  </packageSources>' \
+            '</configuration>' > "$NUGET_CONFIG_PATH"
+
+          # --- Redirect NUGET_PACKAGES to a FRESH cache dir, distinct from every other gate's
+          # cache in this workflow (the "clean NuGet cache" of ROADMAP criterion 4). This is what
+          # stops a just-restored local-feed/cross-gate copy of DbfTools from satisfying this
+          # restore and turning it into a false green. ---
+          export NUGET_PACKAGES="$CACHE"
+
+          WORK_CSPROJ="$WORK/PackSmoke.csproj"
+
+          # --- backoff ladder wrapping BOTH the cheap probe (fast early-exit) AND the
+          # authoritative dotnet restore -- tolerates nuget.org's documented indexing lag without
+          # either flaking on transient lag or masking a genuine absence. A cheap curl HEAD
+          # against the flat-container blob URL gates each dotnet restore attempt. Any non-zero
+          # dotnet restore exit code (not just NU1102) is retry-worthy within the bounded ladder.
+          # id + version are explicitly lowercased before interpolation -- the flat-container
+          # endpoint does not case-fold the URL path server-side. ---
+          ID_LOWER="dbftools"
+          VER_LOWER="1.0.0"
+          PROBE_URL="https://api.nuget.org/v3-flatcontainer/${ID_LOWER}/${VER_LOWER}/${ID_LOWER}.${VER_LOWER}.nupkg"
+          # Expected resolved URL: https://api.nuget.org/v3-flatcontainer/dbftools/1.0.0/dbftools.1.0.0.nupkg
+
+          DELAYS=(10 20 40 60 60 60)
+          attempt=0
+          succeeded=0
+          for base_delay in "${DELAYS[@]}"; do
+            attempt=$((attempt + 1))
+            probe_code=$(curl -sS -I -o /dev/null -w '%{http_code}' --max-time 20 --retry 3 --retry-connrefused "$PROBE_URL")
+            if [ "$probe_code" = "200" ]; then
+              if dotnet restore "$WORK_CSPROJ" --configfile "$NUGET_CONFIG_PATH"; then
+                echo "Attempt $attempt/${#DELAYS[@]}: probe 200, dotnet restore succeeded."
+                succeeded=1
+                break
+              fi
+              echo "Attempt $attempt/${#DELAYS[@]}: probe was 200 but dotnet restore failed -- registration index may still lag the flat-container blob endpoint, or this is a genuinely different failure."
+            else
+              echo "Attempt $attempt/${#DELAYS[@]}: probe returned $probe_code, not yet 200."
+            fi
+            if [ "$attempt" -eq "${#DELAYS[@]}" ]; then
+              echo "::error::Anonymous net10.0 restore backoff ladder exhausted all ${#DELAYS[@]} attempts (~250s) against $PROBE_URL without a successful dotnet restore -- hard-failing, not silently passing."
+              exit 1
+            fi
+            jitter=$(( (RANDOM % (base_delay * 40 / 100 + 1)) - (base_delay * 20 / 100) ))
+            sleep_for=$((base_delay + jitter))
+            echo "Sleeping ${sleep_for}s before retry."
+            sleep "$sleep_for"
+          done
+          if [ "$succeeded" -ne 1 ]; then
+            echo "::error::Anonymous net10.0 restore did not succeed and the ladder did not exit -- refusing to silently proceed."
+            exit 1
+          fi
+
+          dotnet build "$WORK_CSPROJ" -c Release --no-restore
+
+          # --- Positive control: the package genuinely came DOWN from nuget.org into a cache that
+          # was empty moments ago, and resolved to the EXACT pinned 1.0.0 -- not merely "some
+          # version". ---
+          DBFTOOLS_CACHE_DIR="$CACHE/dbftools"
+          if [ ! -d "$DBFTOOLS_CACHE_DIR" ]; then
+            echo "::error::Redirected NUGET_PACKAGES cache has no 'dbftools' entry at $DBFTOOLS_CACHE_DIR -- restore did not pull from nuget.org into the isolated cache."
+            exit 1
+          fi
+          VERSION_DIRS=("$DBFTOOLS_CACHE_DIR"/*/)
+          VERSION_COUNT=${#VERSION_DIRS[@]}
+          if [ "$VERSION_COUNT" -ne 1 ]; then
+            echo "::error::Expected exactly 1 cached DbfTools version folder, found $VERSION_COUNT: ${VERSION_DIRS[*]}"
+            exit 1
+          fi
+          VERSION_NAME=$(basename "${VERSION_DIRS[0]}")
+          if [ "$VERSION_NAME" = "1.0.0" ]; then
+            echo "Cache-isolation control passed: anonymous net10.0 nuget.org restore landed exactly DbfTools 1.0.0 into a previously-empty cache."
+          else
+            echo "::error::Cached DbfTools version is '$VERSION_NAME', expected the exact-pinned '1.0.0' -- resolved something other than the intended pin."
+            exit 1
+          fi
+
+          # --- Run the REAL restored consumer via its net10.0 managed dll (dotnet exec), not an
+          # apphost .exe -- avoids apphost-filename drift by OS on hosted runners (T-12-11). ---
+          DLL="$WORK/bin/Release/net10.0/PackSmoke.dll"
+          if [ ! -f "$DLL" ]; then
+            echo "::error::PackSmoke.dll not found at $DLL -- check the net10.0 build output path."
+            exit 1
+          fi
+          set +e
+          dotnet exec "$DLL"
+          RC=$?
+          set -e
+          if [ "$RC" -ne 0 ]; then
+            echo "::error::dotnet exec PackSmoke.dll exited $RC -- ReadDbf<T>() field-value assertions failed against the anonymously-restored nuget.org package. See its output above."
+            exit 1
+          fi
+
+          echo "REL-07 (net10.0 half) passed: restored DbfTools 1.0.0 anonymously from nuget.org on a cache that was empty, then built and RAN on net10.0 (dotnet exec) and read correct field values."
 
   net48-smoke:
     runs-on: windows-latest
@@ -1130,10 +1314,9 @@ jobs:
       # bin/ output -- see that step's own "STEP ORDER IS LOAD-BEARING" comment).
       #
       # D-04: materializes the EXACT-pinned PackSmoke.NugetOrg.csproj.template
-      # (Version="[1.0.0-rc.1]"), never the floating PackSmoke.csproj.template used by the
-      # pack-smoke step above -- a floating pin would silently start resolving the real 1.0.0 the
-      # instant Phase 12 publishes it, defeating D-04's "pin now, flip explicitly in Phase 12"
-      # intent.
+      # (Version="[1.0.0]"), never the floating PackSmoke.csproj.template used by the
+      # pack-smoke step above -- a floating pin would silently start resolving whatever version is
+      # latest instead of proving this specific, live 1.0.0.
       #
       # AUTH-06/D-12: fully anonymous -- no PAT, no env: binding, no empty-secret guard, and no
       # fork-PR/Dependabot if: skip-condition. That conditional existed solely because the
@@ -1204,9 +1387,9 @@ jobs:
           # lowercased before interpolation -- the flat-container endpoint does not case-fold the
           # URL path server-side.
           $idLower = "DbfTools".ToLowerInvariant()
-          $verLower = "1.0.0-rc.1".ToLowerInvariant()
+          $verLower = "1.0.0".ToLowerInvariant()
           $probeUrl = "https://api.nuget.org/v3-flatcontainer/$idLower/$verLower/$idLower.$verLower.nupkg"
-          # Expected resolved URL: https://api.nuget.org/v3-flatcontainer/dbftools/1.0.0-rc.1/dbftools.1.0.0-rc.1.nupkg
+          # Expected resolved URL: https://api.nuget.org/v3-flatcontainer/dbftools/1.0.0/dbftools.1.0.0.nupkg
 
           $delays = @(10, 20, 40, 60, 60, 60)
           $attempt = 0
@@ -1257,11 +1440,12 @@ jobs:
             Write-Error "Expected exactly 1 cached DbfTools version folder, found $($versionDirs.Count): $($versionDirs.Name -join ', ')"
             exit 1
           }
-          if ($versionDirs[0].Name -ne '1.0.0-rc.1') {
-            Write-Error "Cached DbfTools version is '$($versionDirs[0].Name)', expected the exact-pinned '1.0.0-rc.1' -- resolved something other than the intended pin."
+          if ($versionDirs[0].Name -eq '1.0.0') {
+            Write-Host "Cache-isolation control passed: anonymous nuget.org restore landed exactly DbfTools 1.0.0 into a previously-empty cache."
+          } else {
+            Write-Error "Cached DbfTools version is '$($versionDirs[0].Name)', expected the exact-pinned '1.0.0' -- resolved something other than the intended pin."
             exit 1
           }
-          Write-Host "Cache-isolation control passed: anonymous nuget.org restore landed exactly DbfTools 1.0.0-rc.1 into a previously-empty cache."
 
           # --- Run the REAL exe. pwsh does NOT fail a step on a non-zero native exit code by
           # default -- $LASTEXITCODE must be checked explicitly, same doctrine as every other
@@ -1277,7 +1461,7 @@ jobs:
             exit 1
           }
 
-          Write-Host "AUTH-04 passed: restored DbfTools 1.0.0-rc.1 anonymously from nuget.org on a cache that was empty, then built and RAN as net48 and read correct field values."
+          Write-Host "AUTH-04 passed: restored DbfTools 1.0.0 anonymously from nuget.org on a cache that was empty, then built and RAN as net48 and read correct field values."
 
       # WR-04: BanPublishTrimmed (Directory.Build.props) is the ONLY control standing between a
       # trimmer and SILENT, exception-free DBF column mis-mapping -- DbfTools maps columns to CLR

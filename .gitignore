@@ -374,6 +374,10 @@ MigrationBackup/
 # Ionide (cross platform F# VS Code tools) working folder
 .ionide/
 
+# minver-cli tool-path install (Phase 12, D-04 pre-push MinVer safety check) -- a local,
+# machine-specific tool binary, not a repo input. Never committed.
+.minver/
+
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
 
