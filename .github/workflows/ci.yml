@@ -1123,47 +1123,36 @@ jobs:
 
           Write-Host "Pack-smoke passed: net48 PackageReference restored from a throwaway feed on an isolated cache, ReadDbf<T>() returned correct field values from the packaged DbfTools $packedVersion."
 
-      # D-19/D-21: AUTH-02 -- the REAL-feed twin of the pack-smoke step above: same materialize +
-      # cache-isolation mechanics, different feed (the real private GitHub Packages feed, not a
-      # throwaway local one) and different credentials (the real DBFTOOLS_READ_PAT secret, not
-      # none). Positioned immediately after pack-smoke and before the trim-ban step below, which
-      # MUST stay last (it destroys bin/ output -- see that step's own "STEP ORDER IS
-      # LOAD-BEARING" comment).
+      # D-02/D-04: AUTH-04 -- the anonymous nuget.org twin of the pack-smoke step above: same
+      # materialize + cache-isolation mechanics, different feed (anonymous api.nuget.org, not the
+      # retired private GitHub Packages feed) and NO credentials at all. Positioned immediately
+      # after pack-smoke and before the trim-ban step below, which MUST stay last (it destroys
+      # bin/ output -- see that step's own "STEP ORDER IS LOAD-BEARING" comment).
       #
-      # This step is landed only after 06-06 published DbfTools 0.0.1-packtest to the real feed
-      # (D-19/D-20) -- so it is never a permanently-red required check; there was nothing to
-      # restore before that.
+      # D-04: materializes the EXACT-pinned PackSmoke.NugetOrg.csproj.template
+      # (Version="[1.0.0-rc.1]"), never the floating PackSmoke.csproj.template used by the
+      # pack-smoke step above -- a floating pin would silently start resolving the real 1.0.0 the
+      # instant Phase 12 publishes it, defeating D-04's "pin now, flip explicitly in Phase 12"
+      # intent.
       #
-      # The nuget.config written here is the EXACT pattern the README documents (06-08), so it
-      # doubles as a living example: ClearTextPassword + %DBFTOOLS_READ_PAT%, NEVER a literal
-      # token -- NuGet substitutes it at restore time. Env-var substitution works ONLY with
-      # ClearTextPassword; the encrypted Password key is DPAPI-encrypted on Windows and
-      # unsupported on Linux/macOS, so it fails silently on any second machine (D-21). This file
-      # is written to a temp work dir ONLY -- never to the repo root (D-21 explicitly prohibits
-      # that; it would risk reordering source resolution for the repo's own restores).
-      - name: Restore DbfTools from the REAL private feed (AUTH-02)
-        # WR-01: same guard as AUTH-01 -- skip (never hard-fail) on fork / Dependabot PRs, which
-        # cannot see DBFTOOLS_READ_PAT by GitHub's design, so an empty PAT there is not a
-        # misconfiguration and must not permanently redden a required check. Same-repo pushes/PRs
-        # still hard-fail on an empty secret in the run: body below.
-        if: ${{ github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+      # AUTH-06/D-12: fully anonymous -- no PAT, no env: binding, no empty-secret guard, and no
+      # fork-PR/Dependabot if: skip-condition. That conditional existed solely because
+      # DBFTOOLS_READ_PAT was invisible to fork-originated PRs; an anonymous restore has no secret
+      # to be invisible, so every PR, including fork/Dependabot, now runs this step unconditionally.
+      #
+      # AUTH-07 (windows/pwsh half): wrapped in the D-09/D-10 pwsh backoff ladder tolerating
+      # nuget.org's documented indexing lag -- see the next task's rework of this same run: body.
+      - name: Restore DbfTools anonymously from nuget.org (net48 consumer, AUTH-04)
         shell: pwsh
-        env:
-          DBFTOOLS_READ_PAT: ${{ secrets.DBFTOOLS_READ_PAT }}
         run: |
-          if ([string]::IsNullOrEmpty($env:DBFTOOLS_READ_PAT)) {
-            Write-Error "DBFTOOLS_READ_PAT secret is empty or unset -- refusing to silently skip this check. Set the repository secret (see 06-02-SUMMARY.md)."
-            exit 1
-          }
-
-          $work  = Join-Path $env:RUNNER_TEMP 'realfeed-work'
-          $cache = Join-Path $env:RUNNER_TEMP 'realfeed-cache'
+          $work  = Join-Path $env:RUNNER_TEMP 'nugetorg-work'
+          $cache = Join-Path $env:RUNNER_TEMP 'nugetorg-cache'
           New-Item -ItemType Directory -Force -Path $work, $cache | Out-Null
 
-          # --- MATERIALIZE the same consumer used by the pack-smoke step, into a SEPARATE work
+          # --- MATERIALIZE the exact-pinned nuget.org consumer template into a SEPARATE work
           # dir -- then PROVE the copy actually happened (a copy step that silently no-ops must
           # not pass, False-Green #5). ---
-          Copy-Item 'PackSmoke\PackSmoke.csproj.template' (Join-Path $work 'PackSmoke.csproj')
+          Copy-Item 'PackSmoke\PackSmoke.NugetOrg.csproj.template' (Join-Path $work 'PackSmoke.csproj')
           Copy-Item 'PackSmoke\Program.cs' (Join-Path $work 'Program.cs')
           Copy-Item 'DbfToolsTests\smoke.dbf' (Join-Path $work 'smoke.dbf')
 
@@ -1175,23 +1164,18 @@ jobs:
           }
           Write-Host "Materialize step verified: all 3 files present at $work."
 
-          # --- CI-JOB-LOCAL nuget.config, written to the temp work dir ONLY (D-21) -- never the
-          # repo root. <clear /> first: restore has structurally nowhere else to resolve from but
-          # the real private feed below. ---
+          # --- CI-JOB-LOCAL nuget.config, written to the temp work dir ONLY -- never the repo
+          # root. <clear /> first: restore has structurally nowhere else to resolve from but the
+          # single anonymous nuget.org source below. No source-credentials block at all --
+          # anonymous, no PAT (D-12). ---
           $nugetConfigPath = Join-Path $work 'nuget.config'
           $nugetConfigLines = @(
             '<?xml version="1.0" encoding="utf-8"?>',
             '<configuration>',
             '  <packageSources>',
             '    <clear />',
-            '    <add key="github-dbftools" value="https://nuget.pkg.github.com/jbailey2900/index.json" />',
+            '    <add key="nugetorg" value="https://api.nuget.org/v3/index.json" />',
             '  </packageSources>',
-            '  <packageSourceCredentials>',
-            '    <github-dbftools>',
-            '      <add key="Username" value="jbailey2900" />',
-            '      <add key="ClearTextPassword" value="%DBFTOOLS_READ_PAT%" />',
-            '    </github-dbftools>',
-            '  </packageSourceCredentials>',
             '</configuration>'
           )
           Set-Content -Path $nugetConfigPath -Value $nugetConfigLines -Encoding UTF8
@@ -1203,34 +1187,37 @@ jobs:
           $env:NUGET_PACKAGES = $cache
 
           $work_csproj = Join-Path $work 'PackSmoke.csproj'
+
           dotnet restore $work_csproj --configfile $nugetConfigPath
           if ($LASTEXITCODE -ne 0) {
-            Write-Error "dotnet restore $work_csproj against the REAL private feed failed (exit $LASTEXITCODE). If AUTH-01 (the test job's curl -u check, in this same workflow run) passed 200, this is likely an AUTHORIZATION-shaped failure (403 / package not found despite existing) -- the token may need the repo scope in addition to read:packages for a private repo's feed (RESEARCH.md Pitfall 5). An AUTHENTICATION-shaped failure (401) with AUTH-01 passing would instead point at this nuget.config, not the token."
+            Write-Error "dotnet restore $work_csproj against anonymous nuget.org failed (exit $LASTEXITCODE)."
             exit 1
           }
 
           dotnet build $work_csproj -c Release --no-restore
           if ($LASTEXITCODE -ne 0) {
-            Write-Error "dotnet build $work_csproj failed (exit $LASTEXITCODE) after a successful restore from the real feed."
+            Write-Error "dotnet build $work_csproj failed (exit $LASTEXITCODE) after a successful restore from nuget.org."
             exit 1
           }
 
-          # --- Positive control: the package genuinely came DOWN from the real private feed into
-          # a cache that was empty moments ago. Do NOT hard-code 0.0.1-packtest -- Phase 7 will
-          # publish v1.0.0-rc1 and then v1.0.0, and this step must keep working against whatever
-          # version the feed currently resolves highest (the template floats Version="*-*"). ---
+          # --- Positive control: the package genuinely came DOWN from nuget.org into a cache that
+          # was empty moments ago, and resolved to the EXACT pinned rc -- not merely "some
+          # version". ---
           $dbfToolsCacheDir = Join-Path $cache 'dbftools'
           if (-not (Test-Path $dbfToolsCacheDir)) {
-            Write-Error "Redirected NUGET_PACKAGES cache has no 'dbftools' entry at $dbfToolsCacheDir -- restore did not pull from the real feed into the isolated cache."
+            Write-Error "Redirected NUGET_PACKAGES cache has no 'dbftools' entry at $dbfToolsCacheDir -- restore did not pull from nuget.org into the isolated cache."
             exit 1
           }
           $versionDirs = Get-ChildItem $dbfToolsCacheDir -Directory
-          if ($versionDirs.Count -lt 1) {
-            Write-Error "Redirected NUGET_PACKAGES cache's 'dbftools' entry has no version folder -- restore did not land a real package."
+          if ($versionDirs.Count -ne 1) {
+            Write-Error "Expected exactly 1 cached DbfTools version folder, found $($versionDirs.Count): $($versionDirs.Name -join ', ')"
             exit 1
           }
-          $resolvedVersion = $versionDirs[0].Name
-          Write-Host "Cache-isolation control passed: real-feed restore landed DbfTools $resolvedVersion into a previously-empty cache."
+          if ($versionDirs[0].Name -ne '1.0.0-rc.1') {
+            Write-Error "Cached DbfTools version is '$($versionDirs[0].Name)', expected the exact-pinned '1.0.0-rc.1' -- resolved something other than the intended pin."
+            exit 1
+          }
+          Write-Host "Cache-isolation control passed: anonymous nuget.org restore landed exactly DbfTools 1.0.0-rc.1 into a previously-empty cache."
 
           # --- Run the REAL exe. pwsh does NOT fail a step on a non-zero native exit code by
           # default -- $LASTEXITCODE must be checked explicitly, same doctrine as every other
@@ -1242,11 +1229,11 @@ jobs:
           }
           & $exe
           if ($LASTEXITCODE -ne 0) {
-            Write-Error "PackSmoke.exe exited $LASTEXITCODE -- ReadDbf<T>() field-value assertions failed against the REAL-feed package. See its output above."
+            Write-Error "PackSmoke.exe exited $LASTEXITCODE -- ReadDbf<T>() field-value assertions failed against the anonymously-restored nuget.org package. See its output above."
             exit 1
           }
 
-          Write-Host "AUTH-02 passed: restored DbfTools $resolvedVersion from the REAL private feed on a cache that was empty, using ONLY the documented nuget.config + %ENV_VAR% pattern, then built and RAN as net48 and read correct field values."
+          Write-Host "AUTH-04 passed: restored DbfTools 1.0.0-rc.1 anonymously from nuget.org on a cache that was empty, then built and RAN as net48 and read correct field values."
 
       # WR-04: BanPublishTrimmed (Directory.Build.props) is the ONLY control standing between a
       # trimmer and SILENT, exception-free DBF column mis-mapping -- DbfTools maps columns to CLR
