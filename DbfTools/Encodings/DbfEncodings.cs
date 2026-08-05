@@ -33,5 +33,23 @@ namespace DbfTools
         /// </summary>
         public static readonly Encoding Cp1252 =
             new SingleByteEncoding(CodePageTables.Cp1252Table, 1252, "windows-1252", "Western European (Windows)");
+
+        /// <summary>
+        /// IBM/OEM codepage 437 ("OEM United States", codepage 437) -- the original DOS OEM codepage
+        /// and a common dBASE-era encoding. Decodes and encodes the full 0x00-0xFF byte range with no
+        /// provider registration and no package reference required, on both .NET Framework 4.8 and
+        /// modern .NET.
+        /// </summary>
+        public static readonly Encoding Cp437 =
+            new SingleByteEncoding(CodePageTables.Cp437Table, 437, "ibm437", "OEM United States");
+
+        /// <summary>
+        /// IBM/OEM codepage 850 ("Western European (DOS)", codepage 850) -- the Western-European DOS
+        /// codepage and a common dBASE-era encoding. Decodes and encodes the full 0x00-0xFF byte range
+        /// with no provider registration and no package reference required, on both .NET Framework 4.8
+        /// and modern .NET.
+        /// </summary>
+        public static readonly Encoding Cp850 =
+            new SingleByteEncoding(CodePageTables.Cp850Table, 850, "ibm850", "Western European (DOS)");
     }
 }
