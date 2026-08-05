@@ -284,7 +284,12 @@ jobs:
           # apparent mismatch by lowering 77 would silently un-cover tests; raising 71 would turn the
           # net48 gate permanently red. If a leg's real count changes, RE-COUNT that leg against a
           # Release TRX and update ONLY its own floor.
-          TRX="$TRX" FLOOR=77 python3 - <<'PY'
+          #
+          # 13-04 RE-COUNT (2026-08-05): re-measured against a fresh Release TRX after Phase 13
+          # (codepage-decoding-core, plans 01-03) added its own test methods. Floor raised
+          # 77 -> 110 (net10.0: 110 passed / 110 total, verified locally). Strictly increased, never
+          # lowered, and NOT reconciled with the net48 floor below -- see IN-03 above.
+          TRX="$TRX" FLOOR=110 python3 - <<'PY'
           import os, sys, xml.etree.ElementTree as ET
           ns = {'t': 'http://microsoft.com/schemas/VisualStudio/TeamTest/2010'}
           c = ET.parse(os.environ['TRX']).getroot().find('.//t:ResultSummary/t:Counters', ns)
@@ -1284,7 +1289,13 @@ jobs:
           # DbfTools.CI.slnf) and some tests are framework-gated (#if NET). Do NOT equalize the two
           # floors -- doing so would either un-cover tests or redden this gate permanently. Re-count
           # the affected leg against a Release TRX and change only that leg's floor.
-          $FLOOR = 71
+          #
+          # 13-04 RE-COUNT (2026-08-05): re-measured against a fresh Release TRX after Phase 13
+          # (codepage-decoding-core, plans 01-03) added its own test methods. Floor raised
+          # 71 -> 104 (net48: 104 passed / 104 total, verified locally). Strictly increased, never
+          # lowered, and remains the SMALLER of the two per-TFM floors (110 net10.0 above), not
+          # reconciled with it -- see IN-03 above.
+          $FLOOR = 104
 
           $problems = @()
           if ($passed -lt $FLOOR)  { $problems += "passed=$passed is below the floor of $FLOOR -- net48 tests went missing" }
