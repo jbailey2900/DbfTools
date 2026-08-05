@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using System.Text;
 using DbfTools;
 using DbfToolsTests.Fixtures;
@@ -5,86 +7,165 @@ using DbfToolsTests.Fixtures;
 namespace DbfToolsTests
 {
     /// <summary>
-    /// Verifies <see cref="DbfEncodings.Cp1252"/> -- the public surface a consumer actually gets --
-    /// decodes and encodes identically to an independent BCL oracle across the full 0x00-0xFF byte
-    /// range, on both the net10.0 and net48 legs. Every assertion reads through
-    /// <see cref="DbfEncodings.Cp1252"/>, never through <c>CodePageTables</c> or
-    /// <c>SingleByteEncoding</c> directly (D-13-03).
+    /// Verifies all three shipped <see cref="DbfEncodings"/> public statics -- the surface a
+    /// consumer actually gets -- decode and encode identically to an independent BCL oracle across
+    /// the full 0x00-0xFF byte range, on both the net10.0 and net48 legs. Every assertion reads
+    /// through the public <see cref="DbfEncodings"/> statics, never through any internal
+    /// implementation type directly (D-13-03).
     /// </summary>
     [TestClass]
     public class SingleByteEncodingTests
     {
-        [TestMethod]
-        public void Cp1252_DecodesIdenticallyToOracle_AllBytes()
+        /// <summary>
+        /// Maps a codepage number to its public <see cref="DbfEncodings"/> static. Kept private so
+        /// every assertion in this class reads only the public surface (D-13-03) -- never an
+        /// internal implementation type directly, which would make the assertion circular against
+        /// the exact thing under test.
+        /// </summary>
+        private static Encoding GetPublicEncoding(int codePage)
         {
-            Encoding oracle = EncodingOracle.Strict(1252);
-            for (int b = 0; b <= 0xFF; b++)
+            switch (codePage)
             {
-                string expected = oracle.GetString(new[] { (byte)b });
-                string actual = DbfEncodings.Cp1252.GetString(new[] { (byte)b });
-                Assert.AreEqual(expected, actual, $"byte 0x{b:X2}");
+                case 1252:
+                    return DbfEncodings.Cp1252;
+                case 437:
+                    return DbfEncodings.Cp437;
+                case 850:
+                    return DbfEncodings.Cp850;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(codePage), codePage, "Unrecognised codepage in test data row.");
             }
         }
 
         [TestMethod]
-        public void Cp1252_EncodesIdenticallyToOracle_AllTableChars()
+        [DataRow(1252)]
+        [DataRow(437)]
+        [DataRow(850)]
+        public void DecodesIdenticallyToOracle_AllBytes(int codePage)
         {
-            Encoding oracle = EncodingOracle.Strict(1252);
+            Encoding oracle = EncodingOracle.Strict(codePage);
+            Encoding actualEncoding = GetPublicEncoding(codePage);
+
+            for (int b = 0; b <= 0xFF; b++)
+            {
+                string expected = oracle.GetString(new[] { (byte)b });
+                string actual = actualEncoding.GetString(new[] { (byte)b });
+                Assert.AreEqual(expected, actual, $"codepage {codePage}, byte 0x{b:X2}");
+            }
+        }
+
+        [TestMethod]
+        [DataRow(1252)]
+        [DataRow(437)]
+        [DataRow(850)]
+        public void EncodesIdenticallyToOracle_AllTableChars(int codePage)
+        {
+            Encoding oracle = EncodingOracle.Strict(codePage);
+            Encoding actualEncoding = GetPublicEncoding(codePage);
+
             for (int b = 0; b <= 0xFF; b++)
             {
                 char c = oracle.GetString(new[] { (byte)b })[0];
                 byte[] expected = oracle.GetBytes(new[] { c });
-                byte[] actual = DbfEncodings.Cp1252.GetBytes(new[] { c });
-                CollectionAssert.AreEqual(expected, actual, $"char from byte 0x{b:X2}");
+                byte[] actual = actualEncoding.GetBytes(new[] { c });
+                CollectionAssert.AreEqual(expected, actual, $"codepage {codePage}, char from byte 0x{b:X2}");
             }
         }
 
         [TestMethod]
-        public void Cp1252_RoundTrips_AllBytes_NoAsymmetry()
+        [DataRow(1252)]
+        [DataRow(437)]
+        [DataRow(850)]
+        public void RoundTrips_AllBytes_NoAsymmetry(int codePage)
         {
+            Encoding actualEncoding = GetPublicEncoding(codePage);
+
             for (int b = 0; b <= 0xFF; b++)
             {
-                string decoded = DbfEncodings.Cp1252.GetString(new[] { (byte)b });
-                byte[] reEncoded = DbfEncodings.Cp1252.GetBytes(decoded);
+                string decoded = actualEncoding.GetString(new[] { (byte)b });
+                byte[] reEncoded = actualEncoding.GetBytes(decoded);
 
-                Assert.AreEqual(1, reEncoded.Length, $"byte 0x{b:X2}");
-                Assert.AreEqual((byte)b, reEncoded[0], $"byte 0x{b:X2}");
+                Assert.AreEqual(1, reEncoded.Length, $"codepage {codePage}, byte 0x{b:X2}");
+                Assert.AreEqual((byte)b, reEncoded[0], $"codepage {codePage}, byte 0x{b:X2}");
             }
         }
 
         [TestMethod]
-        public void Cp1252_UnmappableChar_EncodesToQuestionMark()
+        [DataRow(1252)]
+        [DataRow(437)]
+        [DataRow(850)]
+        public void IsBijective_AllBytesDecodeToDistinctChars(int codePage)
         {
-            // U+0100 is not present in the cp1252 table (verified probe value per 13-RESEARCH.md).
-            byte[] bytes = DbfEncodings.Cp1252.GetBytes(new[] { '\u0100' });
+            Encoding actualEncoding = GetPublicEncoding(codePage);
+            var seen = new HashSet<char>();
+            var collisions = new List<string>();
 
-            Assert.AreEqual(1, bytes.Length);
-            Assert.AreEqual((byte)0x3F, bytes[0]);
+            for (int b = 0; b <= 0xFF; b++)
+            {
+                char c = actualEncoding.GetString(new[] { (byte)b })[0];
+                if (!seen.Add(c))
+                {
+                    collisions.Add($"0x{b:X2} -> U+{(int)c:X4}");
+                }
+            }
+
+            Assert.AreEqual(256, seen.Count, $"codepage {codePage} is not bijective; colliding entries: {string.Join(", ", collisions)}");
         }
 
         [TestMethod]
-        public void Cp1252_ZeroLengthInput_IsNotSpecialCased()
+        [DataRow(1252)]
+        [DataRow(437)]
+        [DataRow(850)]
+        public void UnmappableChar_EncodesToQuestionMark(int codePage)
         {
-            Assert.AreEqual(string.Empty, DbfEncodings.Cp1252.GetString(new byte[0]));
-            Assert.AreEqual(0, DbfEncodings.Cp1252.GetBytes(string.Empty).Length);
+            // U+0100 is not present in any of the three shipped tables (verified probe value per
+            // 13-RESEARCH.md).
+            Encoding actualEncoding = GetPublicEncoding(codePage);
+            byte[] bytes = actualEncoding.GetBytes(new[] { (char)0x0100 });
+
+            Assert.AreEqual(1, bytes.Length, $"codepage {codePage}");
+            Assert.AreEqual((byte)0x3F, bytes[0], $"codepage {codePage}");
         }
 
         [TestMethod]
-        public void Cp1252_CharCountAndByteCount_AreOneToOne()
+        [DataRow(1252)]
+        [DataRow(437)]
+        [DataRow(850)]
+        public void ZeroLengthInput_IsNotSpecialCased(int codePage)
         {
+            Encoding actualEncoding = GetPublicEncoding(codePage);
+
+            Assert.AreEqual(string.Empty, actualEncoding.GetString(new byte[0]), $"codepage {codePage}");
+            Assert.AreEqual(0, actualEncoding.GetBytes(string.Empty).Length, $"codepage {codePage}");
+        }
+
+        [TestMethod]
+        [DataRow(1252)]
+        [DataRow(437)]
+        [DataRow(850)]
+        public void CharCountAndByteCount_AreOneToOne(int codePage)
+        {
+            Encoding actualEncoding = GetPublicEncoding(codePage);
             char[] chars = "Hello, world!".ToCharArray();
-            byte[] bytes = DbfEncodings.Cp1252.GetBytes(chars);
+            byte[] bytes = actualEncoding.GetBytes(chars);
 
-            Assert.AreEqual(chars.Length, DbfEncodings.Cp1252.GetByteCount(chars, 0, chars.Length));
-            Assert.AreEqual(bytes.Length, DbfEncodings.Cp1252.GetCharCount(bytes, 0, bytes.Length));
+            Assert.AreEqual(chars.Length, actualEncoding.GetByteCount(chars, 0, chars.Length), $"codepage {codePage}");
+            Assert.AreEqual(bytes.Length, actualEncoding.GetCharCount(bytes, 0, bytes.Length), $"codepage {codePage}");
+            Assert.IsTrue(actualEncoding.IsSingleByte, $"codepage {codePage}");
         }
 
         [TestMethod]
-        public void Cp1252_ReportsExpectedMetadata()
+        [DataRow(1252, "windows-1252", "Western European (Windows)")]
+        [DataRow(437, "ibm437", "OEM United States")]
+        [DataRow(850, "ibm850", "Western European (DOS)")]
+        public void ReportsExpectedMetadata(int codePage, string expectedWebName, string expectedEncodingName)
         {
-            Assert.IsTrue(DbfEncodings.Cp1252.IsSingleByte);
-            Assert.AreEqual(1252, DbfEncodings.Cp1252.CodePage);
-            Assert.AreEqual("windows-1252", DbfEncodings.Cp1252.WebName);
+            Encoding actualEncoding = GetPublicEncoding(codePage);
+
+            Assert.IsTrue(actualEncoding.IsSingleByte, $"codepage {codePage}");
+            Assert.AreEqual(codePage, actualEncoding.CodePage);
+            Assert.AreEqual(expectedWebName, actualEncoding.WebName, $"codepage {codePage}");
+            Assert.AreEqual(expectedEncodingName, actualEncoding.EncodingName, $"codepage {codePage}");
         }
     }
 }
