@@ -934,6 +934,20 @@ jobs:
             return $Node.GetAttribute($AttrName)
           }
 
+          # PKG-01, check (8) helper: builds its own namespace manager from the DOCUMENT'S OWN
+          # NamespaceURI the same way check (5) does above, then selects every n:dependency element
+          # at ANY DEPTH under metadata -- a descendant XPath, not a child-only one, so both nuspec
+          # shapes are covered: the flat <dependencies><dependency/></dependencies> list AND the
+          # target-framework <dependencies><group><dependency/></group></dependencies> form. Returns
+          # the node LIST (not a bare boolean) so the caller can report how many leaked and, via
+          # each node's 'id' attribute, which ones.
+          function Get-NuspecDependencyNodes {
+            param($NuspecXmlDoc)
+            $depNsMgr = New-Object System.Xml.XmlNamespaceManager($NuspecXmlDoc.NameTable)
+            $depNsMgr.AddNamespace('n', $NuspecXmlDoc.DocumentElement.NamespaceURI)
+            return $NuspecXmlDoc.SelectNodes('//n:package/n:metadata//n:dependency', $depNsMgr)
+          }
+
           $problems = @()
 
           # --- (1) COUNT: exactly one .nupkg, zero .snupkg (D-04: GitHub Packages rejects symbol
@@ -950,7 +964,7 @@ jobs:
           }
 
           if ($nupkgs.Count -ne 1) {
-            $problems += "(2)-(7) SKIPPED: no single unambiguous .nupkg artifact to inspect."
+            $problems += "(2)-(8) SKIPPED: no single unambiguous .nupkg artifact to inspect."
           } else {
             $artifactName = $nupkgs[0].Name
 
@@ -1046,6 +1060,91 @@ jobs:
                     if (-not $readmeNode -or $readmeNode.InnerText -ne 'README.md') {
                       $problems += "(5) nuspec <readme> is '$(Get-SafeText $readmeNode)', expected 'README.md'."
                     }
+
+                    # --- (8) DEPENDENCY-EMPTINESS (PKG-01) -- the shipped nuspec must declare
+                    #     ZERO <dependency> elements, at any depth. A .nupkg is a build artifact,
+                    #     not code, so PKG-01 has no unit-testable surface; this CI step is the
+                    #     only mechanical place it can be proven (13-RESEARCH.md SS Validation
+                    #     Architecture). This phase is the first in the repository's history to add
+                    #     a package reference anywhere (System.Text.Encoding.CodePages, confined to
+                    #     DbfToolsTests.csproj's net10.0 leg only -- see D-13-09), which is exactly
+                    #     the shape that leaks.
+                    #
+                    #     Does NOT cover: <frameworkAssemblies> is a different nuspec concept
+                    #     (framework-provided assembly references, not NuGet package dependencies)
+                    #     and is not inspected by this check.
+                    #
+                    #     Proven BIDIRECTIONALLY, against three literal nuspec fragments, BEFORE it
+                    #     touches the real artifact -- Test-Sentinel above is regex-shaped and
+                    #     cannot express an XPath predicate, so this is the equivalent written
+                    #     inline. Each fragment carries the real nuspec xmlns
+                    #     (http://schemas.microsoft.com/packaging/2012/06/nuspec.xsd, confirmed
+                    #     against a real packed artifact) so the namespace-manager path is
+                    #     exercised, not bypassed. A sentinel mismatch means THIS GUARD is broken,
+                    #     not the repo, so it exits immediately -- same fatal-immediate doctrine as
+                    #     Test-Sentinel, not the accumulate-into-$problems doctrine used for real
+                    #     repo-state checks. Built line-by-line as a string array, not a multi-line
+                    #     heredoc: a heredoc embedded in THIS file's own `run: |` YAML block scalar
+                    #     previously broke parsing (see the AUTH-04 nuget.config step's own comment
+                    #     on this exact hazard) -- this avoids that shape entirely.
+                    $depSentinelNs = 'http://schemas.microsoft.com/packaging/2012/06/nuspec.xsd'
+                    $depSentinelViolatingLines = @(
+                      '<?xml version="1.0" encoding="utf-8"?>',
+                      "<package xmlns=""$depSentinelNs"">",
+                      '  <metadata>',
+                      '    <id>Sentinel</id>',
+                      '    <dependencies>',
+                      '      <group targetFramework=".NETStandard2.0">',
+                      '        <dependency id="System.Text.Encoding.CodePages" version="4.7.0" />',
+                      '      </group>',
+                      '    </dependencies>',
+                      '  </metadata>',
+                      '</package>'
+                    )
+                    [xml]$depSentinelViolating = ($depSentinelViolatingLines -join "`n")
+                    $depSentinelGoodALines = @(
+                      '<?xml version="1.0" encoding="utf-8"?>',
+                      "<package xmlns=""$depSentinelNs"">",
+                      '  <metadata>',
+                      '    <id>Sentinel</id>',
+                      '  </metadata>',
+                      '</package>'
+                    )
+                    [xml]$depSentinelGoodA = ($depSentinelGoodALines -join "`n")
+                    $depSentinelGoodBLines = @(
+                      '<?xml version="1.0" encoding="utf-8"?>',
+                      "<package xmlns=""$depSentinelNs"">",
+                      '  <metadata>',
+                      '    <id>Sentinel</id>',
+                      '    <dependencies>',
+                      '      <group targetFramework=".NETStandard2.0" />',
+                      '    </dependencies>',
+                      '  </metadata>',
+                      '</package>'
+                    )
+                    [xml]$depSentinelGoodB = ($depSentinelGoodBLines -join "`n")
+                    $depSentinelViolatingCount = (Get-NuspecDependencyNodes $depSentinelViolating).Count
+                    if ($depSentinelViolatingCount -le 0) {
+                      Write-Error "REPO-04 (8) sentinel FAILED: the known-violating fragment (a dependency nested inside a targetFramework group -- the exact leak shape PKG-01 fears) returned count $depSentinelViolatingCount, expected greater than 0. The dependency-node predicate is vacuous."
+                      exit 1
+                    }
+                    $depSentinelGoodACount = (Get-NuspecDependencyNodes $depSentinelGoodA).Count
+                    if ($depSentinelGoodACount -ne 0) {
+                      Write-Error "REPO-04 (8) sentinel FAILED: known-good fragment A (no <dependencies> element at all) returned count $depSentinelGoodACount, expected 0. The dependency-node predicate is over-broad."
+                      exit 1
+                    }
+                    $depSentinelGoodBCount = (Get-NuspecDependencyNodes $depSentinelGoodB).Count
+                    if ($depSentinelGoodBCount -ne 0) {
+                      Write-Error "REPO-04 (8) sentinel FAILED: known-good fragment B (an empty targetFramework group -- the adjacency case, which the real, unmodified DbfTools.nuspec also carries) returned count $depSentinelGoodBCount, expected 0. The dependency-node predicate wrongly rejects an empty group."
+                      exit 1
+                    }
+                    Write-Host "REPO-04 (8) sentinel passed: dependency-node predicate proven against one known-violating fragment (count > 0) and two known-good fragments including the empty-group adjacency case (count = 0 for both)."
+
+                    $depNodes = Get-NuspecDependencyNodes $nuspecXml
+                    if ($depNodes.Count -gt 0) {
+                      $leakedIds = ($depNodes | ForEach-Object { $_.GetAttribute('id') }) -join ', '
+                      $problems += "(8) nuspec declares $($depNodes.Count) dependency element(s) at depth (ids: $leakedIds) -- PKG-01 requires ZERO. A package reference has leaked from the build graph into the shipped DbfTools.nuspec."
+                    }
                   }
                 }
 
@@ -1115,7 +1214,7 @@ jobs:
             Write-Error ("REPO-04 guard FAILED ($($problems.Count) problem(s)):`n  - " + ($problems -join "`n  - "))
             exit 1
           }
-          Write-Host "REPO-04 guard passed (7 checks): $artifactName -- 1 nupkg/0 snupkg, shape+0.0.0-rejection sentinels proven, matches minver-cli's independent '$minverVersion', nuspec id/authors/description/repository(url+type+40-hex-commit)/license=MIT/readme all correct, dll+xml+README packed, EmbeddedPortablePdb present with $docCount document(s) all under /_/."
+          Write-Host "REPO-04 guard passed (8 checks): $artifactName -- 1 nupkg/0 snupkg, shape+0.0.0-rejection sentinels proven, matches minver-cli's independent '$minverVersion', nuspec id/authors/description/repository(url+type+40-hex-commit)/license=MIT/readme all correct, dll+xml+README packed, EmbeddedPortablePdb present with $docCount document(s) all under /_/, and the nuspec declares ZERO dependency entries (PKG-01, sentinel-proven non-vacuous)."
 
       # WR-09: FolderProfile.pubxml is a committed BUILD INPUT that nothing in CI ever executed, so
       # any drift in it was undetectable. It hard-coded <TargetFramework>net10.0</TargetFramework>,
