@@ -26,6 +26,10 @@ property name) or to an ADO.NET `DataTable`.
   silently returning an empty or partial result.
 - **Single assembly, two runtimes** — one `netstandard2.0` build serves both .NET Framework 4.8
   and modern .NET.
+- **Codepage-aware `'C'` fields** — `'C'` (character) fields decode through a codepage rather than
+  plain ASCII; when the file's own header names a codepage this library ships, that codepage is
+  used automatically, with no configuration required from the caller. See
+  [Character encoding](#character-encoding).
 
 ## Supported Target Frameworks
 
@@ -49,7 +53,7 @@ file, validate the DBF header and field descriptors up front, and skip records f
 (`0x2A`). A structurally valid file with zero records returns an **empty** result from either
 path — that is not an error, and neither path throws for it.
 
-### `DbfReader.ReadDbf<T>(string dbfFile)` — generic mapping (what Crossbow calls)
+### `DbfReader.ReadDbf<T>(string dbfFile)` — generic mapping
 
 ```csharp
 public static List<T> ReadDbf<T>(string dbfFile) where T : new()
@@ -89,9 +93,8 @@ DataTable table = DbfReader.ReadDataTable(@"C:\data\customers.dbf");
 
 `ReadDbf<T>()` **trims** padded `'C'` (character) string fields before assigning them to a
 property. `ReadDataTable()` does **not** trim — `'C'` values come back space-padded to the
-field's declared width. This is a pinned, by-design difference between the two readers (Phase 2,
-`EdgeCaseTests.PaddedStringFields_*`), not a bug. A consumer reading via `ReadDataTable()` who
-wants trimmed strings must call `.Trim()` themselves.
+field's declared width. This is a pinned, by-design difference between the two readers, not a bug.
+A consumer reading via `ReadDataTable()` who wants trimmed strings must call `.Trim()` themselves.
 
 ### Error contract
 
@@ -116,9 +119,77 @@ Both reader paths share one failure contract:
 The library also contains a schema/min-max-statistics reader, `DbfFieldReader`, which computes
 per-field min/max values for numeric columns. It is declared `internal` in the current source and
 is **not part of this package's public API surface** — an external consumer cannot reference it at
-all, and no usage example is shown here for that reason. This is a deliberate, documented gap
-against the original v1.0.0 usage-tour goal (finding #4): making the type `public` is a library
-source change, and that is out of scope for this documentation phase.
+all, and no usage example is shown here for that reason.
+
+## Character encoding
+
+`'C'` (character) fields are decoded using a single-byte codepage. `'N'`, `'D'`, `'F'` and `'L'`
+fields are unaffected — every legal byte in those types is ASCII by definition.
+
+The codepage used for a `'C'` field is resolved in this order:
+
+1. **An `Encoding` you pass explicitly** to the two-argument overload wins outright.
+2. **Otherwise, the codepage named by the file's own header language-driver byte** (byte 29) —
+   when that byte names one of the three codepages this library ships.
+3. **Otherwise, cp1252.** This covers both the unset value `0x00` and any header byte naming a
+   codepage this library does not ship.
+
+You get all of this from the one-argument call — `DbfReader.ReadDbf<T>(path)` reads the header
+byte and falls back on its own; no opt-in, no configuration.
+
+The three built-in codepages are exposed as public `Encoding` statics — `DbfEncodings.Cp1252`,
+`DbfEncodings.Cp437`, `DbfEncodings.Cp850` — each usable on both .NET Framework 4.8 and modern .NET
+with no provider registration and no package reference. They live in the root `DbfTools` namespace,
+so a consumer already writing `using DbfTools;` to reach `DbfReader` needs no second `using`
+directive.
+
+### Passing your own encoding
+
+```csharp
+public static List<T> ReadDbf<T>(string dbfFile, Encoding encoding) where T : new()
+public static DataTable ReadDataTable(string dbfFile, Encoding encoding)
+```
+
+Both overloads decode every `'C'` field with the `Encoding` you pass instead of resolving one from
+the file's header — rung 1 of the order above. Passing a `null` encoding throws
+`ArgumentNullException` before any file is opened.
+
+```csharp
+using DbfTools;
+
+List<Customer> customers =
+    DbfReader.ReadDbf<Customer>(@"C:\data\customers.dbf", DbfEncodings.Cp437);
+DataTable table = DbfReader.ReadDataTable(@"C:\data\customers.dbf", DbfEncodings.Cp437);
+```
+
+### Codepages this library does not ship
+
+A file whose header honestly names cp852, cp1250 or cp1251 (or any other codepage this library
+does not ship) falls through to the cp1252 fallback and decodes **plausible-looking and wrong**
+for every byte where the two codepages differ — no exception, no warning, no diagnostic.
+
+The working fix: reference `System.Text.Encoding.CodePages` in the *consuming* application,
+register the provider once, and pass the real codepage to the two-argument overload:
+
+```csharp
+using System.Text;
+
+Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+List<Item> items = DbfReader.ReadDbf<Item>(@"C:\data\items.dbf", Encoding.GetEncoding(852));
+```
+
+DbfTools never does this itself: registering a codepage provider mutates process-global encoding
+state on the host application's behalf, and the call succeeds on .NET Framework while throwing on
+modern .NET when no provider is registered — so the same file would decode differently depending
+on which runtime opened it, which is exactly the kind of silent, per-runtime divergence this
+release exists to remove.
+
+Resolution is driven only by what the file *declares* about itself through its header
+language-driver byte, never by guessing from record content — a wrong guess would reintroduce the
+same silent corruption this behaviour exists to remove. Upgrading from `1.0.0` changes only values
+that were already wrong: ASCII and cp1252 decode identically for every byte in `0x00`–`0x7F`, so
+pure-ASCII `'C'` content is byte-for-byte unchanged, and only bytes above `0x7F` — which previously
+came back as `?` — decode differently.
 
 ## License
 
