@@ -41,6 +41,11 @@ namespace DbfTools
         /// </exception>
         public static List<T> ReadDbf<T>(string dbfFile) where T : new()
         {
+            return ReadDbfCore<T>(dbfFile, null);
+        }
+
+        private static List<T> ReadDbfCore<T>(string dbfFile, Encoding? callerEncoding) where T : new()
+        {
             var records = new List<T>();
 
             // A missing file throws its own native FileNotFoundException here, unwrapped (D-02/D-03):
@@ -54,6 +59,7 @@ namespace DbfTools
             DbfPrologue prologue = DbfPrologueReader.Read(br);
             DbfHeader header = prologue.Header;
             List<FieldDescriptor> fields = prologue.Fields;
+            Encoding charEncoding = ResolveCharEncoding(callerEncoding, header);
 
             for (int counter = 0; counter <= header.numRecords - 1; counter++)
             {
@@ -156,7 +162,7 @@ namespace DbfTools
                             break;
 
                         case 'C': // String
-                            string stringValue = Encoding.ASCII.GetString(recReader.ReadBytes(field.fieldLen))
+                            string stringValue = charEncoding.GetString(recReader.ReadBytes(field.fieldLen))
                                 .Trim();
                             if (property != null && property.PropertyType == typeof(string))
                             {
