@@ -1592,6 +1592,69 @@ jobs:
             exit 1
           }
 
+          # --- D-14-06 part 2 (T-14-11/T-14-12): substitute THIS BRANCH's freshly built
+          # DbfTools.dll into the pinned-1.0.0 consumer's own output folder, then re-run its
+          # already-compiled PackSmoke.exe WITHOUT recompiling -- the real cross-version link
+          # proof a reflection test (BinaryCompatibilityTests.cs) structurally cannot produce.
+          # Crossbow's entire cutover premise (XBOW-01) is "swap the DLL, do not touch the code",
+          # and this is where that premise stops being an argument and becomes a check. Runs
+          # AFTER the pass above so AUTH-04's own baseline (anonymous restore of the real 1.0.0
+          # package) stays intact -- this adds the compatibility claim on top of a known-good
+          # baseline rather than replacing it. ---
+          $srcDll = 'DbfTools\bin\Release\netstandard2.0\DbfTools.dll'
+          $dstDll = Join-Path $work 'bin\Release\net48\DbfTools.dll'
+
+          # netstandard2.0 because that is DbfTools.csproj's ONLY target framework (produced by
+          # the "Build (full solution)" step earlier in this job); net48 because that is
+          # PackSmoke.exe's own target framework, and its restored copy of the library landed
+          # beside it there. These two paths carry different target-framework segments and are
+          # easy to transpose -- a copy into the wrong folder would silently no-op and the
+          # "proof" would test nothing.
+          if (-not (Test-Path $srcDll)) {
+            Write-Error "T-14-11: source DbfTools.dll not found at $srcDll -- expected the 'Build (full solution)' step above to have produced it."
+            exit 1
+          }
+          if (-not (Test-Path $dstDll)) {
+            Write-Error "T-14-11: destination DbfTools.dll not found at $dstDll -- expected the anonymous nuget.org restore above to have placed the restored 1.0.0 assembly there."
+            exit 1
+          }
+
+          # Record the restored 1.0.0 assembly's identity BEFORE the copy, so the substitution
+          # can be PROVEN rather than assumed -- the same materialize-step-verified doctrine this
+          # step already applies to its three copied files above, defending this repo's
+          # documented False-Green #5 class.
+          $preLength  = (Get-Item $dstDll).Length
+          $preVersion = (Get-Item $dstDll).VersionInfo.FileVersion
+          Write-Host "Pre-substitution: $dstDll -- Length=$preLength FileVersion=$preVersion"
+
+          # Copy THIS BRANCH's library over the restored 1.0.0 one, in place. Do NOT run
+          # dotnet build or dotnet restore afterward (T-14-12): PackSmoke.exe's IL must remain
+          # exactly what was compiled against 1.0.0 -- a rebuild would silently convert this LINK
+          # proof into a RECOMPILE proof, a different and much weaker claim.
+          Copy-Item -Force $srcDll $dstDll
+
+          $postLength  = (Get-Item $dstDll).Length
+          $postVersion = (Get-Item $dstDll).VersionInfo.FileVersion
+          Write-Host "Post-substitution: $dstDll -- Length=$postLength FileVersion=$postVersion"
+
+          if ($postLength -eq $preLength -and $postVersion -eq $preVersion) {
+            Write-Error "T-14-11: substitution did not change the destination assembly (Length and FileVersion both unchanged) -- the copy silently no-op'd and this proof would have tested nothing."
+            exit 1
+          }
+
+          # Re-run the ALREADY-COMPILED exe -- the same $exe resolved above -- and check its
+          # exit code explicitly (pwsh does NOT fail a step on a non-zero native exit code by
+          # default, same doctrine as every other guard in this job). A non-zero exit, a
+          # System.MissingMethodException, or a System.IO.FileLoadException here is the actual
+          # API-03 regression signal.
+          & $exe
+          if ($LASTEXITCODE -ne 0) {
+            Write-Error "API-03 REGRESSION: an assembly compiled against DbfTools 1.0.0 could not link or run against this branch's freshly built library. PackSmoke.exe exited $LASTEXITCODE after the DLL substitution -- see its output above for a MissingMethodException/FileLoadException or a field-value assertion failure."
+            exit 1
+          }
+
+          Write-Host "D-14-06 part 2 passed: an assembly compiled against DbfTools 1.0.0 (PackSmoke.exe, not recompiled since) linked and ran correctly against this branch's freshly built DbfTools.dll, substituted in place with no recompilation."
+
           Write-Host "AUTH-04 passed: restored DbfTools 1.0.0 anonymously from nuget.org on a cache that was empty, then built and RAN as net48 and read correct field values."
 
       # WR-04: BanPublishTrimmed (Directory.Build.props) is the ONLY control standing between a
