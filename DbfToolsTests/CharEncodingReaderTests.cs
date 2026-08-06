@@ -225,6 +225,127 @@ namespace DbfToolsTests
         }
 
         [TestMethod]
+        public void LanguageByteSet_ReadThroughOneArgumentOverload_DecodesViaCp437FromHeaderByte()
+        {
+            // ENC-03 (reader-wiring half): the header language byte 0x01 maps to cp437 (D-13-13's
+            // cited LDID table). Byte 0x91 decodes to U+00E6 ('ae') under cp437 -- this is the first
+            // fixture in the phase to exercise WithLanguage, so it also proves the builder writes
+            // header byte 29 and the reader actually reads it.
+            string path = new DbfFileBuilder()
+                .WithLanguage(0x01)
+                .WithField("LONGNAME", 'C', 25)
+                .WithRecord(false, new byte[] { 0x41, 0x91, 0x42 })
+                .BuildToTempFile();
+
+            try
+            {
+                List<CharRecord> records = DbfReader.ReadDbf<CharRecord>(path);
+
+                Assert.AreEqual(1, records.Count);
+                Assert.AreEqual("A\u00E6B", records[0].LONGNAME);
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+
+        [TestMethod]
+        public void CallerEncoding_OverridesHeaderByteOnBothReaders_ProvenByThreeWayContrast()
+        {
+            // ENC-02, API-01, API-02: ONE fixture, read three ways. cp437-vs-cp1252 is the load-bearing
+            // pairing -- both disagree at byte 0x91 (U+00E6 vs U+2018), unlike cp437-vs-cp850 which
+            // agree there and would let a broken override pass by coincidence.
+            string path = new DbfFileBuilder()
+                .WithLanguage(0x01)
+                .WithField("LONGNAME", 'C', 25)
+                .WithRecord(false, new byte[] { 0x41, 0x91, 0x42 })
+                .BuildToTempFile();
+
+            try
+            {
+                // 1. One-argument overload: header byte 0x01 -> cp437.
+                List<CharRecord> viaHeader = DbfReader.ReadDbf<CharRecord>(path);
+                Assert.AreEqual("A\u00E6B", viaHeader[0].LONGNAME);
+
+                // 2. Caller-supplied cp1252 overrides the header byte.
+                List<CharRecord> viaCallerGeneric = DbfReader.ReadDbf<CharRecord>(path, DbfEncodings.Cp1252);
+                Assert.AreEqual("A\u2018B", viaCallerGeneric[0].LONGNAME);
+
+                // 3. Same override through the DataTable path, untrimmed (ENC-10): 3 content chars +
+                // 22 trailing spaces to fill the declared 25-char width.
+                DataTable viaCallerDataTable = DbfReader.ReadDataTable(path, DbfEncodings.Cp1252);
+                string expected = "A\u2018B" + new string(' ', 22);
+                Assert.AreEqual(25, expected.Length);
+                Assert.AreEqual(expected, viaCallerDataTable.Rows[0]["LONGNAME"]);
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+
+        [TestMethod]
+        public void NullEncoding_OnGenericOverload_ThrowsArgumentNullExceptionNamingEncodingParameter()
+        {
+            // D-14-03: ThrowsExactly (not Throws) pins "native and unwrapped, never a
+            // DbfFormatException" -- it fails if a derived exception type is thrown instead.
+            string path = new DbfFileBuilder()
+                .WithField("LONGNAME", 'C', 25)
+                .WithRecord(false, "irrelevant")
+                .BuildToTempFile();
+
+            try
+            {
+                ArgumentNullException ex = Assert.ThrowsExactly<ArgumentNullException>(
+                    () => DbfReader.ReadDbf<CharRecord>(path, null!));
+
+                Assert.AreEqual("encoding", ex.ParamName);
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+
+        [TestMethod]
+        public void NullEncoding_OnDataTableOverload_ThrowsArgumentNullExceptionNamingEncodingParameter()
+        {
+            string path = new DbfFileBuilder()
+                .WithField("LONGNAME", 'C', 25)
+                .WithRecord(false, "irrelevant")
+                .BuildToTempFile();
+
+            try
+            {
+                ArgumentNullException ex = Assert.ThrowsExactly<ArgumentNullException>(
+                    () => DbfReader.ReadDataTable(path, null!));
+
+                Assert.AreEqual("encoding", ex.ParamName);
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+
+        [TestMethod]
+        public void NullEncoding_WithNonExistentPath_ThrowsArgumentNullExceptionNotFileNotFoundException()
+        {
+            // D-14-04: the guard must beat the I/O. A GUID-based path that is deliberately never
+            // created, combined with a null encoding, must surface ArgumentNullException -- the only
+            // assertion that actually distinguishes "argument validation runs first" from "argument
+            // validation runs somewhere".
+            string missingPath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}-missing.dbf");
+            Assert.IsFalse(File.Exists(missingPath));
+
+            Assert.ThrowsExactly<ArgumentNullException>(
+                () => DbfReader.ReadDbf<CharRecord>(missingPath, null!));
+            Assert.ThrowsExactly<ArgumentNullException>(
+                () => DbfReader.ReadDataTable(missingPath, null!));
+        }
+
+        [TestMethod]
         public void KnownGoodAsciiValue_AnchorBayTrading_ReadsUnpaddedThroughGenericAndPaddedThroughDataTable()
         {
             // The human-legible companion to the two exhaustive range tests above: the exact ASCII
