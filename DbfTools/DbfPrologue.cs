@@ -50,8 +50,8 @@ namespace DbfTools
 
     /// <summary>
     /// The single implementation of the DBF header + field-descriptor read and its structural
-    /// validation, shared by ALL THREE readers (<see cref="DbfReader.ReadDbf{T}"/>,
-    /// <see cref="DbfReader.ReadDataTable"/>, and <see cref="DbfFieldReader.ReadDbf"/>).
+    /// validation, shared by ALL THREE readers (<see cref="DbfReader.ReadDbf{T}(string)"/>,
+    /// <see cref="DbfReader.ReadDataTable(string)"/>, and <see cref="DbfFieldReader.ReadDbf"/>).
     /// </summary>
     /// <remarks>
     /// This prologue was previously triplicated verbatim -- comments and all -- across the three

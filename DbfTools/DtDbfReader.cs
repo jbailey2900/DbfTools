@@ -35,6 +35,61 @@ namespace DbfTools
             return ReadDataTableCore(dbfFile, null);
         }
 
+        /// <summary>
+        /// Reads a DBF file exactly like <see cref="ReadDataTable(string)"/>, except <paramref name="encoding"/>
+        /// decodes every 'C' field, overriding both the header's language-driver byte
+        /// (<see cref="Structs.DbfHeader.language"/>) and the cp1252 fallback (ENC-02).
+        /// </summary>
+        /// <remarks>
+        /// Intended audience: a file whose header honestly names a codepage this library does not ship
+        /// (for example 852 or 1250). Without this overload such a file decodes as cp1252, which is
+        /// plausible-looking and wrong for the bytes that differ from cp1252 -- deliberate (D-13-04),
+        /// because the alternative (calling the BCL's codepage-lookup factory) succeeds on net48 and
+        /// throws on net10.0, making the same file decode differently per runtime. A caller who knows
+        /// the true codepage registers the provider in their OWN application and passes the resulting
+        /// <see cref="Encoding"/> here.
+        ///
+        /// The one-argument <see cref="ReadDataTable(string)"/> overload is NOT deprecated by this one:
+        /// it already auto-resolves from the header byte (falling back to cp1252) and remains the
+        /// correct call for a caller who does not know the file's true codepage.
+        /// </remarks>
+        /// <param name="dbfFile">The path to the DBF file to read.</param>
+        /// <param name="encoding">
+        /// The encoding to decode every 'C' field with. Must not be <see langword="null"/> -- an
+        /// explicit null carries no meaning the one-argument overload does not already serve more
+        /// clearly, so it is rejected rather than treated as "no preference".
+        /// </param>
+        /// <returns>
+        /// A <see cref="DataTable"/> whose <see cref="DataTable.TableName"/> is the file name without
+        /// its extension. A structurally valid file containing zero records returns a table with the
+        /// correct columns and ZERO rows -- this is not an error and does not throw.
+        /// </returns>
+        /// <exception cref="ArgumentNullException">
+        /// <paramref name="encoding"/> is <see langword="null"/>. This is a native, unwrapped exception,
+        /// thrown before any file I/O -- a null argument is a caller bug, not a file defect, so it must
+        /// never become a <see cref="DbfFormatException"/> (D-14-03, D-14-04).
+        /// </exception>
+        /// <exception cref="FileNotFoundException">
+        /// The file at <paramref name="dbfFile"/> does not exist. This is a native, unwrapped exception
+        /// -- the parser never read a byte, so wrapping it in <see cref="DbfFormatException"/> would
+        /// misrepresent what failed.
+        /// </exception>
+        /// <exception cref="DbfFormatException">
+        /// The file was opened but its bytes do not parse as a structurally valid DBF file (for example,
+        /// a truncated header, a missing field descriptor terminator, or a field whose type byte the
+        /// reader cannot decode). <see cref="DbfFormatException.Reason"/> identifies which specific
+        /// defect was detected.
+        /// </exception>
+        public static DataTable ReadDataTable(string dbfFile, Encoding encoding)
+        {
+            if (encoding == null)
+            {
+                throw new ArgumentNullException(nameof(encoding));
+            }
+
+            return ReadDataTableCore(dbfFile, encoding);
+        }
+
         private static DataTable ReadDataTableCore(string dbfFile, Encoding? callerEncoding)
         {
             var dt = new DataTable();
