@@ -217,8 +217,18 @@ namespace DbfTools
                             break;
 
                         case 'C': // String
+                            // Trim(' '), NOT Trim(): 'C' fields are space-padded to their declared
+                            // width, so ASCII 0x20 is the only character that is ever padding. The
+                            // no-argument Trim() strips any UNICODE whitespace, and cp1252 0xA0 /
+                            // cp437 0xFF / cp850 0xFF all decode to U+00A0 (NO-BREAK SPACE), which
+                            // Char.IsWhiteSpace treats as trimmable -- so a genuine content byte at
+                            // the string's edge was silently deleted. Under ASCII those bytes became
+                            // '?' (not whitespace), so this only became reachable once codepage
+                            // decoding landed. Both ends are still trimmed: narrowing the character
+                            // set is the whole fix, and changing WHICH ends are trimmed would be a
+                            // second, unrelated behaviour change.
                             string stringValue = charEncoding.GetString(recReader.ReadBytes(field.fieldLen))
-                                .Trim();
+                                .Trim(' ');
                             if (property != null && property.PropertyType == typeof(string))
                             {
                                 property.SetValue(record, stringValue, null);

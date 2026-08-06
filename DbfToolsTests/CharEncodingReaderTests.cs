@@ -371,5 +371,87 @@ namespace DbfToolsTests
                 File.Delete(path);
             }
         }
+
+        [TestMethod]
+        public void Cp1252Fallback_TrailingNoBreakSpaceByte_SurvivesPaddingRemovalInReadDbfGeneric()
+        {
+            // Regression guard for 14-REVIEW.md WR-01. cp1252 0xA0 decodes to U+00A0 (NO-BREAK
+            // SPACE), which Char.IsWhiteSpace -- and therefore String.Trim() -- treats as trimmable.
+            // Placing that byte LAST in the content (not interior, as the tracer tests deliberately
+            // do) is what distinguishes padding removal from content destruction: 'A' 0xA0 followed
+            // by 21 bytes of 0x20 padding must yield "A\u00A0", never "A".
+            //
+            // This was unreachable before codepage decoding landed -- Encoding.ASCII mapped 0xA0 to
+            // '?', which is not whitespace and so survived Trim() intact.
+            string path = new DbfFileBuilder()
+                .WithField("LONGNAME", 'C', 25)
+                .WithRecord(false, new byte[] { 0x41, 0xA0 })
+                .BuildToTempFile();
+
+            try
+            {
+                List<CharRecord> records = DbfReader.ReadDbf<CharRecord>(path);
+
+                Assert.AreEqual(1, records.Count);
+                Assert.AreEqual("A\u00A0", records[0].LONGNAME);
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+
+        [TestMethod]
+        public void Cp437_TrailingByteDecodingToNoBreakSpace_SurvivesPaddingRemovalInReadDbfGeneric()
+        {
+            // Same defect class as above via the header-language-byte path rather than the fallback:
+            // LDID 0x01 selects cp437, whose 0xFF entry is also U+00A0. Proves the fix is a property
+            // of the trimming rule itself, not of one codepage table.
+            string path = new DbfFileBuilder()
+                .WithLanguage(0x01)
+                .WithField("LONGNAME", 'C', 25)
+                .WithRecord(false, new byte[] { 0x41, 0xFF })
+                .BuildToTempFile();
+
+            try
+            {
+                List<CharRecord> records = DbfReader.ReadDbf<CharRecord>(path);
+
+                Assert.AreEqual(1, records.Count);
+                Assert.AreEqual("A\u00A0", records[0].LONGNAME);
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+
+        [TestMethod]
+        public void PaddingRemoval_StripsAsciiSpaceFromBothEndsButLeavesNonBreakingSpace()
+        {
+            // Pins the exact semantics Trim(' ') gives the 'C' arm, so a future change back to the
+            // no-argument Trim() fails loudly here rather than silently eating data.
+            //
+            // The fix deliberately narrowed only the CHARACTER SET (Unicode whitespace -> ASCII
+            // 0x20), not which ends are trimmed: leading ASCII spaces are still stripped, exactly as
+            // before this phase. 0x20 0x41 0xA0 therefore yields "A" + U+00A0 -- leading pad gone,
+            // trailing no-break space kept.
+            string path = new DbfFileBuilder()
+                .WithField("LONGNAME", 'C', 25)
+                .WithRecord(false, new byte[] { 0x20, 0x41, 0xA0 })
+                .BuildToTempFile();
+
+            try
+            {
+                List<CharRecord> records = DbfReader.ReadDbf<CharRecord>(path);
+
+                Assert.AreEqual(1, records.Count);
+                Assert.AreEqual("A\u00A0", records[0].LONGNAME);
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
     }
 }
