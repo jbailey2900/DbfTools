@@ -1,4 +1,5 @@
 using System.Data;
+using System.Text;
 using DbfTools;
 using DbfToolsTests.Fixtures;
 
@@ -25,6 +26,18 @@ namespace DbfToolsTests
             public string NAME { get; set; } = string.Empty;
             public int QTY { get; set; }
             public DateTime WHEN { get; set; }
+        }
+
+        /// <summary>File-local fixture POCO for the ENC-07 printable-ASCII generic-path case.</summary>
+        internal class AsciiRecord
+        {
+            public string TEXT { get; set; } = string.Empty;
+        }
+
+        /// <summary>File-local fixture POCO for the ENC-07/ENC-10 known-good realistic-value case.</summary>
+        internal class NameOnlyRecord
+        {
+            public string NAME { get; set; } = string.Empty;
         }
 
         [TestMethod]
@@ -143,6 +156,94 @@ namespace DbfToolsTests
                 Assert.AreEqual(1, dataTable.Rows.Count);
                 Assert.AreEqual(12345L, dataTable.Rows[0]["QTY"]);
                 Assert.AreEqual(new DateTime(2024, 3, 15), dataTable.Rows[0]["WHEN"]);
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+
+        [TestMethod]
+        public void PureAsciiContent_FullRangeThroughReadDataTable_IsByteIdenticalToEncodingAscii()
+        {
+            // ENC-07: this is D-ENC-02's "bug fix, not breaking change" claim made testable rather than
+            // asserted. Every byte 0x00-0x7F, in order, through a width-128 'C' field (so PadRightBytes
+            // adds no padding and the DataTable path's lack of trimming lets the control-character
+            // edges through the assertion too).
+            byte[] asciiRange = new byte[128];
+            for (int i = 0; i < asciiRange.Length; i++)
+            {
+                asciiRange[i] = (byte)i;
+            }
+
+            string path = new DbfFileBuilder()
+                .WithField("ASCIIALL", 'C', 128)
+                .WithRecord(false, asciiRange)
+                .BuildToTempFile();
+
+            try
+            {
+                DataTable table = DbfReader.ReadDataTable(path);
+
+                Assert.AreEqual(1, table.Rows.Count);
+                Assert.AreEqual(Encoding.ASCII.GetString(asciiRange), table.Rows[0]["ASCIIALL"]);
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+
+        [TestMethod]
+        public void PrintableAsciiContent_ThroughReadDbfGeneric_MatchesEncodingAsciiWithTrimAsNoOp()
+        {
+            // ENC-07, generic-path companion: bytes 0x21-0x7E contain no whitespace anywhere, so
+            // .Trim() cannot mask a difference at either edge -- the trimming reader is covered by the
+            // same identity claim as the non-trimming one above.
+            var printableAscii = new byte[0x7E - 0x21 + 1];
+            for (int i = 0; i < printableAscii.Length; i++)
+            {
+                printableAscii[i] = (byte)(0x21 + i);
+            }
+
+            string path = new DbfFileBuilder()
+                .WithField("TEXT", 'C', (byte)printableAscii.Length)
+                .WithRecord(false, printableAscii)
+                .BuildToTempFile();
+
+            try
+            {
+                List<AsciiRecord> records = DbfReader.ReadDbf<AsciiRecord>(path);
+
+                Assert.AreEqual(1, records.Count);
+                Assert.AreEqual(Encoding.ASCII.GetString(printableAscii), records[0].TEXT);
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+
+        [TestMethod]
+        public void KnownGoodAsciiValue_AnchorBayTrading_ReadsUnpaddedThroughGenericAndPaddedThroughDataTable()
+        {
+            // The human-legible companion to the two exhaustive range tests above: the exact ASCII
+            // string PackSmoke/Program.cs already asserts against elsewhere in this repo (ENC-07,
+            // ENC-10).
+            string path = new DbfFileBuilder()
+                .WithField("NAME", 'C', 25)
+                .WithRecord(false, "Anchor Bay Trading")
+                .BuildToTempFile();
+
+            try
+            {
+                List<NameOnlyRecord> generic = DbfReader.ReadDbf<NameOnlyRecord>(path);
+                Assert.AreEqual(1, generic.Count);
+                Assert.AreEqual("Anchor Bay Trading", generic[0].NAME);
+
+                DataTable dataTable = DbfReader.ReadDataTable(path);
+                Assert.AreEqual(1, dataTable.Rows.Count);
+                Assert.AreEqual("Anchor Bay Trading".PadRight(25), dataTable.Rows[0]["NAME"]);
             }
             finally
             {
