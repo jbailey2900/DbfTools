@@ -34,6 +34,7 @@ namespace DbfToolsTests.Fixtures
         private byte _updateYear = 0x00;
         private byte _updateMonth = 0x01;
         private byte _updateDay = 0x01;
+        private byte _language = 0x00;
 
         private short? _headerLenOverride;
         private short? _recordLenOverride;
@@ -42,6 +43,12 @@ namespace DbfToolsTests.Fixtures
         public DbfFileBuilder WithVersion(byte version)
         {
             _version = version;
+            return this;
+        }
+
+        public DbfFileBuilder WithLanguage(byte language)
+        {
+            _language = language;
             return this;
         }
 
@@ -116,7 +123,7 @@ namespace DbfToolsTests.Fixtures
             WriteInt32LE(ms, 0);   // reserved2
             WriteZeros(ms, 8);     // reserved3 (Int64)
             ms.WriteByte(0);       // MDX
-            ms.WriteByte(0);       // language
+            ms.WriteByte(_language);
             WriteInt16LE(ms, 0);   // reserved4
 
             // --- field descriptors (32 bytes each) ---
@@ -216,6 +223,10 @@ namespace DbfToolsTests.Fixtures
                     return PadLeftAscii(FormatNumeric(field, value), field.Len);
 
                 case 'C':
+                    if (value is byte[] rawBytes)
+                    {
+                        return PadRightBytes(rawBytes, field.Len);
+                    }
                     return PadRightAscii(value as string ?? string.Empty, field.Len);
 
                 case 'D':
@@ -282,6 +293,24 @@ namespace DbfToolsTests.Fixtures
         {
             string padded = value.Length >= width ? value.Substring(0, width) : value.PadRight(width);
             return Encoding.ASCII.GetBytes(padded);
+        }
+
+        /// <summary>
+        /// Raw-byte counterpart to <see cref="PadRightAscii"/> (D-14-07): pads with 0x20 (the same
+        /// pad character PadRightAscii produces via String.PadRight) to exactly <paramref name="width"/>
+        /// bytes, truncating a longer input and padding a shorter one. Copies the caller's bytes
+        /// directly -- never encodes them -- so a fixture can state a raw non-ASCII byte on disk
+        /// without the builder deriving it from any codepage table (D-03 circularity rule).
+        /// </summary>
+        private static byte[] PadRightBytes(byte[] value, int width)
+        {
+            var result = new byte[width];
+            for (int i = 0; i < width; i++)
+            {
+                result[i] = 0x20;
+            }
+            Array.Copy(value, result, Math.Min(value.Length, width));
+            return result;
         }
 
         private static void WriteInt16LE(Stream stream, short value)

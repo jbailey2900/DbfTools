@@ -22,6 +22,13 @@
          only, not net462 and not netstandard2.0. Unconditioned, it hard-fails net48 RESTORE with
          NU1202 (D-02a). -->
     <PackageReference Include="coverlet.collector" Condition="'$(TargetFramework)'=='net10.0'" />
+    <!-- Oracle-only: supplies CodePagesEncodingProvider so the hand-built cp1252/cp437/cp850 tables can
+         be verified against .NET's own implementation on the net10.0 leg. The net48 leg needs no such
+         package: its BCL has these codepages natively. Confined to the TEST project; DbfTools.csproj
+         takes no dependency (PKG-01). Expect an NU1510 restore warning on net10.0: the SDK bundles this
+         assembly at runtime, but the reference is still required for CodePagesEncodingProvider to be
+         visible to the compiler. Leave the warning; do not suppress it and do not remove the reference. -->
+    <PackageReference Include="System.Text.Encoding.CodePages" Condition="'$(TargetFramework)'=='net10.0'" />
   </ItemGroup>
 
   <ItemGroup>
