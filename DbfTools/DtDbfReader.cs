@@ -32,6 +32,11 @@ namespace DbfTools
         /// </exception>
         public static DataTable ReadDataTable(string dbfFile)
         {
+            return ReadDataTableCore(dbfFile, null);
+        }
+
+        private static DataTable ReadDataTableCore(string dbfFile, Encoding? callerEncoding)
+        {
             var dt = new DataTable();
 
             // A missing file throws its own native FileNotFoundException here, unwrapped (D-02/D-03):
@@ -45,6 +50,7 @@ namespace DbfTools
             DbfPrologue prologue = DbfPrologueReader.Read(br);
             DbfHeader header = prologue.Header;
             List<FieldDescriptor> fields = prologue.Fields;
+            Encoding charEncoding = ResolveCharEncoding(callerEncoding, header);
 
             // Create the columns in our new DataTable. Column types are decided ONLY from the
             // format's own declared scale byte (field.count) -- never from sampled record text.
@@ -176,7 +182,7 @@ namespace DbfTools
                             break;
 
                         case 'C': // String
-                            row[fieldIndex] = Encoding.ASCII.GetString(recReader.ReadBytes(field.fieldLen));
+                            row[fieldIndex] = charEncoding.GetString(recReader.ReadBytes(field.fieldLen));
                             break;
 
                         case 'D': // Date (YYYYMMDD)
