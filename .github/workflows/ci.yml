@@ -295,7 +295,7 @@ jobs:
           # including this plan's own BinaryCompatibilityTests.cs. Floor raised
           # 110 -> 129 (net10.0: 129 passed / 129 total, verified locally). Strictly increased,
           # never lowered, and NOT reconciled with the net48 floor below -- see IN-03 above.
-          TRX="$TRX" FLOOR=129 python3 - <<'PY'
+          TRX="$TRX" FLOOR=132 python3 - <<'PY'
           import os, sys, xml.etree.ElementTree as ET
           ns = {'t': 'http://microsoft.com/schemas/VisualStudio/TeamTest/2010'}
           c = ET.parse(os.environ['TRX']).getroot().find('.//t:ResultSummary/t:Counters', ns)
@@ -1307,7 +1307,7 @@ jobs:
           # Floor raised 104 -> 123 (net48: 123 passed / 123 total, verified locally). Strictly
           # increased, never lowered, and remains the SMALLER of the two per-TFM floors (129
           # net10.0 above), not reconciled with it -- see IN-03 above.
-          $FLOOR = 123
+          $FLOOR = 126
 
           $problems = @()
           if ($passed -lt $FLOOR)  { $problems += "passed=$passed is below the floor of $FLOOR -- net48 tests went missing" }
