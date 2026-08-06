@@ -289,7 +289,13 @@ jobs:
           # (codepage-decoding-core, plans 01-03) added its own test methods. Floor raised
           # 77 -> 110 (net10.0: 110 passed / 110 total, verified locally). Strictly increased, never
           # lowered, and NOT reconciled with the net48 floor below -- see IN-03 above.
-          TRX="$TRX" FLOOR=110 python3 - <<'PY'
+          #
+          # 14-04 RE-COUNT (2026-08-05): re-measured against a fresh Release TRX after Phase 14
+          # (wire-both-reader-paths-caller-overloads, plans 01-04) added its own test methods,
+          # including this plan's own BinaryCompatibilityTests.cs. Floor raised
+          # 110 -> 129 (net10.0: 129 passed / 129 total, verified locally). Strictly increased,
+          # never lowered, and NOT reconciled with the net48 floor below -- see IN-03 above.
+          TRX="$TRX" FLOOR=129 python3 - <<'PY'
           import os, sys, xml.etree.ElementTree as ET
           ns = {'t': 'http://microsoft.com/schemas/VisualStudio/TeamTest/2010'}
           c = ET.parse(os.environ['TRX']).getroot().find('.//t:ResultSummary/t:Counters', ns)
@@ -1295,7 +1301,13 @@ jobs:
           # 71 -> 104 (net48: 104 passed / 104 total, verified locally). Strictly increased, never
           # lowered, and remains the SMALLER of the two per-TFM floors (110 net10.0 above), not
           # reconciled with it -- see IN-03 above.
-          $FLOOR = 104
+          #
+          # 14-04 RE-COUNT (2026-08-05): re-measured against a fresh Release TRX after Phase 14
+          # (wire-both-reader-paths-caller-overloads, plans 01-04) added its own test methods.
+          # Floor raised 104 -> 123 (net48: 123 passed / 123 total, verified locally). Strictly
+          # increased, never lowered, and remains the SMALLER of the two per-TFM floors (129
+          # net10.0 above), not reconciled with it -- see IN-03 above.
+          $FLOOR = 123
 
           $problems = @()
           if ($passed -lt $FLOOR)  { $problems += "passed=$passed is below the floor of $FLOOR -- net48 tests went missing" }
