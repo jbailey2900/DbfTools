@@ -60,6 +60,11 @@ jobs:
           # endpoint does NOT case-fold the URL path server-side; a mixed-case segment 404s even
           # when the version genuinely exists (live-verified, 11-RESEARCH.md Pitfall 2).
           ID="DbfTools"
+          # DO NOT BUMP: 1.0.0 is the permanent compatibility baseline this probe exists to test,
+          # not the current package version. 1.0.0 is on nuget.org forever, so this pin never goes
+          # stale. The separate currency proof that DOES track the current published version is
+          # the "restore DbfTools <current> anonymously from nuget.org (current-version currency
+          # proof, REL-03)" step in the `test` job below -- see 15-CONTEXT.md D-15-20.
           VER="1.0.0"
           ID_LOWER="${ID,,}"
           VER_LOWER="${VER,,}"
@@ -130,6 +135,11 @@ jobs:
       # short-sleep attempts), deliberately NOT the ~250s AUTH-05/AUTH-04 backoff ladder -- this is
       # a cheap permanent gate, not a post-publish indexing-lag tolerance mechanism. Hard-fails
       # with ::error:: on exhaustion; never silently passes.
+      #
+      # DO NOT BUMP: 1.0.0 in this step's name is the permanent compatibility baseline, not the
+      # current package version -- 1.0.0 is on nuget.org forever, so this pin never goes stale.
+      # See the separate current-version currency proof (REL-03) later in this job for the gate
+      # that DOES track the current published version -- 15-CONTEXT.md D-15-20.
       - name: Assert DbfTools 1.0.0 is listed on nuget.org (v3 search, REL-06)
         shell: bash
         run: |
@@ -622,6 +632,16 @@ jobs:
           # dotnet restore exit code (not just NU1102) is retry-worthy within the bounded ladder.
           # id + version are explicitly lowercased before interpolation -- the flat-container
           # endpoint does not case-fold the URL path server-side. ---
+          #
+          # DO NOT BUMP: 1.0.0 is the permanent compatibility baseline this REL-07 net10.0 restore
+          # exists to test, not the current package version. 1.0.0 is on nuget.org forever, so this
+          # pin never goes stale. The separate "restore DbfTools <current> anonymously from
+          # nuget.org (current-version currency proof, REL-03)" step immediately below is the gate
+          # that DOES track the current published version -- see 15-CONTEXT.md D-15-20. Bumping
+          # this pin would not itself break anything in THIS job (the net10.0 restore has no
+          # DLL-substitution step to degrade), but it would leave the net10.0 half of the
+          # compatibility baseline silently untested while the net48 half (below) still asserted
+          # 1.0.0 -- a permanent, undocumented asymmetry between the two TFMs.
           ID_LOWER="dbftools"
           VER_LOWER="1.0.0"
           PROBE_URL="https://api.nuget.org/v3-flatcontainer/${ID_LOWER}/${VER_LOWER}/${ID_LOWER}.${VER_LOWER}.nupkg"
@@ -1529,6 +1549,18 @@ jobs:
           # bounded retry as an indexing-lag NU1102 (Pitfall 3). D-08: id + version are explicitly
           # lowercased before interpolation -- the flat-container endpoint does not case-fold the
           # URL path server-side.
+          #
+          # DO NOT BUMP: 1.0.0 is the permanent compatibility baseline this AUTH-04 restore -- and
+          # the D-14-06 part-2 DLL-substitution proof it feeds a few dozen lines below -- exist to
+          # test. 1.0.0 is on nuget.org forever, so this pin never goes stale. Bumping it to the
+          # current published version would leave the substitution below copying THIS BRANCH's
+          # freshly built DbfTools.dll over an already-current DbfTools.dll instead of over the old
+          # 1.0.0 baseline -- same-version-over-same-version -- and it would still report a
+          # compatibility pass, for the wrong reason: Phase 14's cross-version link proof silently
+          # degraded to a no-op, with CI staying green throughout. The separate "restore DbfTools
+          # <current> anonymously from nuget.org (current-version currency proof, REL-03)" step in
+          # the `test` job is the gate that DOES track the current published version -- see
+          # 15-CONTEXT.md D-15-20.
           $idLower = "DbfTools".ToLowerInvariant()
           $verLower = "1.0.0".ToLowerInvariant()
           $probeUrl = "https://api.nuget.org/v3-flatcontainer/$idLower/$verLower/$idLower.$verLower.nupkg"
@@ -1612,7 +1644,16 @@ jobs:
           # and this is where that premise stops being an argument and becomes a check. Runs
           # AFTER the pass above so AUTH-04's own baseline (anonymous restore of the real 1.0.0
           # package) stays intact -- this adds the compatibility claim on top of a known-good
-          # baseline rather than replacing it. ---
+          # baseline rather than replacing it.
+          #
+          # DO NOT BUMP the 1.0.0 pin this block relies on (set a few dozen lines above, in this
+          # same step's $verLower assignment). This substitution IS the reason that pin is frozen:
+          # it proves THIS BRANCH's library still links against a consumer compiled against the OLD
+          # 1.0.0 surface. If the restored consumer were ever repointed to the current published
+          # version instead, this block would copy the new DLL over the new DLL -- a same-version
+          # substitution that reports a compatibility pass for the wrong reason, silently degrading
+          # Phase 14's cross-version link proof to a no-op while CI stays green. See 15-CONTEXT.md
+          # D-15-20. ---
           $srcDll = 'DbfTools\bin\Release\netstandard2.0\DbfTools.dll'
           $dstDll = Join-Path $work 'bin\Release\net48\DbfTools.dll'
 

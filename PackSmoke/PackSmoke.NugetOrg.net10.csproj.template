@@ -40,6 +40,15 @@
       whatever commit happened to run CI that day rather than the commit that broke it. This
       bracket pin also fails loudly with NU1102 if 1.0.0 is ever absent, which is exactly the
       failure signature the REL-07 backoff ladder retries against.
+
+      DO NOT BUMP (D-15-20): 1.0.0 is now the permanent compatibility baseline this consumer's
+      restore proves against in the `test` job's REL-07 step. 1.0.0 is on nuget.org forever, so
+      this pin never goes stale. This TFM has no DLL-substitution step to degrade, but bumping it
+      here would leave the net10.0 half of the compatibility baseline silently untested while the
+      net48 half (PackSmoke.NugetOrg.csproj.template) still asserted 1.0.0 -- a permanent,
+      undocumented asymmetry between the two TFMs. The separate current-version currency proof
+      (REL-03, PackSmoke.NugetOrg.Current.net10.csproj.template) is the one that DOES track the
+      current published version -- see 15-CONTEXT.md D-15-20.
     -->
     <PackageReference Include="DbfTools" Version="[1.0.0]" />
   </ItemGroup>
