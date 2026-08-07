@@ -5,7 +5,77 @@ All notable changes to `DbfTools` are documented in this file.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project uses [Semantic Versioning](https://semver.org/).
 
-## [1.0.0]
+## [1.1.0] - 2026-08-07
+
+### Fixed
+
+This is a correction, not a regression: the fix reads a byte value correctly for the first
+time. If you compare `1.0.0` and `1.1.0` output for a table containing non-ASCII `'C'` field
+bytes, the values WILL differ — that is the fix working, not new data corruption.
+
+#### 'C' (character) fields decoded as ASCII
+
+`'C'` fields were decoded with `Encoding.ASCII`, which substitutes `?` for every one of the
+128 byte values above `0x7F` — silently, with no exception, no warning and no diagnostic. The
+original byte is not recoverable from the returned string once that substitution has happened.
+
+Found in NCR Aloha v15.1 grind exports, the `LONGNAME` `C(25)` column of `ITM.DBF`, carrying
+bytes `0x91` and `0xA0`.
+
+**On-disk bytes decode to:**
+
+- `1.0.0` (old, wrong): `Mac ?n Cheese?Catering`
+- `1.1.0` (fixed): `Mac 'n Cheese Catering`
+
+`0x91` is the left single quotation mark (U+2018); `0xA0` is the no-break space (U+00A0). Both
+previously came back as `?`.
+
+ASCII and cp1252 decode identically for every byte in `0x00`–`0x7F`, so pure-ASCII `'C'`
+content is byte-for-byte unchanged by this release. The set of values that change is exactly
+the set that was already wrong.
+
+**Re-examine anything stored, exported or reported that derives from `'C'` fields containing
+non-ASCII bytes** — this release changes what those values decode to.
+
+### Added
+
+- `DbfReader.ReadDbf<T>(string, Encoding)` — the generic-mapping overload; decodes `'C'` fields
+  with the `Encoding` you pass instead of resolving one from the file's header.
+- `DbfReader.ReadDataTable(string, Encoding)` — the `DataTable` overload; same behavior.
+- Three built-in codepage statics in namespace `DbfTools`: `DbfEncodings.Cp1252`,
+  `DbfEncodings.Cp437`, `DbfEncodings.Cp850`. All three require no provider registration and no
+  package reference on either .NET Framework 4.8 or modern .NET. The package still has zero
+  dependencies.
+
+### Compatibility
+
+The one-argument signatures `ReadDbf<T>(string)` and `ReadDataTable(string)` are physically
+unchanged. The new `Encoding` parameter arrived as a separate **overload**, never as an
+optional parameter on the existing signature — C# bakes optional-argument defaults into the
+*call site*, so an already-compiled `1.0.0` consumer would fail at runtime with
+`MissingMethodException` if the one-argument signature had been replaced by a
+one-with-a-default. Source-compatible is not binary-compatible. CI proves the distinction by
+substituting the new library into an already-compiled `1.0.0` consumer and re-running it.
+
+`AssemblyVersion` stays `1.0.0.0` — unchanged. `FileVersion` moves `1.0.0.0` → `1.1.0.0`, and
+the package/informational version moves `1.0.0` → `1.1.0`. MinVer sets `AssemblyVersion` to
+`{Major}.0.0.0` by design, specifically to avoid binding-redirect churn on minor releases.
+
+This needs no action on .NET Framework: DbfTools is not strong-named, and the CLR does not
+version-check unsigned assemblies, so no binding redirect is required — the unchanged
+`AssemblyVersion` makes that argument stronger still, since the assembly identity a compiled
+consumer binds to has not moved.
+
+### Not changed
+
+- `'N'`, `'D'`, `'F'` fields and the internal statistics reader still decode as ASCII — every
+  legal byte in those types is ASCII by definition, so there is nothing to fix.
+- The trim/no-trim split is unchanged: `ReadDbf<T>()` trims padded `'C'` fields and
+  `ReadDataTable()` does not. This release changes decoding, not trimming.
+- Only cp1252, cp437 and cp850 are built in. A file naming any other codepage still decodes as
+  cp1252 — pass your own `Encoding` to the two-argument overload if that is wrong for your data.
+
+## [1.0.0] - 2026-07-16
 
 ### Corrected
 
