@@ -30,12 +30,28 @@ bytes `0x91` and `0xA0`.
 `0x91` is the left single quotation mark (U+2018); `0xA0` is the no-break space (U+00A0). Both
 previously came back as `?`.
 
-ASCII and cp1252 decode identically for every byte in `0x00`–`0x7F`, so pure-ASCII `'C'`
-content is byte-for-byte unchanged by this release. The set of values that change is exactly
-the set that was already wrong.
+ASCII and cp1252 decode identically for every byte in `0x00`–`0x7F`, so decoding a pure-ASCII
+`'C'` value produces the same characters under `1.1.0` as under `1.0.0`. The set of decoded
+values that change is exactly the set that was already wrong. (Padding removal is a separate
+step from decoding and also narrowed in this release — see below.)
 
 **Re-examine anything stored, exported or reported that derives from `'C'` fields containing
 non-ASCII bytes** — this release changes what those values decode to.
+
+#### Padding removal narrowed from Unicode whitespace to ASCII space only
+
+Padding removal on `'C'` fields (`ReadDbf<T>()` only — see [Not changed](#not-changed-1) below
+for the reader split, which did not change) narrowed from stripping any Unicode whitespace to
+stripping ASCII space (`0x20`) alone. Codepage decoding made the wider predicate destructive:
+cp1252 `0xA0` and cp437 / cp850 `0xFF` all decode to U+00A0 NO-BREAK SPACE, which the old,
+no-argument `Trim()` silently deleted from the edge of genuine content. Under `Encoding.ASCII`
+those same bytes decoded to `?`, which is not whitespace, so this was unreachable before
+codepage decoding landed.
+
+**Consequence for pure-ASCII content:** a `'C'` value whose content begins or ends with TAB, LF,
+VT, FF or CR (`0x09`–`0x0D`) is no longer stripped of that character. Every other byte in
+`0x00`–`0x7F` is unaffected. This is the one pure-ASCII behaviour change in `1.1.0` — the decoding
+identity claim above covers *values*, not *trimming*.
 
 ### Added
 
@@ -70,8 +86,9 @@ consumer binds to has not moved.
 
 - `'N'`, `'D'`, `'F'` fields and the internal statistics reader still decode as ASCII — every
   legal byte in those types is ASCII by definition, so there is nothing to fix.
-- The trim/no-trim split is unchanged: `ReadDbf<T>()` trims padded `'C'` fields and
-  `ReadDataTable()` does not. This release changes decoding, not trimming.
+- Which reader trims padded `'C'` fields is unchanged: `ReadDbf<T>()` trims and
+  `ReadDataTable()` does not. *What* padding removal strips DID change in this release — see
+  [Padding removal narrowed from Unicode whitespace to ASCII space only](#fixed) above.
 - Only cp1252, cp437 and cp850 are built in. A file naming any other codepage still decodes as
   cp1252 — pass your own `Encoding` to the two-argument overload if that is wrong for your data.
 
