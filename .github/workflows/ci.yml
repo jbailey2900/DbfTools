@@ -305,7 +305,14 @@ jobs:
           # including this plan's own BinaryCompatibilityTests.cs. Floor raised
           # 110 -> 129 (net10.0: 129 passed / 129 total, verified locally). Strictly increased,
           # never lowered, and NOT reconciled with the net48 floor below -- see IN-03 above.
-          TRX="$TRX" FLOOR=132 python3 - <<'PY'
+          #
+          # quick-djz RE-COUNT (2026-08-07): re-measured against a fresh Release TRX after the
+          # 260807-djz quick task added its own ENC-07 control-whitespace characterization test
+          # (AsciiControlWhitespaceAtBothEdges_SurvivesPaddingRemovalInReadDbfGeneric). Floor
+          # raised 132 -> 133 (net10.0: 133 passed / 133 total, verified locally). Strictly
+          # increased, never lowered, and NOT reconciled with the net48 floor below -- see IN-03
+          # above.
+          TRX="$TRX" FLOOR=133 python3 - <<'PY'
           import os, sys, xml.etree.ElementTree as ET
           ns = {'t': 'http://microsoft.com/schemas/VisualStudio/TeamTest/2010'}
           c = ET.parse(os.environ['TRX']).getroot().find('.//t:ResultSummary/t:Counters', ns)
@@ -1477,7 +1484,14 @@ jobs:
           # Floor raised 104 -> 123 (net48: 123 passed / 123 total, verified locally). Strictly
           # increased, never lowered, and remains the SMALLER of the two per-TFM floors (129
           # net10.0 above), not reconciled with it -- see IN-03 above.
-          $FLOOR = 126
+          #
+          # quick-djz RE-COUNT (2026-08-07): re-measured against a fresh Release TRX after the
+          # 260807-djz quick task added its own ENC-07 control-whitespace characterization test
+          # (AsciiControlWhitespaceAtBothEdges_SurvivesPaddingRemovalInReadDbfGeneric). Floor
+          # raised 126 -> 127 (net48: 127 passed / 127 total, verified locally). Strictly
+          # increased, never lowered, and remains the SMALLER of the two per-TFM floors (133
+          # net10.0 above), not reconciled with it -- see IN-03 above.
+          $FLOOR = 127
 
           $problems = @()
           if ($passed -lt $FLOOR)  { $problems += "passed=$passed is below the floor of $FLOOR -- net48 tests went missing" }
