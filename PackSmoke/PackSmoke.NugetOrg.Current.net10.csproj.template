@@ -3,7 +3,7 @@
   <!--
     This file is a .csproj TEMPLATE, not a tracked .csproj; the extension is load-bearing, not
     cosmetic. It is materialized into a real PackSmoke.csproj inside a throwaway temp directory at
-    CI time (see the "Restore DbfTools <current> anonymously from nuget.org (current-version
+    CI time (see the "Restore DbfTools 1.1.0 anonymously from nuget.org (current-version
     currency proof, REL-03)" step in .github/workflows/ci.yml). It MUST NOT be renamed to
     PackSmoke.csproj and committed as such, and MUST NOT be added to DbfTools.sln or
     DbfTools.CI.slnf.
@@ -18,19 +18,19 @@
 
     THIS IS THE PACKAGING-CURRENCY PROOF, NOT A COMPATIBILITY PROOF (D-15-21). It asserts that
     the newly published package restores from an empty cache, resolves to exactly the pinned
-    version, builds, and runs -- proof that the currently published artifact is not a broken
+    version, builds, and runs: proof that the currently published artifact is not a broken
     nuspec, is not missing its lib/ TFM folder, and actually made it onto the gallery correctly.
     It is NOT the same claim as the two frozen [1.0.0] gallery templates
     (PackSmoke.NugetOrg.csproj.template, PackSmoke.NugetOrg.net10.csproj.template), which exist to
     link against the OLD API surface the D-14-06 cross-version DLL-substitution proof depends on
-    and which must NEVER be repointed to the current version -- see 15-CONTEXT.md D-15-20. The
+    and which must NEVER be repointed to the current version; see 15-CONTEXT.md D-15-20. The
     `Current` element in this file's own name encodes that distinction: the two gallery templates
     are permanent frozen baselines, this one is repointed on every release.
 
     This template asserts nothing about non-ASCII decoding. Program.cs (below) is shared verbatim
     by every PackSmoke template, and the D-14-06 substitution proof runs that one compiled binary
     TWICE against two different library versions with two different expected outputs for the same
-    bytes -- once against a restored [1.0.0] package (which returns '?' for bytes above 0x7F) and
+    bytes: once against a restored [1.0.0] package (which returns '?' for bytes above 0x7F) and
     once against a substituted-in newer library (which returns the correctly decoded character).
     One binary cannot assert both expectations, so a decoding assertion added here would break a
     proof that would still report green. Decoding correctness is already proven exhaustively by
@@ -58,12 +58,12 @@
       bracket pin also fails loudly with NU1102 if 1.1.0 is ever absent, which is exactly the
       failure signature the backoff ladder retries against.
 
-      Central Package Management does not reach this file -- it lives outside the repo tree at
+      Central Package Management does not reach this file: it lives outside the repo tree at
       build time, which is exactly why this inline version (and the two frozen gallery templates'
       inline versions) is correct here and must not be "fixed" to CPM form.
 
       REPOINTED ON EVERY RELEASE (unlike the two frozen [1.0.0] gallery templates, which must
-      never be bumped -- D-15-20). The next release repoints this pin to the new current version.
+      never be bumped, D-15-20). The next release repoints this pin to the new current version.
     -->
     <PackageReference Include="DbfTools" Version="[1.1.0]" />
   </ItemGroup>

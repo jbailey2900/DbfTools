@@ -43,11 +43,11 @@
       restore feeds into the net48-smoke job's D-14-06 part-2 DLL-substitution proof (ci.yml, AUTH-04
       step). 1.0.0 is on nuget.org forever, so this pin never goes stale. Repointing it to the
       current published version would make that substitution copy the new DbfTools.dll over an
-      already-current DbfTools.dll -- same-version-over-same-version -- and it would still report a
+      already-current DbfTools.dll, same-version-over-same-version, and it would still report a
       compatibility pass, for the wrong reason: the cross-version link proof silently degraded to a
       no-op, with CI staying green. The separate current-version currency proof (REL-03,
       PackSmoke.NugetOrg.Current.net10.csproj.template) is the one that DOES track the current
-      published version -- see 15-CONTEXT.md D-15-20.
+      published version; see 15-CONTEXT.md D-15-20.
     -->
     <PackageReference Include="DbfTools" Version="[1.0.0]" />
   </ItemGroup>
