@@ -5,7 +5,7 @@ All notable changes to `DbfTools` are documented in this file.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project uses [Semantic Versioning](https://semver.org/).
 
-## [1.1.0] - 2026-08-06
+## [1.1.0] - 2026-08-07
 
 ### Fixed
 
