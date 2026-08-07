@@ -92,9 +92,12 @@ DataTable table = DbfReader.ReadDataTable(@"C:\data\customers.dbf");
 ### String trimming differs between the two paths
 
 `ReadDbf<T>()` **trims** padded `'C'` (character) string fields before assigning them to a
-property. `ReadDataTable()` does **not** trim — `'C'` values come back space-padded to the
-field's declared width. This is a pinned, by-design difference between the two readers, not a bug.
-A consumer reading via `ReadDataTable()` who wants trimmed strings must call `.Trim()` themselves.
+property — ASCII space (`0x20`) is the only character it removes as padding. Anything else at an
+edge, including TAB/LF/VT/FF/CR (`0x09`–`0x0D`) and the no-break space (U+00A0), is treated as
+content and kept. `ReadDataTable()` does **not** trim at all — `'C'` values come back space-padded
+to the field's declared width. This is a pinned, by-design difference between the two readers, not
+a bug. A consumer reading via `ReadDataTable()` who wants trimmed strings must call `.Trim()`
+themselves.
 
 ### Error contract
 
@@ -188,8 +191,10 @@ Resolution is driven only by what the file *declares* about itself through its h
 language-driver byte, never by guessing from record content — a wrong guess would reintroduce the
 same silent corruption this behaviour exists to remove. Upgrading from `1.0.0` changes only values
 that were already wrong: ASCII and cp1252 decode identically for every byte in `0x00`–`0x7F`, so
-pure-ASCII `'C'` content is byte-for-byte unchanged, and only bytes above `0x7F` — which previously
-came back as `?` — decode differently.
+decoding a pure-ASCII `'C'` value is unchanged, and only bytes above `0x7F` — which previously came
+back as `?` — decode differently. Padding removal narrowed separately in this release — see
+[String trimming differs between the two paths](#string-trimming-differs-between-the-two-paths)
+above for the `0x09`–`0x0D` edge case this creates for pure-ASCII content.
 
 ## License
 
