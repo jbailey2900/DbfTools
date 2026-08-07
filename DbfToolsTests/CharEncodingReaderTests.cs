@@ -453,5 +453,65 @@ namespace DbfToolsTests
                 File.Delete(path);
             }
         }
+
+        [TestMethod]
+        public void AsciiControlWhitespaceAtBothEdges_SurvivesPaddingRemovalInReadDbfGeneric()
+        {
+            // ENC-07 seam-closure characterization guard, NOT a bug reproduction. It pins CURRENT
+            // (1.1.0) behaviour as correct:
+            //
+            // (1) The no-argument Trim() removes every character Char.IsWhiteSpace accepts, which
+            //     over 0x00-0x7F is exactly 0x09-0x0D (TAB, LF, VT, FF, CR) plus 0x20 (ASCII space).
+            // (2) The argument-taking Trim(' ') used by the 'C' arm removes 0x20 alone.
+            // (3) Those two facts together mean this is the ONLY pure-ASCII behaviour difference
+            //     between 1.0.0 and 1.1.0 -- and it is exactly the seam the two existing ENC-07 tests
+            //     fall either side of: PureAsciiContent_FullRangeThroughReadDataTable_... sweeps all
+            //     of 0x00-0x7F but through the non-trimming ReadDataTable, while
+            //     PrintableAsciiContent_ThroughReadDbfGeneric_... goes through the trimming reader but
+            //     is capped at 0x21-0x7E, a range chosen precisely because it contains no whitespace.
+            //     Neither test can see a control byte survive at the edge of a trimmed value.
+            //
+            // Each case places the SAME control byte at both edges of the content, bracketing a
+            // literal 'A', preceded by one leading ASCII space (padding). On disk that is:
+            //   0x20 <control> 0x41 <control>, then 21 bytes of 0x20 padding from PadRightBytes.
+            // The leading 0x20 must still be stripped (ASCII space padding removal is unaffected);
+            // the two control bytes, being content, must not be.
+            //
+            // Expected values are built as three concatenated string literals -- the control
+            // character's four-hex-digit Unicode escape, then "A", then the same escape again --
+            // rather than a single fused literal, so the letter 'A' is never ambiguously adjacent to
+            // a bare four-hex-digit escape. This repo has a standing hazard (D-13-07) where a tool
+            // emitted literal control BYTES where escape TEXT was intended; escapes only, never
+            // pasted or typed control characters, anywhere in this file.
+            var cases = new (byte ControlByte, string Expected, string HexLabel)[]
+            {
+                (0x09, "\u0009" + "A" + "\u0009", "0x09"),
+                (0x0A, "\u000A" + "A" + "\u000A", "0x0A"),
+                (0x0B, "\u000B" + "A" + "\u000B", "0x0B"),
+                (0x0C, "\u000C" + "A" + "\u000C", "0x0C"),
+                (0x0D, "\u000D" + "A" + "\u000D", "0x0D"),
+            };
+
+            foreach (var testCase in cases)
+            {
+                string path = new DbfFileBuilder()
+                    .WithField("LONGNAME", 'C', 25)
+                    .WithRecord(false, new byte[] { 0x20, testCase.ControlByte, 0x41, testCase.ControlByte })
+                    .BuildToTempFile();
+
+                try
+                {
+                    List<CharRecord> records = DbfReader.ReadDbf<CharRecord>(path);
+
+                    Assert.AreEqual(1, records.Count, $"case {testCase.HexLabel}: expected exactly one record");
+                    Assert.AreEqual(testCase.Expected, records[0].LONGNAME, $"case {testCase.HexLabel}: control byte was not preserved intact at both edges");
+                    Assert.AreEqual(3, records[0].LONGNAME.Length, $"case {testCase.HexLabel}: ASCII space padding was not fully stripped from both ends");
+                }
+                finally
+                {
+                    File.Delete(path);
+                }
+            }
+        }
     }
 }
