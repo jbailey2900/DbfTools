@@ -60,6 +60,11 @@ jobs:
           # endpoint does NOT case-fold the URL path server-side; a mixed-case segment 404s even
           # when the version genuinely exists (live-verified, 11-RESEARCH.md Pitfall 2).
           ID="DbfTools"
+          # DO NOT BUMP: 1.0.0 is the permanent compatibility baseline this probe exists to test,
+          # not the current package version. 1.0.0 is on nuget.org forever, so this pin never goes
+          # stale. The separate currency proof that DOES track the current published version is
+          # the "restore DbfTools <current> anonymously from nuget.org (current-version currency
+          # proof, REL-03)" step in the `test` job below -- see 15-CONTEXT.md D-15-20.
           VER="1.0.0"
           ID_LOWER="${ID,,}"
           VER_LOWER="${VER,,}"
@@ -130,6 +135,11 @@ jobs:
       # short-sleep attempts), deliberately NOT the ~250s AUTH-05/AUTH-04 backoff ladder -- this is
       # a cheap permanent gate, not a post-publish indexing-lag tolerance mechanism. Hard-fails
       # with ::error:: on exhaustion; never silently passes.
+      #
+      # DO NOT BUMP: 1.0.0 in this step's name is the permanent compatibility baseline, not the
+      # current package version -- 1.0.0 is on nuget.org forever, so this pin never goes stale.
+      # See the separate current-version currency proof (REL-03) later in this job for the gate
+      # that DOES track the current published version -- 15-CONTEXT.md D-15-20.
       - name: Assert DbfTools 1.0.0 is listed on nuget.org (v3 search, REL-06)
         shell: bash
         run: |
@@ -622,6 +632,16 @@ jobs:
           # dotnet restore exit code (not just NU1102) is retry-worthy within the bounded ladder.
           # id + version are explicitly lowercased before interpolation -- the flat-container
           # endpoint does not case-fold the URL path server-side. ---
+          #
+          # DO NOT BUMP: 1.0.0 is the permanent compatibility baseline this REL-07 net10.0 restore
+          # exists to test, not the current package version. 1.0.0 is on nuget.org forever, so this
+          # pin never goes stale. The separate "restore DbfTools <current> anonymously from
+          # nuget.org (current-version currency proof, REL-03)" step immediately below is the gate
+          # that DOES track the current published version -- see 15-CONTEXT.md D-15-20. Bumping
+          # this pin would not itself break anything in THIS job (the net10.0 restore has no
+          # DLL-substitution step to degrade), but it would leave the net10.0 half of the
+          # compatibility baseline silently untested while the net48 half (below) still asserted
+          # 1.0.0 -- a permanent, undocumented asymmetry between the two TFMs.
           ID_LOWER="dbftools"
           VER_LOWER="1.0.0"
           PROBE_URL="https://api.nuget.org/v3-flatcontainer/${ID_LOWER}/${VER_LOWER}/${ID_LOWER}.${VER_LOWER}.nupkg"
@@ -698,6 +718,156 @@ jobs:
           fi
 
           echo "REL-07 (net10.0 half) passed: restored DbfTools 1.0.0 anonymously from nuget.org on a cache that was empty, then built and RAN on net10.0 (dotnet exec) and read correct field values."
+
+      # D-15-21/REL-03: the CURRENT-VERSION CURRENCY PROOF -- deliberately separate from the
+      # REL-07 step immediately above. That step proves the frozen 1.0.0 compatibility baseline
+      # (see the DO NOT BUMP comment on its VER_LOWER assignment); this step proves the version
+      # consumers actually restore TODAY is a working, correctly-published package -- not a broken
+      # nuspec, not a missing lib/ TFM folder, not an indexing failure. Landed here (the `test`
+      # job) rather than in `net48-smoke`, because the net48-smoke job's AUTH-04 step is literally
+      # one step performing both the anonymous restore AND the D-14-06 cross-version DLL
+      # substitution, and that conflation is exactly the trap the freeze comments above warn
+      # about -- putting this proof in a different job makes "these are two different gates"
+      # structural rather than a matter of reading comments (D-15-22 discretion). One TFM is
+      # sufficient: this proof's job is packaging currency for the single netstandard2.0
+      # assembly either way, and net48-consumability remains continuously proven by the frozen
+      # net48 gate below, unchanged.
+      #
+      # Same materialize + <clear/> nuget.config + NUGET_PACKAGES redirect + backoff-ladder +
+      # cache-isolation-control mechanics as the REL-07 step above, repointed to the new
+      # [1.1.0]-pinned currency template materialized below and to distinct nugetorg-111-work /
+      # nugetorg-111-cache RUNNER_TEMP directory names, so this gate cannot
+      # cross-contaminate the frozen 1.0.0 REL-07 gate that just ran in the same job. Does NOT
+      # copy the D-14-06 DLL-substitution block -- that substitution is specific to the frozen
+      # compatibility baseline; running it here would substitute the new library over the new
+      # library and pass for the wrong reason.
+      - name: Restore DbfTools 1.1.0 anonymously from nuget.org (current-version currency proof, REL-03)
+        shell: bash
+        run: |
+          WORK="$RUNNER_TEMP/nugetorg-111-work"
+          CACHE="$RUNNER_TEMP/nugetorg-111-cache"
+          mkdir -p "$WORK" "$CACHE"
+
+          # --- MATERIALIZE the exact-pinned [1.1.0] currency template into a SEPARATE work dir --
+          # then PROVE the copy actually happened (a copy step that silently no-ops must not pass,
+          # False-Green #5). The fixture is sourced from DbfToolsTests, never from PackSmoke/ --
+          # there is no PackSmoke/smoke.dbf. ---
+          cp 'PackSmoke/PackSmoke.NugetOrg.Current.net10.csproj.template' "$WORK/PackSmoke.csproj"
+          cp 'PackSmoke/Program.cs' "$WORK/Program.cs"
+          cp 'DbfToolsTests/smoke.dbf' "$WORK/smoke.dbf"
+
+          for f in PackSmoke.csproj Program.cs smoke.dbf; do
+            if [ ! -f "$WORK/$f" ]; then
+              echo "::error::Materialize step silently no-op'd -- missing at destination: $WORK/$f"
+              exit 1
+            fi
+          done
+          echo "Materialize step verified: all 3 files present at $WORK."
+
+          # --- CI-JOB-LOCAL nuget.config, written to the temp work dir ONLY -- never the repo
+          # root. <clear /> first: restore has structurally nowhere else to resolve from but the
+          # single anonymous nuget.org source below. No source-credentials block at all --
+          # anonymous, no PAT. Written line-by-line via printf (not a heredoc) -- a multi-line
+          # heredoc inside this file's YAML block scalar previously broke parsing (see plan
+          # 12-02's SUMMARY), so this step avoids that shape entirely. ---
+          NUGET_CONFIG_PATH="$WORK/nuget.config"
+          printf '%s\n' \
+            '<?xml version="1.0" encoding="utf-8"?>' \
+            '<configuration>' \
+            '  <packageSources>' \
+            '    <clear />' \
+            '    <add key="nugetorg" value="https://api.nuget.org/v3/index.json" />' \
+            '  </packageSources>' \
+            '</configuration>' > "$NUGET_CONFIG_PATH"
+
+          # --- Redirect NUGET_PACKAGES to a FRESH cache dir, distinct from every other gate's
+          # cache in this workflow. This is what stops a just-restored local-feed/cross-gate copy
+          # of DbfTools from satisfying this restore and turning it into a false green. ---
+          export NUGET_PACKAGES="$CACHE"
+
+          WORK_CSPROJ="$WORK/PackSmoke.csproj"
+
+          # --- backoff ladder wrapping BOTH the cheap probe (fast early-exit) AND the
+          # authoritative dotnet restore -- tolerates nuget.org's documented indexing lag without
+          # either flaking on transient lag or masking a genuine absence. id + version are
+          # explicitly lowercased before interpolation -- the flat-container endpoint does not
+          # case-fold the URL path server-side. ---
+          ID_LOWER="dbftools"
+          VER_LOWER="1.1.0"
+          PROBE_URL="https://api.nuget.org/v3-flatcontainer/${ID_LOWER}/${VER_LOWER}/${ID_LOWER}.${VER_LOWER}.nupkg"
+          # Expected resolved URL: https://api.nuget.org/v3-flatcontainer/dbftools/1.1.0/dbftools.1.1.0.nupkg
+
+          DELAYS=(10 20 40 60 60 60)
+          attempt=0
+          succeeded=0
+          for base_delay in "${DELAYS[@]}"; do
+            attempt=$((attempt + 1))
+            probe_code=$(curl -sS -I -o /dev/null -w '%{http_code}' --max-time 20 --retry 3 --retry-connrefused "$PROBE_URL")
+            if [ "$probe_code" = "200" ]; then
+              if dotnet restore "$WORK_CSPROJ" --configfile "$NUGET_CONFIG_PATH"; then
+                echo "Attempt $attempt/${#DELAYS[@]}: probe 200, dotnet restore succeeded."
+                succeeded=1
+                break
+              fi
+              echo "Attempt $attempt/${#DELAYS[@]}: probe was 200 but dotnet restore failed -- registration index may still lag the flat-container blob endpoint, or this is a genuinely different failure."
+            else
+              echo "Attempt $attempt/${#DELAYS[@]}: probe returned $probe_code, not yet 200."
+            fi
+            if [ "$attempt" -eq "${#DELAYS[@]}" ]; then
+              echo "::error::Anonymous 1.1.0 currency-proof restore backoff ladder exhausted all ${#DELAYS[@]} attempts (~250s) against $PROBE_URL without a successful dotnet restore -- hard-failing, not silently passing."
+              exit 1
+            fi
+            jitter=$(( (RANDOM % (base_delay * 40 / 100 + 1)) - (base_delay * 20 / 100) ))
+            sleep_for=$((base_delay + jitter))
+            echo "Sleeping ${sleep_for}s before retry."
+            sleep "$sleep_for"
+          done
+          if [ "$succeeded" -ne 1 ]; then
+            echo "::error::Anonymous 1.1.0 currency-proof restore did not succeed and the ladder did not exit -- refusing to silently proceed."
+            exit 1
+          fi
+
+          dotnet build "$WORK_CSPROJ" -c Release --no-restore
+
+          # --- Positive control: the package genuinely came DOWN from nuget.org into a cache that
+          # was empty moments ago, and resolved to the EXACT pinned 1.1.0 -- not merely "some
+          # version", and not a cross-gate cached copy of the frozen 1.0.0 baseline. ---
+          DBFTOOLS_CACHE_DIR="$CACHE/dbftools"
+          if [ ! -d "$DBFTOOLS_CACHE_DIR" ]; then
+            echo "::error::Redirected NUGET_PACKAGES cache has no 'dbftools' entry at $DBFTOOLS_CACHE_DIR -- restore did not pull from nuget.org into the isolated cache."
+            exit 1
+          fi
+          VERSION_DIRS=("$DBFTOOLS_CACHE_DIR"/*/)
+          VERSION_COUNT=${#VERSION_DIRS[@]}
+          if [ "$VERSION_COUNT" -ne 1 ]; then
+            echo "::error::Expected exactly 1 cached DbfTools version folder, found $VERSION_COUNT: ${VERSION_DIRS[*]}"
+            exit 1
+          fi
+          VERSION_NAME=$(basename "${VERSION_DIRS[0]}")
+          if [ "$VERSION_NAME" = "1.1.0" ]; then
+            echo "Cache-isolation control passed: anonymous nuget.org restore landed exactly DbfTools 1.1.0 into a previously-empty cache."
+          else
+            echo "::error::Cached DbfTools version is '$VERSION_NAME', expected the exact-pinned '1.1.0' -- resolved something other than the intended current-version pin."
+            exit 1
+          fi
+
+          # --- Run the REAL restored consumer via its net10.0 managed dll (dotnet exec), not an
+          # apphost .exe -- avoids apphost-filename drift by OS on hosted runners (T-12-11). ---
+          DLL="$WORK/bin/Release/net10.0/PackSmoke.dll"
+          if [ ! -f "$DLL" ]; then
+            echo "::error::PackSmoke.dll not found at $DLL -- check the net10.0 build output path."
+            exit 1
+          fi
+          set +e
+          dotnet exec "$DLL"
+          RC=$?
+          set -e
+          if [ "$RC" -ne 0 ]; then
+            echo "::error::dotnet exec PackSmoke.dll exited $RC -- ReadDbf<T>() field-value assertions failed against the anonymously-restored current-version nuget.org package. See its output above."
+            exit 1
+          fi
+
+          echo "REL-03 (current-version currency proof) passed: restored DbfTools 1.1.0 anonymously from nuget.org on a cache that was empty, then built and RAN on net10.0 (dotnet exec) and read correct field values."
 
   net48-smoke:
     runs-on: windows-latest
@@ -1529,6 +1699,18 @@ jobs:
           # bounded retry as an indexing-lag NU1102 (Pitfall 3). D-08: id + version are explicitly
           # lowercased before interpolation -- the flat-container endpoint does not case-fold the
           # URL path server-side.
+          #
+          # DO NOT BUMP: 1.0.0 is the permanent compatibility baseline this AUTH-04 restore -- and
+          # the D-14-06 part-2 DLL-substitution proof it feeds a few dozen lines below -- exist to
+          # test. 1.0.0 is on nuget.org forever, so this pin never goes stale. Bumping it to the
+          # current published version would leave the substitution below copying THIS BRANCH's
+          # freshly built DbfTools.dll over an already-current DbfTools.dll instead of over the old
+          # 1.0.0 baseline -- same-version-over-same-version -- and it would still report a
+          # compatibility pass, for the wrong reason: Phase 14's cross-version link proof silently
+          # degraded to a no-op, with CI staying green throughout. The separate "restore DbfTools
+          # <current> anonymously from nuget.org (current-version currency proof, REL-03)" step in
+          # the `test` job is the gate that DOES track the current published version -- see
+          # 15-CONTEXT.md D-15-20.
           $idLower = "DbfTools".ToLowerInvariant()
           $verLower = "1.0.0".ToLowerInvariant()
           $probeUrl = "https://api.nuget.org/v3-flatcontainer/$idLower/$verLower/$idLower.$verLower.nupkg"
@@ -1612,7 +1794,16 @@ jobs:
           # and this is where that premise stops being an argument and becomes a check. Runs
           # AFTER the pass above so AUTH-04's own baseline (anonymous restore of the real 1.0.0
           # package) stays intact -- this adds the compatibility claim on top of a known-good
-          # baseline rather than replacing it. ---
+          # baseline rather than replacing it.
+          #
+          # DO NOT BUMP the 1.0.0 pin this block relies on (set a few dozen lines above, in this
+          # same step's $verLower assignment). This substitution IS the reason that pin is frozen:
+          # it proves THIS BRANCH's library still links against a consumer compiled against the OLD
+          # 1.0.0 surface. If the restored consumer were ever repointed to the current published
+          # version instead, this block would copy the new DLL over the new DLL -- a same-version
+          # substitution that reports a compatibility pass for the wrong reason, silently degrading
+          # Phase 14's cross-version link proof to a no-op while CI stays green. See 15-CONTEXT.md
+          # D-15-20. ---
           $srcDll = 'DbfTools\bin\Release\netstandard2.0\DbfTools.dll'
           $dstDll = Join-Path $work 'bin\Release\net48\DbfTools.dll'
 
